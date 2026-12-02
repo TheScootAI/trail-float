@@ -13,6 +13,7 @@ import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
+import { STYLE } from '../timeofday.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
 
 const CELL = 32;
@@ -381,7 +382,7 @@ export class Forest {
         varying vec3 vToCam;
         varying float vFade;
         varying float vTint;
-        varying float vCy;
+        varying float vCy;${STYLE ? '\n        #define OW_NO_MOTTLE' : ''}
         #include <common>
         #include <fog_pars_fragment>
         ${LEAF_LIGHT_GLSL}

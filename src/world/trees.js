@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Tree, TreePreset } from 'ez-tree';
 import { downloads, fileName } from '../downloads.js';
 import { shared, glcs } from './env.js';
-import { TIME } from '../timeofday.js';
+import { TIME, STYLE } from '../timeofday.js';
 import { smoothstep } from '../util.js';
 
 // Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
@@ -108,7 +108,9 @@ vec3 owPushLocal(vec3 local, float flex) {
 export const LEAF_LIGHT_GLSL = /* glsl */ `
 vec3 owLeafLight(float nl, float vl) { // nl = N.L, vl = (-V).L
   float front = clamp(nl * 0.75 + 0.25, 0.0, 1.0);
-  float back = clamp(-nl * 0.7 + 0.15, 0.0, 1.0);
+  float back = clamp(-nl * 0.7 + 0.15, 0.0, 1.0);${STYLE ? `
+  // the watercolour (timeofday.js STYLE): a crown's light settles into a few washes with soft edges
+  { float s = front * ${STYLE.leafSteps.toFixed(1)}; front = (floor(s) + smoothstep(0.15, 0.45, fract(s))) / ${STYLE.leafSteps.toFixed(1)}; }` : ''}
   return vec3(front) + ${glcs(TIME.leaf[2])} * (back * ${TIME.leaf[0]} + pow(clamp(vl, 0.0, 1.0), 3.0) * ${TIME.leaf[1]});
 }
 `;
@@ -242,7 +244,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
 `,
     );
   };
-  mat.defines = { OW_FOLIAGE_SHADOW: '' }; // one shadow-map tap, not five (env.js)
+  mat.defines = { OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // one shadow-map tap, not five (env.js); no pigment mottle worked out on foliage, the largest share of the overdraw
   mat.customProgramCacheKey = () => 'ow-leaf';
   return mat;
 }

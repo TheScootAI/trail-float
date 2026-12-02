@@ -430,6 +430,7 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,
   `?mph=15`, `?course=sidewinder`, `?time=sunset`, `?nopost` bypasses post-processing, `?nosw`
   unregisters the service worker and deletes its cache (built pages only).
+- **Art style (experiment branch)**: this branch paints the same game as a watercolour by default; `?style=default` is the usual look on the same build, `?style=watercolor` asks for the painted one (`docs/features/art-styles.md`).
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.
 

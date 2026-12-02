@@ -11,8 +11,8 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
-import { TIME, INK } from './timeofday.js';
+import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR, makeNoiseTexture } from './world/env.js';
+import { TIME, INK, STYLE } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -317,6 +317,97 @@ class Bloom {
   }
 }
 
+// --- The watercolour (timeofday.js STYLE; docs/features/art-styles.md), all of it in the grade: no pass and no buffer
+// is added (the style has no light shafts and no bloom, so there are fewer). Per pixel it reads one small noise
+// texture twice and the scene four more times. None of this text exists in the default style.
+//   WC_UV     a hand's wobble: the scene is read a little off its place, by a slow noise fixed to the paper
+//   WC_PAINT  (linear, before tone mapping) four taps on the diagonals: colour is dragged along the calmer
+//             diagonal (along an edge, never across it: brush strokes, and the LOD dither and leaf cut-outs melt),
+//             and pigment pools dark where the colour changes
+//   WC_PAPER  (display space, after tone mapping: before it ACES would eat it) values settle into a few washes
+//             whose edges follow the paper's cloudiness, purple-blue shade and warm lights, lifted blacks, paper
+//             tooth, the paper's own colour, and bare paper toward the corners
+// Everything is sized in screen heights (uAspect), never in pixels: the phone draws at ratio 1.5 and adapt.js
+// changes the ratio as it goes.
+const wf = (n) => n.toFixed(4);
+// The paper: one small tiling texture. rg: the wobble; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
+// It lies PAPER_TILES times across a screen height: few enough that the eye finds no repeat.
+const PAPER_TILES = 1.3;
+const POOL_PX = 2.5; // the pooling taps' reach at most, in pixels of the scene's buffer
+const TOOTH_TILES = 2.3;
+const paperSpec = (wobble) => {
+  const w = Math.max(2, Math.round(wobble / PAPER_TILES));
+  return [
+    [[w, 0.6], [w * 2, 0.4]],
+    [[w, 0.6], [w * 2, 0.4]],
+    [[3, 0.45], [7, 0.35], [16, 0.2]],
+    [[48, 0.4], [96, 0.6]],
+  ];
+};
+const WC_PARS = STYLE
+  ? /* glsl */ `
+    uniform sampler2D tPaper;
+    vec3 owSoft(vec3 x) { return x / (1.0 + x); }`
+  : '';
+const WC_UV = STYLE
+  ? /* glsl */ `
+      vec2 owSp = vec2(vUv.x * uAspect, vUv.y); // in screen heights
+      vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});
+      uv += (owPaper.rg - 0.5) * vec2(${wf(STYLE.wobble[1] * 2)} / uAspect, ${wf(STYLE.wobble[1] * 2)});`
+  : '';
+const WC_PAINT = STYLE
+  ? /* glsl */ `
+      {
+        // (the reach is a share of the screen's height, but never more than POOL_PX pixels of the scene's buffer: on an
+        // iPad's 1230 px it would be 4 px out and edges would double)
+        float owReach = min(${wf(STYLE.pool[0])}, ${POOL_PX.toFixed(1)} / float(textureSize(tScene, 0).y));
+        vec2 owR = vec2(owReach / uAspect, owReach);
+        vec3 owA = texture2D(tScene, uv + owR).rgb;
+        vec3 owB = texture2D(tScene, uv - owR).rgb;
+        vec3 owC = texture2D(tScene, uv + owR * vec2(1.0, -1.0)).rgb;
+        vec3 owD = texture2D(tScene, uv - owR * vec2(1.0, -1.0)).rgb;
+        float owD1 = length(owSoft(owA) - owSoft(owB));
+        float owD2 = length(owSoft(owC) - owSoft(owD));
+        vec3 owAlong = mix(0.5 * (owC + owD), 0.5 * (owA + owB), smoothstep(-0.03, 0.03, owD2 - owD1));
+        c = mix(c, owAlong, ${wf(STYLE.smear)} * owCalm);
+        float owEdge = smoothstep(0.04, 0.5, max(owD1, owD2));
+        c *= 1.0 - ${wf(1 - STYLE.pool[2])} * min(1.0, owEdge * ${wf(STYLE.pool[1])}) * owCalm;
+      }`
+  : '';
+const WC_PAPER = STYLE
+  ? /* glsl */ `
+      {
+        vec3 o = gl_FragColor.rgb;
+        float owTooth = texture2D(tPaper, owSp * ${wf(TOOTH_TILES)}).a;
+        float owCloud = owPaper.b;
+        float ol = dot(o, vec3(0.299, 0.587, 0.114));
+        // values settle into washes; the steps wander with the paper so they are never a contour line
+        float owS = ol * ${wf(STYLE.steps[0])} + (owCloud - 0.5) * 0.8;
+        float owQ = (floor(owS) + smoothstep(0.25, 0.75, fract(owS)) - (owCloud - 0.5) * 0.8) / ${wf(STYLE.steps[0])};
+        o *= mix(1.0, clamp(owQ / max(ol, 0.02), 0.6, 1.6), ${wf(STYLE.steps[1])});
+        ol = dot(o, vec3(0.299, 0.587, 0.114));
+        o = mix(vec3(ol), o, ${wf(STYLE.saturation)});
+        // purple-blue shade, warm lights, and no pigment is black
+        o = mix(o, o * ${glcs(STYLE.lightTint)}, smoothstep(0.35, 0.85, ol));
+        o = mix(o, ${glcs(STYLE.shadowTint)}, (${wf(STYLE.lift)} + ${wf(STYLE.shade)} * (1.0 - smoothstep(0.0, 0.45, ol))) * (1.0 - ol));
+        // paper tooth: pigment settles in the hollows, most in the darker washes
+        o *= 1.0 - ${wf(STYLE.grain[0] * 2)} * (owTooth - 0.5) * (1.0 - 0.6 * ol) - ${wf(STYLE.grain[1] * 2)} * (owCloud - 0.5);
+        o *= ${glcs(STYLE.paper)};
+        // bare paper toward the corners
+        o = mix(o, ${glcs(STYLE.paper)}, ${wf(STYLE.edge)} * smoothstep(0.16, 0.5, dot(p, p)) * (0.4 + 1.2 * owCloud));
+        gl_FragColor.rgb = o;
+      }`
+  : '';
+
+const INK_MAIN = INK
+  ? /* glsl */ `
+      c = owInk(c);
+      c *= 1.0 - (0.1 + uSpeed * 0.12) * smoothstep(0.16, 0.62, dot(p, p)); // the page's edges, a little aged
+      gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
+      #include <colorspace_fragment>
+      return;`
+  : '';
+
 // Final pass, drawn to the screen: scene + shafts + bloom, the speed edge blur, vignette and split
 // tone; three applies the renderer's tone mapping and output colour space through the two chunks at the end.
 const GRADE_FRAG = /* glsl */ `
@@ -332,22 +423,17 @@ const GRADE_FRAG = /* glsl */ `
     varying vec2 vUv;
 #ifdef FANS
     FAN_FUNCS
-#endif
-#ifdef INK
-  #ifndef FANS
-    uniform sampler2D tDepth;
-  #endif
-    INK_FUNCS
-#endif
+#endif${WC_PARS}${INK ? '\n#ifndef FANS\n    uniform sampler2D tDepth;\n#endif\n    INK_FUNCS' : ''}
     void main() {
       vec2 p = vUv - 0.5;
-      vec3 c = texture2D(tScene, vUv).rgb;
+      vec2 uv = vUv;${WC_UV}
+      vec3 c = texture2D(tScene, uv).rgb;${STYLE ? '\n      float owCalm = 1.0;' : ''}
       if (uSpeedBlur > 0.0) {
         // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
         // (of the scene only: the shafts and the bloom added below are soft already)
         vec2 q = p * vec2(uAspect, 1.0);
         float r = length(q) / (0.5 * length(vec2(uAspect, 1.0))); // 0 centre .. 1 corner
-        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);
+        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);${STYLE ? '\n        owCalm = 1.0 - m * min(1.0, uSpeedBlur * 3.0); // (the watercolour: no brush work where the speed blur is, its four taps are not blurred)' : ''}
         if (m > 0.0) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec2 stp = -p * (${BLUR_REACH.toFixed(3)} * uSpeedBlur * m);
@@ -356,22 +442,15 @@ const GRADE_FRAG = /* glsl */ `
           for (int i = 1; i <= 6; i++) {
             float t = (float(i) - j) / 6.0;
             float w = 1.0 - 0.7 * t;
-            acc += texture2D(tScene, vUv + stp * t).rgb * w;
+            acc += texture2D(tScene, uv + stp * t).rgb * w;
             wsum += w;
           }
           c = acc / wsum;
         }
-      }
+      }${WC_PAINT}
 #ifdef FANS
       c += owFanLight(vUv);
-#endif
-#ifdef INK
-      c = owInk(c);
-      c *= 1.0 - (0.1 + uSpeed * 0.12) * smoothstep(0.16, 0.62, dot(p, p)); // the page's edges, a little aged
-      gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
-      #include <colorspace_fragment>
-      return;
-#endif
+#endif${INK_MAIN}
       if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
       if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb;
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
@@ -380,7 +459,7 @@ const GRADE_FRAG = /* glsl */ `
       ${SPLIT_TONE}
       gl_FragColor = vec4(max(c, 0.0), 1.0);
       #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      #include <colorspace_fragment>${WC_PAPER}
     }`;
 
 export class Post {
@@ -419,11 +498,12 @@ export class Post {
       this.fanEnv.useFanPost();
     }
     this.raysRT = null;
-    if (quality.rays && !INK) {
+    const rays = INK || (STYLE && !STYLE.rays) ? 0 : quality.rays; // (ink and the watercolour have no shafts and no bloom)
+    if (rays) {
       this.raysRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
       this.rays = new FullScreenQuad(
         new THREE.ShaderMaterial({
-          defines: { RAY_SAMPLES: quality.rays },
+          defines: { RAY_SAMPLES: rays },
           uniforms: { tScene: { value: this.sceneRT.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } },
           vertexShader: QUAD_VERT,
           fragmentShader: RAYS_FRAG,
@@ -432,7 +512,7 @@ export class Post {
         }),
       );
     }
-    this.bloom = quality.bloom && !INK ? new Bloom(TIME.bloom, this.fans) : null;
+    this.bloom = quality.bloom && !INK && !(STYLE && !STYLE.bloom) ? new Bloom(TIME.bloom, this.fans) : null;
     let gradeFrag = this.fans ? GRADE_FRAG.replace('FAN_FUNCS', this.fans.glsl) : GRADE_FRAG;
     if (INK) gradeFrag = gradeFrag.replace('INK_FUNCS', this.fans ? INK_GLSL.replace(NOISE_GLSL, '') : INK_GLSL); // (the fans have the noise already)
     const inkUniforms = INK
@@ -449,7 +529,8 @@ export class Post {
           tBloom: { value: null },
           uRays: { value: 0 },
           uBloom: { value: 0 },
-          uVignette: { value: 0.34 },
+          uVignette: { value: STYLE ? STYLE.vignette : 0.34 },
+          ...(STYLE ? { tPaper: { value: makeNoiseTexture(256, paperSpec(STYLE.wobble[0])) } } : {}),
           uSpeed: { value: 0 },
           uSpeedBlur: { value: 0 },
           uAspect: { value: 1 },

@@ -7,7 +7,7 @@ import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv } from './env.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
-import { INK, TIME } from '../timeofday.js';
+import { INK, STYLE, TIME } from '../timeofday.js';
 
 const N = 32; // segments per tile side
 const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
@@ -187,17 +187,16 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
-    // (ink: the photos two mips coarser, so the ground reads as flat washes and not as a photo; docs/features/art-styles.md)
-    const blur = INK ? ` * ${INK_TEX_BLUR.toFixed(1)}` : '';
-    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}${blur}, dy * ${l.scale}${blur});`).join('\n      ');
+    // (ink and the watercolour: the photos read coarser, so the ground is washes and not a photo; docs/features/art-styles.md)
+    const grad = (l) => (STYLE ? (l.scale * STYLE.groundMip).toFixed(5) : INK ? `${l.scale} * ${INK_TEX_BLUR.toFixed(1)}` : l.scale);
+    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${grad(l)}, dy * ${grad(l)});`).join('\n      ');
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         /* glsl */ `#include <common>
 uniform sampler2D tNoise;
-uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)
-${INK ? 'uniform float uInkPx; // screen pixels per pixel of the phone held sideways (post.js)' : ''}
+uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)${INK ? '\nuniform float uInkPx; // screen pixels per pixel of the phone held sideways (post.js)' : ''}
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
 varying vec4 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too); w: a vista's open valley (vistaplan.js)
@@ -270,7 +269,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
 #endif
     w = b;
     vec4 n0 = vec4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, n3 = n0;
-    ${INK ? '// (ink: no normal maps, the ground is a flat wash)' : sampleAll('n', 'tNrm')}
+    ${INK || (STYLE && !STYLE.groundNormal) ? '// (ink, the watercolour: flat washes, no normal maps read)' : sampleAll('n', 'tNrm')}
 
     // ... pale, dry, packed dirt against the darker forest floor ...
     vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);
@@ -312,9 +311,11 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         float owLean = clamp(dot(normalize(vOwN), ${glvSun}) - ${sunY}, -0.15, 0.15);
         col *= 1.0 + uFar * owVista * (2.2 * owLean * (1.0 - tread) + 0.3 * tread * smoothstep(200.0, 600.0, owFar));
       }
-    }
-${INK ? INK_TRAIL_GLSL : ''}
-    diffuseColor.rgb *= col;
+    }${INK ? INK_TRAIL_GLSL : ''}
+    diffuseColor.rgb *= col;${STYLE ? `
+    // the watercolour: plain Lambert on the ground (env.js owBandNL), and its pigment mottle from the noise already read
+    owWash = 0.0;
+    diffuseColor.rgb *= 1.0 + ${(STYLE.mottle[1] * 2).toFixed(3)} * (nzM.a * 0.6 + nzS.b * 0.4 - 0.5) * (1.0 - 0.6 * b.w);` : ''}
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
     vec2 nxy = (nb.xy * 2.0 - 1.0) * 1.25;
@@ -327,8 +328,9 @@ ${INK ? INK_TRAIL_GLSL : ''}
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
-  const parallax = quality.parallax && !INK; // (ink: a flat wash has nothing for parallax to show)
+  const parallax = quality.parallax && !INK && !STYLE; // (ink, the watercolour: a flat wash has nothing for parallax to show)
   if (parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
+  if (STYLE) mat.defines = { ...mat.defines, OW_NO_MOTTLE: '' }; // (the fog chunk's pigment mottle: the terrain has its own, from the noise it reads anyway)
   mat.customProgramCacheKey = () => 'ow-terrain6' + (parallax ? '-p' : '') + (INK ? '-ink' : '');
   return mat;
 }

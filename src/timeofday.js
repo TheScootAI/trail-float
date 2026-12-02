@@ -131,22 +131,98 @@ export function saveTime(name, storage) {
   }
 }
 
-/** The time of day for this page, decided once when the module loads (before any shader is built). */
-export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-export const TIME = TIME_PRESETS[TIME_NAME];
-
-// Art style (an experiment branch: docs/features/art-styles.md). Baked into shader text at boot like the
-// time of day, so it is decided here, once, from the URL only (nothing is remembered): `?style=default` is
-// the game's own look, `?style=ink` the pen-and-ink sketch, which is the default on this branch.
-export const STYLE_NAMES = { ink: 'Ink and wash', default: 'Default' };
-export const DEFAULT_STYLE = 'ink';
-
-/** ?style=default | ink; anything else (or nothing) is DEFAULT_STYLE. */
-export function pickStyle(params) {
-  const name = params && params.get('style');
-  return Object.hasOwn(STYLE_NAMES, name) ? name : DEFAULT_STYLE;
+// --- Art style (docs/features/art-styles.md): an EXPERIMENT branch's switch. `watercolor` paints the
+// same game as a hand-painted illustration: the same world, drawn with other light, washes for
+// textures and a paper grade. It is built into shader text at boot, like the time of day, so it is
+// decided once from the URL: `?style=default` is the look the game has always had, on the same
+// build, to compare; `?style=watercolor` asks for the painted one, which is also what no parameter
+// gives on this branch. In Node (no location: the tests) it is always `default`, and then nothing
+// here changes a number or a line of GLSL.
+export const STYLE_NAMES = { watercolor: 'Watercolour', ink: 'Ink and wash', default: 'Default' };
+/** The style a URL asks for. No URL at all (Node) is `default`; a URL without a known `?style=` is the branch's own. */
+export function pickStyle(params, fallback = 'watercolor') {
+  if (!params) return 'default';
+  const name = params.get('style');
+  return Object.hasOwn(STYLE_NAMES, name) ? name : fallback;
 }
 
+// The watercolour's knobs. Colours linear unless said, as above. `time` holds what it changes of each
+// time of day's light (merged over the preset; anything not named stays the preset's).
+export const WATERCOLOR = {
+  // --- light (env.js, the global light chunk) ---
+  bands: [0.16, 0.56, 1.0], // direct light on solid things comes in washes: turned away, grazing, facing (of the sun)
+  bandEdge: [0.0, 0.14, 0.38, 0.52], // N.L where the two steps between them lie (soft: a wet edge)
+  leafSteps: 3, // foliage's light settles into this many washes
+  shadowEdge: [0.12, 0.5], // a cast shadow's edge: the part of the soft shadow's ramp (0 shade .. 1 sun) that is kept, steepened (low, so half-shade counts as sun: dappled forest light stays light)
+  dapple: [0.56, 0.66], // the canopy dapple beyond the shadow map likewise (0.5, 0.74 in the default style)
+  // --- washes instead of photographs ---
+  groundMip: 3.0, // times the ground photos' footprint (terrain.js): they melt into washes
+  groundNormal: false, // the ground's normal maps are not read at all (flat washes, up to four reads fewer a pixel)
+  water: [16, [0.03, 0.11, 0.3], [0.05, 0.3, 0.33], [0.5, 0.68, 0.72], 0.7, 0.75], // marbled washes: bands, deep blue, teal, pale streaks, how much, and the most the surface may mirror
+  cloud: 0.6, // how much of the sky the clouds may cover (0.85 in the default style)
+  skyRise: 0.3, // the exponent of the sky's rise from the horizon's paper to its blue (0.55 in the default style: lower is blue sooner)
+  mottle: [0.3, 0.16], // pigment granulation in the world: cycles per metre, strength (it stays put as you ride)
+  // --- the grade (post.js): paper, pooling, bleed ---
+  rays: false, // no light shafts
+  bloom: false, // no bloom: paper does not glow
+  wobble: [34, 0.0022], // a hand's wobble on every edge: cycles per screen height, reach in screen heights
+  pool: [0.0034, 1.6, 0.7], // pigment pools at colour edges: tap reach (screen heights), gain, darkest
+  smear: 0.5, // 0..1 how far colour is dragged along an edge (never across it): brush strokes
+  steps: [6, 0.65], // values settle into this many washes; how much of that (0 none .. 1 flat)
+  paper: [0.99, 0.975, 0.945], // the paper's own colour (display space)
+  lift: 0.07, // blacks lifted toward the shadow tint: no pigment is black
+  shade: 0.45, // how far the darkest values go over to the shadow tint
+  vignette: 0.1, // the dark vignette, what is left of it (0.34 in the default style)
+  shadowTint: [0.36, 0.33, 0.56], // purple-blue shade (display space)
+  lightTint: [1.04, 1.0, 0.94], // warm lights
+  saturation: 1.15,
+  grain: [0.04, 0.025], // paper tooth: fine grain, broad cloudiness
+  edge: 0.1, // the picture fades toward bare paper at the corners (instead of a dark vignette)
+  time: {
+    day: {
+      sun: [1.0, 0.84, 0.55],
+      sunIntensity: 4.8,
+      hemiSky: [0.42, 0.46, 0.95],
+      hemiGround: [0.36, 0.28, 0.4],
+      hemiIntensity: 2.5,
+      envIntensity: 0.3,
+      fog: [0.8, 0.82, 0.8], // pale: far things fade toward the paper, wet into wet (brighter than this ACES bleaches every hue out of the sky): far things fade to it, wet into wet
+      fogSun: [1.0, 0.92, 0.72],
+      scatter: [10, 0.35],
+      zenith: [0.07, 0.25, 0.66],
+      clouds: [
+        [0.7, 0.74, 0.9],
+        [1.3, 1.25, 1.14],
+      ],
+      ranges: [0.07, 0.15, 0.42], // far ranges as blue-violet washes (most of the sky a chase camera sees is these)
+      glint: [1.2, 0.5],
+      disc: [3, 0.9, 0.2],
+      exposure: 1.2,
+    },
+    sunset: {
+      hemiSky: [0.34, 0.34, 0.8],
+      hemiIntensity: 2.4,
+      exposure: 1.2,
+      envIntensity: 0.3,
+      glint: [1.2, 0.5],
+      disc: [4, 1.4, 0.4],
+      grade: null,
+    },
+  },
+};
+
 export const STYLE_NAME = pickStyle(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
+/** The style's knobs, or null for the look the game has always had (every line of style GLSL is then left out). */
+export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null;
+
+/** A time of day's preset as a style lights it: the preset itself (the same object) when there is no style. */
+export function styled(preset, style, name) {
+  const over = style && style.time && style.time[name];
+  return over ? { ...preset, ...over } : preset;
+}
+
+/** The time of day for this page, decided once when the module loads (before any shader is built). */
+export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
+export const TIME = styled(TIME_PRESETS[TIME_NAME], STYLE, TIME_NAME);
 /** True for the ink-and-wash look (post.js, terrain.js, main.js read it). */
-export const INK = STYLE_NAME === 'ink';
+export const INK = STYLE_NAME === "ink";

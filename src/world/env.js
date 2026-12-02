@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
 import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
-import { TIME } from '../timeofday.js';
+import { TIME, STYLE } from '../timeofday.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
@@ -52,6 +52,8 @@ export const HEMI_INTENSITY = TIME.hemiIntensity;
  * horizon; it is nothing at the horizon itself, where the sky must equal the fog that hides
  * where the forest stops.
  */
+/** The exponent of the sky's rise from the horizon's colour to the zenith's (the sky dome and the water's mirror of it). */
+export const SKY_RISE = STYLE ? STYLE.skyRise.toFixed(2) : '0.55';
 export const skyBandGlsl = (c, h) =>
   TIME.band ? /* glsl */ `\n  ${c} = mix(${c}, ${glc(col(TIME.band))}, smoothstep(0.0, 0.035, ${h}) * exp(-${h} * 9.0) * 0.9);` : '';
 
@@ -104,6 +106,24 @@ export const DAPPLE_DEEPEN = Math.max(0, 0.2 * Math.min(1, Math.max(0, (35 - TIM
 /** True at a low sun: the terrain then says it is the ground (owGround), for LOW_SUN_GLSL below. */
 export const LOW_SUN = TIME.groundLift > 0 || TIME.rim > 0;
 
+// --- The watercolour (timeofday.js STYLE; docs/features/art-styles.md). None of this text exists in the default style.
+// Direct light on solid things comes in washes: N.L settles into three flat values with soft (wet) edges between
+// them, in every built-in material at once (the Lambert and Standard light chunks call owBandNL). owWash = 0 keeps
+// plain Lambert: the terrain sets it (level ground under a 35 degree sun sits right on a step, and a hillside
+// would band), and foliage never calls it (its own light, trees.js LEAF_LIGHT_GLSL, is stepped there).
+const f2 = (n) => n.toFixed(3);
+const WASH_PARS_GLSL = STYLE
+  ? /* glsl */ `float owWash = 1.0; // 0: plain Lambert (the terrain)
+float owBandNL(float nl) {
+  float b = mix(${f2(STYLE.bands[0])}, ${f2(STYLE.bands[1])}, smoothstep(${f2(STYLE.bandEdge[0])}, ${f2(STYLE.bandEdge[1])}, nl));
+  b = mix(b, ${f2(STYLE.bands[2])}, smoothstep(${f2(STYLE.bandEdge[2])}, ${f2(STYLE.bandEdge[3])}, nl));
+  return mix(nl, b * step(1e-4, nl), owWash);
+}
+`
+  : '';
+/** Pigment granulation that stays put in the world (so it does not crawl as the camera moves): `p` a world position. Needs NOISE_GLSL. */
+export const washMottleGlsl = (p) => (STYLE ? `(1.0 + ${f2(STYLE.mottle[1] * 2)} * (owNoise(${p}.xz * ${f2(STYLE.mottle[0] * 3.1)} + ${p}.y * ${f2(STYLE.mottle[0] * 2.3)}) - 0.5))` : '1.0');
+
 export const ATMOSPHERE_GLSL =
   NOISE_GLSL +
   /* glsl */ `
@@ -112,11 +132,11 @@ const vec3 OW_FOG_SUN = ${glc(COLORS.fogSun)};
 float owSunScatter(vec3 dir) {
   return pow(max(dot(dir, OW_SUN), 0.0), ${TIME.scatter[0].toFixed(1)}) * ${TIME.scatter[1].toFixed(2)};
 }
-${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (the terrain sets it; anything else counts as open)\n' : ''}${LOW_SUN ? 'float owGround = 0.0; // 1 on the terrain: level ground takes more of a grazing sun (LOW_SUN_GLSL below)\nfloat owRim = 1.0; // 0 on the terrain and on foliage, which has its own light from behind: no back-light edge\n' : ''}float owNoCanopy = 0.0; // 1 where no canopy stands over the ground being lit: a vista's open valley (the terrain sets it, vistaplan.js)
+${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (the terrain sets it; anything else counts as open)\n' : ''}${LOW_SUN ? 'float owGround = 0.0; // 1 on the terrain: level ground takes more of a grazing sun (LOW_SUN_GLSL below)\nfloat owRim = 1.0; // 0 on the terrain and on foliage, which has its own light from behind: no back-light edge\n' : ''}${STYLE ? WASH_PARS_GLSL : ''}float owNoCanopy = 0.0; // 1 where no canopy stands over the ground being lit: a vista's open valley (the terrain sets it, vistaplan.js)
 float owCanopyShade(vec3 p) {
   vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
   float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
-  return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : 'smoothstep(0.5, 0.74, n)'};
+  return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : STYLE ? `smoothstep(${f2(STYLE.dapple[0])}, ${f2(STYLE.dapple[1])}, n)` : 'smoothstep(0.5, 0.74, n)'};
 }
 `;
 
@@ -197,13 +217,23 @@ export function installShaderPatches(quality) {
   // Exponential fog tinted toward the sun, matching the sky dome at the horizon.
   C.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
-  {
+  {${STYLE ? `\n#ifndef OW_NO_MOTTLE\n    gl_FragColor.rgb *= ${washMottleGlsl('vWPos')}; // (a define, not a branch: a masked branch is still worked out)\n#endif` : ''}
     float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth${FOG_HAZE_GLSL});
     vec3 owFogCol = mix(fogColor, OW_FOG_SUN, owSunScatter(normalize(vWPos - cameraPosition)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);
   }
 #endif
 `;
+
+  if (STYLE) {
+    // banded light: the direct diffuse term of Lambert and Standard materials
+    const dot = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
+    const lam = C.lights_lambert_pars_fragment;
+    const phy = C.lights_physical_pars_fragment;
+    C.lights_lambert_pars_fragment = lam.replace(dot, dot + ' dotNL = owBandNL( dotNL );');
+    C.lights_physical_pars_fragment = phy.replace(dot, dot + ' dotNL = owBandNL( dotNL );');
+    if (lam === C.lights_lambert_pars_fragment || phy === C.lights_physical_pars_fragment) console.warn('watercolour patches did not apply (three.js chunk changed?)');
+  }
 
   const fadeStart = (quality.shadowRadius * SHADOW_FADE[0]).toFixed(1);
   const fadeEnd = (quality.shadowRadius * SHADOW_FADE[1]).toFixed(1);
@@ -229,7 +259,8 @@ export function installShaderPatches(quality) {
         if (owC.x >= 0.0 && owC.x <= 1.0 && owC.y >= 0.0 && owC.y <= 1.0 && owC.z <= 1.0) owSh = mix(1.0, texture( directionalShadowMap[ i ], owC.xyz ), directionalLightShadow.shadowIntensity);
 #else
         owSh = getShadow( directionalShadowMap[ i ],${args});
-#endif
+#endif${STYLE ? `
+        owSh = smoothstep(${f2(STYLE.shadowEdge[0])}, ${f2(STYLE.shadowEdge[1])}, owSh); // the watercolour: a cast shadow is a painted shape with a wet edge, not a gradient` : ''}
       }
       if (owFade > 0.0) owSh = mix(owSh, mix(owCanopyShade(vWPos), 1.0, owNoCanopy), owFade);
       directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;${LOW_SUN_GLSL}
@@ -269,7 +300,7 @@ void main() {
   float h = max(d.y, 0.0);
   vec3 fogC = ${glc(COLORS.fog)};
   vec3 zen = ${glc(COLORS.zenith)};
-  vec3 col = mix(fogC, zen, pow(h, 0.55));${skyBandGlsl('col', 'h')}
+  vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));${skyBandGlsl('col', 'h')}
   float sd = max(dot(d, sun), 0.0);
   // same inscatter term as the fog so horizon and fogged geometry match
   col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
@@ -279,7 +310,7 @@ void main() {
     float c = fbm(cp);
     float cov = smoothstep(0.5, 0.78, c) * smoothstep(0.02, 0.22, d.y);
     vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
-    col = mix(col, cc, cov * 0.85);
+    col = mix(col, cc, cov * ${STYLE ? STYLE.cloud.toFixed(2) : '0.85'});
   }
   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
   // in front of it. They are what there is to look at from a mountain top, and they give
@@ -604,8 +635,11 @@ export class Environment {
   }
 }
 
-/** Tileable RGBA noise texture (each channel an independent fbm) for the terrain splat. */
-export function makeNoiseTexture(size = 256) {
+/**
+ * Tileable RGBA noise texture (each channel an independent fbm) for the terrain splat.
+ * `spec` (the watercolour's paper, post.js): per channel, the octaves as [cycles across the tile, weight] in place of the fbm's.
+ */
+export function makeNoiseTexture(size = 256, spec = null) {
   const data = new Uint8Array(size * size * 4);
   const rand = (ix, iy, period, salt) => {
     ix = ((ix % period) + period) % period;
@@ -630,6 +664,17 @@ export function makeNoiseTexture(size = 256) {
   for (let ch = 0; ch < 4; ch++) {
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
+        if (spec) {
+          let sum = 0;
+          let total = 0;
+          spec[ch].forEach(([period, weight], o) => {
+            sum += weight * vnoise((x / size) * period, (y / size) * period, period, ch * 17 + o);
+            total += weight;
+          });
+          // (stretched about the middle: a sum of octaves crowds there, and the paper wants its whole range)
+          data[(y * size + x) * 4 + ch] = Math.max(0, Math.min(255, ((sum / total - 0.5) * 1.7 + 0.5) * 255));
+          continue;
+        }
         let amp = 0.5;
         let sum = 0;
         let period = 4;
