@@ -59,7 +59,7 @@ gate to the next the whole picture wears the style of that place's kind (`JOURNE
 | --- | --- | --- |
 | the start (before the first place) | | the game's own look |
 | meadow | the edge of its clearing (`s0 - half`): out of the trees | **cartoon** |
-| mountain | the crest (`s0`, the lookout): the other side is different | **ink** (the way down, a vista's valley or a long view, as a sketch fading into the page) |
+| mountain | the crest (`s0`, the lookout): the other side is different | **watercolour** (the way down, a vista's valley or a long view, fading into the pale horizon wash). It was ink until the owner said "I don't really like ink and wash" |
 | stream | 60 m before the water | the game's own look |
 | lake | the end of the lake (`s0 - half`) | **watercolour** |
 | cabin | 60 m before it | **cartoon** |
@@ -67,7 +67,7 @@ gate to the next the whole picture wears the style of that place's kind (`JOURNE
 | great lake (a meadow's slot) | where the shore begins (`s0 - half`) | **watercolour** |
 | Sidewinder (two slots) | its top | the game's own look |
 
-On the first 4 km: default to z 389, cartoon (the meadow, and on up the mountain) to the crest at 1040, ink to
+On the first 4 km: default to z 389, cartoon (the meadow, and on up the mountain) to the crest at 1040, watercolour to
 1498, default to 1964, watercolour (the lake) to 2530, cartoon (the cabin) to 3032, default to 3490, watercolour
 (the great lake) to 4060, default down the Sidewinder. A new look about once a minute at 20 mph.
 
@@ -165,6 +165,19 @@ every material or every leaf fragment:
 The rule set for it: the picture must cost no more per pixel than the dearest single style plus a small
 margin. **Counted and timed on a CPU rasteriser (SwiftShader), not on a GPU: there is none here.**
 
+**No section is ink any more** (2026-12-02, the owner: "water color is too trippy, it makes me sick and I
+don't really like ink and wash. I like water color, is just is too wavy."). The mountain's far side wears the
+**calm watercolour** ("Calm in motion", below), not the default: the crest is the journey's one "over a ridge
+and the other side is different", and the default there would be the same look as the stream after it (one
+look from the crest to the lake, 920 m); the watercolour's pale horizon suits the long view down, and it is the
+style the owner said they like. Shots of both: the report's `journey_mountain_as_default/` and
+`after_journey/`. On the way down (z 1150, `tools/swim.cjs`) the ink shimmered 24.2 on edges and changed 45.3 for a
+0.3 m step; the watercolour there 10.0 and 27.0 (the default style at the same spot: 12.1 and 31.0). The ink's code stays for `?style=ink`
+and the dev pin `?journey=ink`; `JOURNEY_USES.ink` is false, so the two grade programs with the pen in them
+are not compiled at all (checked: `renderer.properties.get(material).currentProgram` is unset for both after
+riding over the crest and into the lake's section, and no program was added at either gate). What is said
+of ink sections below is how it was measured then.
+
 How it is kept:
 
 - **The grade is four programs**, not one with branches: with and without the watercolour's part, with and
@@ -256,7 +269,7 @@ Seen in them:
   quarters the pen lines or the paper are half in over it. Nothing breaks in either; neither is pretty by
   itself, and each is on screen for a fraction of the two seconds.
 - The tread reads at a glance in every shot (the palest ribbon in each look).
-- The HUD is in pen in the ink sections and white elsewhere.
+- The HUD is in pen in an ink section (there are none now) and white elsewhere.
 - The title screen is the start's own look (the default).
 
 Dev: `?journey=ink` pins one style for the whole ride, `?journey=ink:0.5` a mix with the default;
@@ -469,12 +482,15 @@ High and Ultra, by day and at sunset. All knobs are in `WATERCOLOR` in `src/time
 
 **The grade** (`post.js`; no pass and no buffer added, and eleven removed):
 - `rays: false`, `bloom: false`: no light shafts and no bloom (paper does not glow). A sunset's sun fans stay.
-- `wobble`: the scene is read a little off its place by a slow noise fixed to the paper (a hand's line). No extra scene read.
+- No wobble. The scene was once read a little off its place by a slow noise fixed to the paper (a hand's
+  line): every edge then swam over the screen while riding, and the owner felt sick (below, "Calm in motion").
 - `pool`, `smear`: four more scene reads on the diagonals. Colour is dragged along the calmer diagonal
   (along an edge, never across it), and pigment pools dark where colour changes. Their reach is a share of
   the screen's height but at most 2.5 buffer pixels (`POOL_PX`: on an iPad's 1230 px it would be 4 px out),
   and both fade out where the speed edge blur is (`owCalm`: the four reads are not blurred).
-- `steps`: after tone mapping, values settle into a few washes whose edges wander with the paper.
+- `steps`: after tone mapping, values settle into a few washes, by the pixel's own value alone (the edges
+  once wandered with the paper's cloudiness, so they slid over the picture as the camera moved); half of
+  each step is a soft ramp, so a sky does not band into contour lines.
 - `shadowTint`, `shade`, `lift`, `lightTint`, `saturation`: purple-blue shade, warm lights, no black.
 - `grain`, `paper`, `edge`, `vignette`: paper tooth, the paper's own colour, bare paper toward the corners
   in place of most of the dark vignette.
@@ -502,7 +518,66 @@ High and Ultra, by day and at sunset. All knobs are in `WATERCOLOR` in `src/time
 - The tread must read at a glance at 844 x 390: check the phone shots after changing `steps`, `lift` or the palette.
 - Sky and fog values stay well under 1 (linear).
 - The paper is fixed to the screen and the mottle to the world; do not put either on the other.
+- **Nothing in the grade moves the picture, and nothing on the paper is a threshold.** The scene is read at
+  the pixel's own place; the paper may only tint, faintly. Anything new in the grade is run through
+  `tools/swim.cjs` first: its `swim` number must stay near the default style's (`tests/timeofday.test.mjs` holds the text).
 - No `texture2D` bias and no new `textureGrad` in a material without measuring it (above).
+
+### Calm in motion
+The owner (2026-12-02): "water color is too trippy, it makes me sick and I don't really like ink and wash. I
+like water color, is just is too wavy." The look stays; what moved by itself went.
+
+`tools/swim.cjs` (needs the dev server) counts it. From the chase camera, speed blur off, it shifts the
+**lens** 12 px sideways (`camera.setViewOffset`): the scene moves by exactly 12 px with no parallax, the
+second frame is shifted back and compared. What is left is fixed to the screen and not to the picture
+(`swim`). It also prints `shimmer` (half a pixel of shift: thresholds on a buffer with no antialiasing),
+`time` (the same camera 1/30 s later) and `step` (0.3 m forward, parallax and all), to read against the
+default style's. Mean |difference| of 255 on edge pixels / on flat pixels, High, 844 x 390, SwiftShader:
+
+| | swim, day (z 120, 496, 1558, 2700) | swim, sunset (z 120, 1558) | shimmer, day | time, day | step, day |
+| --- | --- | --- | --- | --- | --- |
+| default style | 1.25 / 0.58 | 2.53 / 1.07 | 10.16 / 2.35 | 2.33 / 0.55 | 28.81 / 18.21 |
+| watercolour before | **11.07 / 3.32** | **9.96 / 2.77** | 8.31 / 1.25 | 1.93 / 0.30 | 26.25 / 13.11 |
+| watercolour now | **2.37 / 1.43** | **2.70 / 1.34** | 9.12 / 1.27 | 2.18 / 0.32 | 26.77 / 12.84 |
+
+The journey (`style=journey`: the mountain's way down at z 1150, the lake at 2050, the great lake at 3640):
+
+| | swim | shimmer | time | step |
+| --- | --- | --- | --- | --- |
+| z 1150 before (ink) | 2.94 / 2.00 | 24.18 / 1.30 | 5.52 / 0.28 | 45.26 / 11.40 |
+| z 1150 now (watercolour) | 1.26 / 1.41 | 10.03 / 0.96 | 2.74 / 0.29 | 27.00 / 14.56 |
+| z 1150, the default style | 0.46 / 0.25 | 12.12 / 1.47 | 3.36 / 0.41 | 30.99 / 15.69 |
+| z 2050 before | 11.82 / 2.36 | 9.10 / 0.42 | 1.16 / 0.09 | 24.26 / 5.64 |
+| z 2050 now | 3.01 / 1.21 | 10.01 / 0.42 | 1.45 / 0.08 | 25.52 / 5.47 |
+| z 3640 before | 10.19 / 3.58 | 8.15 / 1.72 | 1.80 / 0.40 | 25.71 / 17.70 |
+| z 3640 now | 1.66 / 1.39 | 9.06 / 1.76 | 1.96 / 0.42 | 26.13 / 17.89 |
+| z 2050 sunset, before / now | 10.21 / 2.45, then 2.80 / 1.24 | | | |
+
+One knob at a time (z 120 and 1558, day; before 10.35 / 3.09):
+
+| change | swim |
+| --- | --- |
+| no wobble | 3.07 / 2.35 |
+| no wash steps | 10.19 / 2.61 |
+| no grain | 10.16 / 2.42 |
+| no corner fade, no vignette | 10.36 / 3.10 |
+| no smear, no pooling | 12.04 / 3.29 (they follow the picture; without them edges are sharper) |
+| no wobble, no steps | 2.51 / 1.76 |
+| those and no grain, corners, vignette | 1.16 / 0.19 (what the scene itself leaves: the LOD dither) |
+| **as shipped**: no wobble, steps by the pixel's value, grain 0.03 / 0.01 | 2.15 / 1.35 |
+
+So the wobble was nearly all of it, the paper-following wash steps the rest. What was done:
+- the wobble is gone (`WC_UV` only reads the paper; `WATERCOLOR.wobble` no longer exists);
+- the wash steps no longer read the paper (`steps[2]` is where a step's soft edge starts);
+- the grain is fainter (`grain` 0.04 / 0.025 to 0.03 / 0.01): it is fixed to the screen, so it only tints;
+- the water's marbling is calmer (`water`: 16 bands at 0.7 to 10 at 0.55): the bands drift with the ripples.
+  The meter's `time` number did not single the water out (lake, 1/30 s: 1.72 / 0.10 against the default's
+  1.92 / 0.28); this one is by eye, on the owner's "too wavy".
+
+What still does not move with the world: the paper's grain and cloudiness and the pale corners (a faint
+tint, about 1.4 of 255 on flat colour), as the default's vignette does not. What moves with it, as in the
+default: the banded light, the stepped leaf light, painted shadow edges, the world's mottle, smear and
+pooling (they follow the picture's own edges). `shimmer`, `time` and `step` are at or under the default's.
 
 ### Cost
 The rule set for it: no more GPU than the default High. **This is counted and timed on a CPU rasteriser, not
@@ -581,9 +656,9 @@ lake's water, Low, Medium and Ultra, the speed blur on, the shadow hand-over fro
   - Close to the camera at the wide size, the ground still shows the pebbles of the photographs.
 
 ### Not verified
-No GPU and no phone here: frame rate, the look on a real screen (colour, how the grain and the wobble read
-at ratio 1.5 on a 6 inch screen), and motion (whether wash edges and the pooled lines crawl as you ride: the
-steps are in screen space) are unverified. The far tread seen down a vista's valley was not shot (the view
+No GPU and no phone here: frame rate, the look on a real screen (colour, how the grain reads
+at ratio 1.5 on a 6 inch screen), and the feel in motion are unverified: `tools/swim.cjs` measures still
+frames a lens shift apart on a CPU rasteriser at ratio 1, not what a moving picture does to a stomach. The far tread seen down a vista's valley was not shot (the view
 tried did not show the valley). With shafts and bloom gone, two rungs of the `adapt.js` ladder shed nothing
 in this style (as on Low).
 

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR, makeNoiseTexture } from './world/env.js';
-import { TIME, INK, STYLE, ART, JOURNEY, WATERCOLOR } from './timeofday.js';
+import { TIME, INK, STYLE, ART, JOURNEY, JOURNEY_USES, WATERCOLOR } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -320,30 +320,30 @@ class Bloom {
 // --- The watercolour (timeofday.js STYLE; docs/features/art-styles.md), all of it in the grade: no pass and no buffer
 // is added (the style has no light shafts and no bloom, so there are fewer). Per pixel it reads one small noise
 // texture twice and the scene four more times. None of this text exists in the default style.
-//   WC_UV     a hand's wobble: the scene is read a little off its place, by a slow noise fixed to the paper
+//   WC_UV     the paper is read (nothing more: the scene is read at its own place. A hand's wobble, the scene read a
+//             little off its place by a noise fixed to the paper, made every edge swim over the screen while riding;
+//             the owner: "too trippy, it makes me sick ... is just is too wavy". tools/swim.cjs counts it)
 //   WC_PAINT  (linear, before tone mapping) four taps on the diagonals: colour is dragged along the calmer
 //             diagonal (along an edge, never across it: brush strokes, and the LOD dither and leaf cut-outs melt),
 //             and pigment pools dark where the colour changes
 //   WC_PAPER  (display space, after tone mapping: before it ACES would eat it) values settle into a few washes
-//             whose edges follow the paper's cloudiness, purple-blue shade and warm lights, lifted blacks, paper
-//             tooth, the paper's own colour, and bare paper toward the corners
+//             (by the pixel's own value alone, so a wash's edge moves with the picture, never over it), purple-blue
+//             shade and warm lights, lifted blacks, paper tooth, the paper's own colour, and bare paper toward the corners
+// Nothing here may move the picture or put a threshold on the paper: the paper only tints, faintly (grain, corners).
 // Everything is sized in screen heights (uAspect), never in pixels: the phone draws at ratio 1.5 and adapt.js
 // changes the ratio as it goes.
 const wf = (n) => n.toFixed(4);
-// The paper: one small tiling texture. rg: the wobble; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
+// The paper: one small tiling texture. rg: not read; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
 // It lies PAPER_TILES times across a screen height: few enough that the eye finds no repeat.
 const PAPER_TILES = 1.3;
 const POOL_PX = 2.5; // the pooling taps' reach at most, in pixels of the scene's buffer
 const TOOTH_TILES = 2.3;
-const paperSpec = (wobble) => {
-  const w = Math.max(2, Math.round(wobble / PAPER_TILES));
-  return [
-    [[w, 0.6], [w * 2, 0.4]],
-    [[w, 0.6], [w * 2, 0.4]],
-    [[3, 0.45], [7, 0.35], [16, 0.2]],
-    [[48, 0.4], [96, 0.6]],
-  ];
-};
+const PAPER_SPEC = [
+  [[2, 1]],
+  [[2, 1]],
+  [[3, 0.45], [7, 0.35], [16, 0.2]],
+  [[48, 0.4], [96, 0.6]],
+];
 // (W: the watercolour's knobs, or null: no text. `j`: the journey, where each part is weighted by uPaint and skipped at 0.)
 const wcPars = (W) =>
   W
@@ -355,8 +355,7 @@ const wcUv = (W, j = false) =>
   W
     ? /* glsl */ `
       vec2 owSp = vec2(vUv.x * uAspect, vUv.y); // in screen heights
-      ${j ? 'vec4 owPaper = vec4(0.5);\n      if (uPaint > 0.0) {\n        owPaper = texture2D(tPaper, owSp * ' + wf(PAPER_TILES) + ');' : `vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});`}
-      uv += (owPaper.rg - 0.5) * vec2(${wf(W.wobble[1] * 2)} / uAspect, ${wf(W.wobble[1] * 2)})${j ? ' * uPaint;\n      }' : ';'}`
+      ${j ? 'vec4 owPaper = vec4(0.5);\n      if (uPaint > 0.0) owPaper = texture2D(tPaper, owSp * ' + wf(PAPER_TILES) + ');' : `vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});`}`
     : '';
 const wcPaint = (W, j = false) =>
   W
@@ -386,9 +385,10 @@ const wcPaper = (W, j = false) =>
         float owTooth = texture2D(tPaper, owSp * ${wf(TOOTH_TILES)}).a;
         float owCloud = owPaper.b;
         float ol = dot(o, vec3(0.299, 0.587, 0.114));
-        // values settle into washes; the steps wander with the paper so they are never a contour line
-        float owS = ol * ${wf(W.steps[0])} + (owCloud - 0.5) * 0.8;
-        float owQ = (floor(owS) + smoothstep(0.25, 0.75, fract(owS)) - (owCloud - 0.5) * 0.8) / ${wf(W.steps[0])};
+        // values settle into washes, by the pixel's own value alone (the steps once wandered with the paper: a wash's
+        // edge then slid over the picture as the camera moved); the wide soft half of each step keeps it from a contour line
+        float owS = ol * ${wf(W.steps[0])};
+        float owQ = (floor(owS) + smoothstep(${wf(W.steps[2])}, ${wf(1 - W.steps[2])}, fract(owS))) / ${wf(W.steps[0])};
         o *= mix(1.0, clamp(owQ / max(ol, 0.02), 0.6, 1.6), ${wf(W.steps[1])});
         ol = dot(o, vec3(0.299, 0.587, 0.114));
         o = mix(vec3(ol), o, ${wf(W.saturation)});
@@ -405,7 +405,7 @@ const wcPaper = (W, j = false) =>
     : '';
 // (the journey paints with the watercolour's own knobs)
 const PAINT = JOURNEY ? WATERCOLOR : STYLE;
-const UV = PAINT ? 'uv' : 'vUv'; // (where the grade reads the scene: off its place by the paper's wobble when there is paint)
+const UV = PAINT ? 'uv' : 'vUv'; // (where the grade reads the scene: the pixel's own place, always)
 const WC_PARS = wcPars(PAINT);
 // (the journey: each part is also behind a define, J_PAINT here and J_INK below. The grade is compiled four times, one
 // per combination, and each frame draws the one that holds only what the section's look uses: a uniform branch
@@ -576,7 +576,7 @@ export class Post {
           uRays: { value: 0 },
           uBloom: { value: 0 },
           uVignette: { value: STYLE ? STYLE.vignette : ART ? ART.vignette : 0.34 },
-          ...(PAINT ? { tPaper: { value: makeNoiseTexture(256, paperSpec(PAINT.wobble[0])) } } : {}),
+          ...(PAINT ? { tPaper: { value: makeNoiseTexture(256, PAPER_SPEC) } } : {}),
           ...(JOURNEY
             ? { uGradeLo: { value: new THREE.Vector3(1, 1, 1) }, uGradeHi: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: new THREE.Vector4(0, 1, 1, 0) }, uPaint: { value: 0 }, uInk: { value: 0 } }
             : {}),
@@ -724,8 +724,9 @@ export class Post {
     }
     renderer.setRenderTarget(null);
     if (this.grades) {
-      // (the four programs are compiled on the first frame, drawn to the screen as they will be: a render target's would be other programs)
-      if (warm) for (const m of this.grades) ((this.grade.material = m), this.grade.render(renderer));
+      // (the programs are compiled on the first frame, drawn to the screen as they will be: a render target's would be other
+      // programs. Only those a section can ask for: no section is ink now, so the two with the pen are never compiled)
+      if (warm) this.grades.forEach((m, i) => (i & 2 && !JOURNEY_USES.ink) || ((this.grade.material = m), this.grade.render(renderer)));
       this.grade.material = this.grades[(g.uPaint.value > 0 ? 1 : 0) + (g.uInk.value > 0 ? 2 : 0)];
     }
     this.grade.render(renderer);

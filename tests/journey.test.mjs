@@ -5,19 +5,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { placeAt, PLACE_PERIOD, slotType } from '../src/world/land.js';
 import { isVistaSlot } from '../src/world/vistaplan.js';
-import { JOURNEY_STYLES, JOURNEY_MAP, JOURNEY_FADE, JOURNEY_BACK, journeyGate, journeyZone, JourneyFade, journeyLook, journeyLooks, TIME_PRESETS, TIME_NAMES, CARTOON, WATERCOLOR, styled } from '../src/timeofday.js';
+import { JOURNEY_STYLES, JOURNEY_MAP, JOURNEY_USES, JOURNEY_FADE, JOURNEY_BACK, journeyGate, journeyZone, JourneyFade, journeyLook, journeyLooks, TIME_PRESETS, TIME_NAMES, CARTOON, WATERCOLOR, styled } from '../src/timeofday.js';
 
 const land = { placeAt, PLACE_PERIOD };
 const END = 31200; // (the stretch CLAUDE.md measures features over)
 
-test('every kind of place has a style, and all four styles are somewhere on the trail', () => {
+test('every kind of place has a style; default, cartoon and watercolour are somewhere on the trail, ink nowhere', () => {
   const kinds = new Set();
   for (let k = 1; k * PLACE_PERIOD < END; k++) kinds.add(slotType(k));
   for (const kind of kinds) assert.ok(JOURNEY_STYLES.includes(JOURNEY_MAP[kind]), kind);
   assert.equal(JOURNEY_MAP.start, 'default'); // the ride begins in the game's own look
   const seen = new Set();
   for (let z = 0; z < END; z += 20) seen.add(journeyZone(z, land).style);
-  assert.deepEqual([...seen].sort(), [...JOURNEY_STYLES].sort());
+  // (the owner: "I don't really like ink and wash": no section wears it, so its grade is never compiled; ?style=ink is still there)
+  assert.deepEqual([...seen].sort(), ['cartoon', 'default', 'watercolor']);
+  assert.ok(!Object.values(JOURNEY_MAP).includes('ink'));
+  assert.deepEqual(JOURNEY_USES, { default: true, cartoon: true, watercolor: true, ink: false });
 });
 
 test('the sections tile the trail: gates in order, each section from its gate to the next', () => {
@@ -54,8 +57,8 @@ test('the look changes where the view does: over a mountain crest, out of the tr
       assert.equal(g, p.s0, 'the crest');
       // the climb wears the look before; the way down (a vista's, too) the mountain's
       assert.notEqual(journeyZone(p.s0 - 5, land).k, k);
-      assert.equal(journeyZone(p.s0 + 5, land).style, 'ink');
-      if (isVistaSlot(k)) assert.equal(journeyZone(p.s0 + 200, land).style, 'ink');
+      assert.equal(journeyZone(p.s0 + 5, land).style, 'watercolor');
+      if (isVistaSlot(k)) assert.equal(journeyZone(p.s0 + 200, land).style, 'watercolor');
     } else {
       assert.ok(g <= p.s0 - 60 && g >= p.s0 - 260, `${p.type}: on arrival, inside its own slot (${(p.s0 - g).toFixed(0)} m before)`);
       assert.equal(journeyZone(p.s0, land).k, k, 'the place itself wears its style');
@@ -92,13 +95,13 @@ test('a jump (a respawn elsewhere, a checkpoint) takes the look at once; stoppin
   const f = new JourneyFade();
   const m = placeAt(2).s0;
   f.update(journeyZone(m + 50, land), m + 50, 0, true);
-  assert.deepEqual(f.w, [0, 0, 0, 1]);
-  // rolling back and forth a metre or two across the crest: the look stays ink
+  assert.deepEqual(f.w, [0, 0, 1, 0]);
+  // rolling back and forth a metre or two across the crest: the look stays the mountain's watercolour
   for (let i = 0; i < 600; i++) {
     const z = m + 2.5 * Math.sin(i * 0.05);
     f.update(journeyZone(z, land), z, 1 / 60);
   }
-  assert.deepEqual(f.w, [0, 0, 0, 1]);
+  assert.deepEqual(f.w, [0, 0, 1, 0]);
   // well back down the climb: the look turns back (the meadow's cartoon)
   for (let i = 0; i < 300; i++) f.update(journeyZone(m - JOURNEY_BACK - 2, land), m - JOURNEY_BACK - 2, 1 / 60);
   assert.deepEqual(f.w, [0, 1, 0, 0]);

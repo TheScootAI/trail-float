@@ -157,3 +157,21 @@ test('the watercolour has no light shafts and no bloom (its grade must cost no m
   assert.equal(WATERCOLOR.rays, false);
   assert.equal(WATERCOLOR.bloom, false);
 });
+
+test("the watercolour's grade never moves the picture: the scene is read at its own place, and the paper only tints (tools/swim.cjs)", async () => {
+  // (the owner: "water color is too trippy, it makes me sick ... I like water color, is just is too wavy": a wobble read the
+  // scene through a noise fixed to the screen, and the wash steps followed the paper, so every edge swam while riding)
+  assert.equal(WATERCOLOR.wobble, undefined);
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/post.js', import.meta.url), 'utf8');
+  const grade = src.slice(src.indexOf('const wcPars'), src.indexOf('export class Post'));
+  // the scene's coordinate is set once, to the pixel's own
+  assert.deepEqual(grade.match(/\buv\s*[-+*/]?=[^=]/g), ['uv = ']);
+  assert.ok(grade.includes('vec2 uv = vUv;'));
+  // the paper is never part of a threshold: the wash steps are a function of the pixel's value alone
+  const steps = grade.slice(grade.indexOf('float owS ='), grade.indexOf('o *= mix(1.0, clamp(owQ'));
+  assert.ok(steps.length > 50 && !/owCloud|owTooth|owPaper|owSp|vUv|gl_FragCoord/.test(steps), steps);
+  // and what the paper does tint stays faint (it is fixed to the screen: the picture moves under it)
+  assert.ok(WATERCOLOR.grain[0] <= 0.03 && WATERCOLOR.grain[1] <= 0.015);
+  assert.ok(WATERCOLOR.edge <= 0.1);
+});

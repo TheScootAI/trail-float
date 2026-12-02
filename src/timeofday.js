@@ -162,17 +162,18 @@ export const WATERCOLOR = {
   // --- washes instead of photographs ---
   groundMip: 3.0, // times the ground photos' footprint (terrain.js): they melt into washes
   groundNormal: false, // the ground's normal maps are not read at all (flat washes, up to four reads fewer a pixel)
-  water: [16, [0.03, 0.11, 0.3], [0.05, 0.3, 0.33], [0.5, 0.68, 0.72], 0.7, 0.75], // marbled washes: bands, deep blue, teal, pale streaks, how much, and the most the surface may mirror
+  water: [10, [0.03, 0.11, 0.3], [0.05, 0.3, 0.33], [0.5, 0.68, 0.72], 0.55, 0.75], // marbled washes: bands, deep blue, teal, pale streaks, how much, and the most the surface may mirror (16 bands at 0.7 were busy: they drift with the ripples)
   cloud: 0.6, // how much of the sky the clouds may cover (0.85 in the default style)
   skyRise: 0.3, // the exponent of the sky's rise from the horizon's paper to its blue (0.55 in the default style: lower is blue sooner)
   mottle: [0.3, 0.16], // pigment granulation in the world: cycles per metre, strength (it stays put as you ride)
   // --- the grade (post.js): paper, pooling, bleed ---
   rays: false, // no light shafts
   bloom: false, // no bloom: paper does not glow
-  wobble: [34, 0.0022], // a hand's wobble on every edge: cycles per screen height, reach in screen heights
+  // (no wobble: reading the scene off its place by a noise on the paper made every edge swim while riding. Nothing in
+  // the grade moves the picture, and the paper only tints it; tools/swim.cjs is the check)
   pool: [0.0034, 1.6, 0.7], // pigment pools at colour edges: tap reach (screen heights), gain, darkest
   smear: 0.5, // 0..1 how far colour is dragged along an edge (never across it): brush strokes
-  steps: [6, 0.65], // values settle into this many washes; how much of that (0 none .. 1 flat)
+  steps: [6, 0.65, 0.25], // values settle into this many washes; how much of that (0 none .. 1 flat); where in a step its soft edge starts (0 all soft .. 0.5 a hard line)
   paper: [0.99, 0.975, 0.945], // the paper's own colour (display space)
   lift: 0.07, // blacks lifted toward the shadow tint: no pigment is black
   shade: 0.45, // how far the darkest values go over to the shadow tint
@@ -180,7 +181,7 @@ export const WATERCOLOR = {
   shadowTint: [0.36, 0.33, 0.56], // purple-blue shade (display space)
   lightTint: [1.04, 1.0, 0.94], // warm lights
   saturation: 1.15,
-  grain: [0.04, 0.025], // paper tooth: fine grain, broad cloudiness
+  grain: [0.03, 0.01], // paper tooth: fine grain, broad cloudiness (both fixed to the screen, so kept faint: they tint, the picture moves under them)
   edge: 0.1, // the picture fades toward bare paper at the corners (instead of a dark vignette)
   time: {
     day: {
@@ -313,7 +314,7 @@ export const JOURNEY_STYLES = ['default', 'cartoon', 'watercolor', 'ink']; // th
 export const JOURNEY_MAP = {
   start: 'default', // the forest the ride begins in
   meadow: 'cartoon', // out of the trees: bright and clean
-  mountain: 'ink', // over the crest: the way down and its long view as a sketch fading into the page
+  mountain: 'watercolor', // over the crest
   stream: 'default',
   lake: 'watercolor',
   cabin: 'cartoon',
@@ -321,6 +322,8 @@ export const JOURNEY_MAP = {
   greatlake: 'watercolor',
   sidewinder: 'default',
 };
+/** Which styles a section can wear (post.js compiles the grade's programs for these only, at the start). */
+export const JOURNEY_USES = Object.fromEntries(JOURNEY_STYLES.map((s) => [s, Object.values(JOURNEY_MAP).includes(s)]));
 export const JOURNEY_FADE = 2.0; // seconds a look takes to ease into the next
 export const JOURNEY_BACK = 6; // m a rider must come back past a gate before the look turns back (no flicker for one who stops on it)
 const GATE_LEAD = 60; // m before a small place's centre (a stream, a cabin, a river) that its section begins
