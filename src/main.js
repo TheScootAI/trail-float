@@ -5,7 +5,7 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
-import { TIME, TIME_NAME, saveTime, INK, STYLE_NAME, JOURNEY, JOURNEY_STYLES, JourneyFade, journeyZone, journeyLook } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, INK, STYLE_NAME, JOURNEY, JOURNEY_STYLES, frontSky, journeyZone, journeyFront, frontWeights, frontUniform, journeyLook } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -1357,12 +1357,15 @@ async function boot() {
     }
   }
 
-  // The journey (?style=journey; timeofday.js): the look changes by section of the trail. Each frame the
-  // player's section is looked up from the place records, its look eased toward (JourneyFade) and handed to
-  // the renderers as numbers (uniforms and the lights' own colours: nothing compiles, nothing is swapped).
-  // Dev: ?journey=ink pins one style everywhere, ?journey=ink:0.5 pins a mix of it with the default
-  // (a screenshot of mid-fade); __tf.journey.pin = [default, cartoon, watercolor, ink] weights, or null.
-  const journey = JOURNEY ? { fade: new JourneyFade(), zone: null, look: {}, pin: null, z: null, land: { placeAt, PLACE_PERIOD } } : null;
+  // The journey (?style=journey; timeofday.js "The front"): the look changes by section of the trail, and it is a
+  // function of where a thing is in the world, not of time. Each frame the gates round the camera go to the
+  // shaders as one small uniform (frontUniform -> shared.uJF: every fragment then works out its own look), and
+  // the few things that are one number for the whole screen (the vignette, the shafts and the bloom, the paper)
+  // take the look where the PLAYER is in the front. Nothing compiles, nothing is swapped, nothing eases in time.
+  // Dev: ?journey=ink pins one style everywhere, ?journey=ink:0.5 pins a mix of it with the default;
+  // __tf.journey.pin = [default, cartoon, watercolor, ink] weights, or null; .screen likewise, for the screen-wide part alone
+  // (tools/front.cjs pins the world to one look and keeps the grade the journey's own).
+  const journey = JOURNEY ? { front: null, zone: null, w: [1, 0, 0, 0], look: {}, pin: null, screen: null, z: null, land: { placeAt, PLACE_PERIOD } } : null;
   if (journey && params.get('journey')) {
     const [name, share] = params.get('journey').split(':');
     const i = JOURNEY_STYLES.indexOf(name);
@@ -1372,20 +1375,23 @@ async function boot() {
       journey.pin[i] = k;
     } else if (i === 0) journey.pin = [1, 0, 0, 0];
   }
-  function stepJourney(dt) {
+  function stepJourney() {
     if (!journey) return;
-    // (a jump of the player is a new ride, a respawn elsewhere or a checkpoint: its section's look at once.
-    // dt is 0 while paused: the fade just waits)
-    const snap = journey.z === null || Math.abs(sim.z - journey.z) > 25;
-    journey.z = sim.z;
+    const cz = camera.position.z;
+    // (the gates round the camera: looked up again every few metres, from place records only)
+    if (journey.z === null || Math.abs(cz - journey.z) > 4) {
+      journey.z = cz;
+      journey.front = journeyFront(cz, journey.land);
+    }
+    frontUniform(journey.front, frontSky(scene.fog.density), shared.uJF.value, journey.pin);
     journey.zone = journeyZone(sim.z, journey.land);
-    const w = journey.fade.update(journey.zone, sim.z, dt, snap);
-    const look = journeyLook(journey.pin || w, TIME_NAME, journey.look);
+    const w = journey.screen || journey.pin || frontWeights(sim.z, journey.front, journey.w);
+    const look = journeyLook(w, TIME_NAME, journey.look);
     env.setLook(look);
     if (post) post.setLook(look);
-    renderer.toneMappingExposure = look.exposure;
     document.body.classList.toggle('ink', look.ink > 0.5); // (index.html: the HUD in pen while the picture is paper; its colours ease in CSS)
   }
+  if (journey) Object.assign(journey, { step: stepJourney, uniform: shared.uJF.value }); // (tools/front.cjs: step() after setting `pin`, before a draw)
 
   /** Bring the streamed world and the HUD up to date with the camera. */
   const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
@@ -1404,7 +1410,7 @@ async function boot() {
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
-    stepJourney(dt);
+    stepJourney();
     hud.update(sim, dt, debugInfo, state === 'riding');
     hud.segment(state === 'riding' ? segments.current() : null);
     hud.health(health);
@@ -1753,7 +1759,6 @@ async function boot() {
         if (opts.jump != null) inp.jump = typeof opts.jump === 'function' ? !!opts.jump(sim, t) : !!opts.jump;
         tick(step, inp);
       }
-      if (journey && seconds > step) stepJourney(seconds - step); // (the journey's fade keeps the run's time, not one frame of it)
       if (opts.render !== false) {
         present(step, true);
         render(step);

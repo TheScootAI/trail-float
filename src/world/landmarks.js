@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, landmarkAt, landmarkCollide, powerLineHeight, LANDMARK_PERIOD } from './land.js';
-import { shared, FOG_HAZE_GLSL } from './env.js';
+import { shared, FOG_HAZE_GLSL, FOG_COLOR_GLSL, FOG_TONE_GLSL } from './env.js';
 import { makeRng } from '../util.js';
 
 const LOD_LATTICE = 95; // m: steel lattice is drawn member by member inside this, as solid boxes beyond
@@ -89,8 +89,8 @@ const farFog = (far) => /* glsl */ `
     float owFar = vFogDepth * ${far.toFixed(6)};
     owFar *= owFar;
     owFog = mix(owFog, min(owFog, 1.0 - exp(-owFar * owFar)), owLift); // (the far haze has a harder edge: clear, then gone)
-    vec3 owFogCol = mix(fogColor, OW_FOG_SUN, owSunScatter(normalize(vWPos - cameraPosition)));
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);
+    vec3 owFogCol = mix(${FOG_COLOR_GLSL}, OW_FOG_SUN, owSunScatter(normalize(vWPos - cameraPosition)));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);${FOG_TONE_GLSL}
   }
 #endif
 `;

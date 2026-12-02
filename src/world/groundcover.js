@@ -252,9 +252,8 @@ if (PACKED_NORMAL === THREE.ShaderChunk.normal_fragment_maps) console.warn('pack
 // (saturation about its own grey) and pulled toward a clean green or left its own hue: [saturation, [r, g, b] gain].
 const vivid = (k) => (k ? `#include <color_fragment>\n  diffuseColor.rgb = max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, ${k[0].toFixed(2)} ), 0.0 ) * ${glcs(k[1])};` : '#include <color_fragment>');
 const COVER = ART && ART.cover;
-// The journey (timeofday.js JOURNEY): the same, by the section's share of the cartoon (env.js shared.uJGround2.w; skipped at 0).
-const J_PARS = JOURNEY ? '\nuniform vec4 uJGround2;' : '';
-const vividJ = (k) => `#include <color_fragment>\n  if ( uJGround2.w > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, ${k[0].toFixed(2)} ), 0.0 ) * ${glcs(k[1])}, uJGround2.w );`;
+// The journey (timeofday.js JOURNEY): the same, by the section's share of the cartoon (env.js "The front": owJ.x, at the plant's own origin; skipped at 0).
+const vividJ = (k) => `#include <color_fragment>\n  if ( owJ.x > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, ${k[0].toFixed(2)} ), 0.0 ) * ${glcs(k[1])}, owJ.x );`;
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
@@ -281,10 +280,9 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
 `,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vOwH;${J_PARS}`)
+      .replace('#include <common>', '#include <common>\nvarying float vOwH;')
       .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`)
       .replace('#include <color_fragment>', JOURNEY ? vividJ(tiles ? CARTOON.cover.flower : CARTOON.cover.grass) : vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
-    if (JOURNEY) shader.uniforms.uJGround2 = shared.uJGround2;
     patchLeafLighting(shader);
   };
   mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage)
@@ -316,8 +314,6 @@ function propMaterial({ col, nrm }, range, plant) {
       );
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', PACKED_NORMAL);
     if (JOURNEY) {
-      shader.uniforms.uJGround2 = shared.uJGround2;
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>${J_PARS}`);
       const R = CARTOON.cover.rock;
       // (rocks, stumps and logs: the cartoon's colour and moss by the section's share; the scan's mip and bumps stay as they are)
       if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vividJ(CARTOON.cover.plant));
@@ -325,11 +321,11 @@ function propMaterial({ col, nrm }, range, plant) {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <map_fragment>',
           /* glsl */ `#include <map_fragment>
-  if ( uJGround2.w > 0.0 ) {
+  if ( owJ.x > 0.0 ) {
     vec3 owT = mix( vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ), diffuseColor.rgb, ${R.sat.toFixed(2)} ) * ${glcs(R.gain)};
     float owUp = dot( normalize( vNormal ), normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ) );
     owT = mix( owT, ${glcs(R.moss)}, ${R.mossy.toFixed(2)} * smoothstep( 0.5, 0.9, owUp ) * smoothstep( 0.42, 0.62, owNoise( vWPos.xz * 1.3 ) ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, owT, uJGround2.w );
+    diffuseColor.rgb = mix( diffuseColor.rgb, owT, owJ.x );
   }
 `,
         );

@@ -12,8 +12,8 @@ import { inSlow, rockDistance } from './slowplan.js';
 import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
-import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
-import { STYLE } from '../timeofday.js';
+import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan, frontUniforms, jRatio } from './env.js';
+import { STYLE, JOURNEY } from '../timeofday.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
 import { ART } from '../timeofday.js';
 
@@ -331,6 +331,7 @@ export class Forest {
         uSunColor: { value: COLORS.sun.clone().multiplyScalar(SUN_INTENSITY) },
         uSkyColor: { value: COLORS.hemiSky.clone().multiplyScalar(HEMI_INTENSITY) },
         uGroundColor: { value: COLORS.hemiGround.clone().multiplyScalar(HEMI_INTENSITY) },
+        ...frontUniforms(),
       },
       vertexShader: /* glsl */ `
         attribute vec4 iPos;   // xyz, scale
@@ -371,7 +372,7 @@ export class Forest {
           vCy = size.w;
           vec4 mvPosition = viewMatrix * vec4(base + local, 1.0);
           gl_Position = projectionMatrix * mvPosition;
-          #include <fog_vertex>
+          #include <fog_vertex>${JOURNEY ? '\n          vOwJ = owJShare(base.z); // (the journey: the whole tree wears the look where it stands, like its mesh; env.js "The front")' : ''}
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D tAtlas;
@@ -400,8 +401,8 @@ export class Forest {
           // canopy self shadowing: lit tops, shaded skirts, plus the shared dapple
           float dapple = owCanopyShade(vWPos);
           float shade = mix(dapple * 0.5, 0.55 + 0.45 * dapple, smoothstep(0.25, 0.85, vQuad.y));
-          vec3 hemi = mix(uGroundColor, uSkyColor, n.y * 0.5 + 0.5) * mix(0.55, 1.0, vQuad.y);
-          gl_FragColor = vec4(tex.rgb * vTint * RECIPROCAL_PI * (hemi + uSunColor * leaf * shade), 1.0);
+          vec3 hemi = mix(uGroundColor${JOURNEY ? ' * ' + jRatio('hemiGroundLight') : ''}, uSkyColor${JOURNEY ? ' * ' + jRatio('hemiSkyLight') : ''}, n.y * 0.5 + 0.5) * mix(0.55, 1.0, vQuad.y);
+          gl_FragColor = vec4(tex.rgb * vTint * RECIPROCAL_PI * (hemi + uSunColor${JOURNEY ? ' * ' + jRatio('sunLight') : ''} * leaf * shade), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>

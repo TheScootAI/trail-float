@@ -306,10 +306,10 @@ export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || STYLE, TIME_NAME);
 //
 // The trail is cut into sections at each place's own doorstep (journeyGate): the crest of a mountain, the top
 // of a Sidewinder, the edge of a meadow's or a lake's clearing, a little before a stream, a cabin or a river.
-// From a gate to the next the whole picture wears the style of that place's kind (JOURNEY_MAP). Crossing a
-// gate, the look eases over in JOURNEY_FADE seconds (JourneyFade): every number a style stands for here is a
-// uniform or a light's own colour, so nothing is compiled and nothing is swapped. All of it is pure (no
-// three.js, no DOM): the land's records come in as an argument, `{ placeAt, PLACE_PERIOD }` of world/land.js.
+// From a gate to the next the land wears the style of that place's kind (JOURNEY_MAP), and the looks meet in a
+// front fixed to the world at each gate ("The front", below): nothing is compiled and nothing is swapped.
+// All of it is pure (no three.js, no DOM): the land's records come in as an argument, `{ placeAt, PLACE_PERIOD }`
+// of world/land.js.
 export const JOURNEY_STYLES = ['default', 'cartoon', 'watercolor', 'ink']; // the order of every weight vector below
 export const JOURNEY_MAP = {
   start: 'default', // the forest the ride begins in
@@ -324,8 +324,6 @@ export const JOURNEY_MAP = {
 };
 /** Which styles a section can wear (post.js compiles the grade's programs for these only, at the start). */
 export const JOURNEY_USES = Object.fromEntries(JOURNEY_STYLES.map((s) => [s, Object.values(JOURNEY_MAP).includes(s)]));
-export const JOURNEY_FADE = 2.0; // seconds a look takes to ease into the next
-export const JOURNEY_BACK = 6; // m a rider must come back past a gate before the look turns back (no flicker for one who stops on it)
 const GATE_LEAD = 60; // m before a small place's centre (a stream, a cabin, a river) that its section begins
 
 /** Where slot k's section begins along the trail (m), or null when the slot has no place of its own. */
@@ -362,38 +360,99 @@ export function journeyZone(z, land) {
   return at;
 }
 
-/** The look as weights of JOURNEY_STYLES, eased from one section's to the next's. */
-export class JourneyFade {
-  constructor() {
-    this.style = 'default'; // the style being eased to
-    this.gate = -Infinity; // the gate of the section the rider was last in
-    this.t = 1; // 0..1 through the fade
-    this.w = [1, 0, 0, 0]; // the weights now
-    this._from = [1, 0, 0, 0];
-  }
+// --- The front. The owner: "I was hoping the transition would be like you see the different style coming in the
+// horizon and then you cross over into it. right now it just morphs to the new style."
+//
+// The look is a function of WORLD POSITION along the trail, not of time: every point of the world wears the
+// style of the section its own z lies in, and between two sections the styles' numbers blend across a band
+// FRONT_WIDTH metres deep, centred on the gate. Nothing eases in time: a point's look never changes, whoever
+// looks at it and from wherever, so a rider sees the next section's look ahead on the horizon, rides up to the
+// front and through it (and can park in it, or come back: no hysteresis is needed).
+// The renderers work the same function out per fragment (env.js FRONT_GLSL mirrors frontWeights; the test holds
+// the numbers) from one small uniform, the gates round the camera (frontUniform).
+export const FRONT_WIDTH = 80; // m: the depth of the band a look turns into the next across (centred on the gate)
+export const FRONT_GATES = 6; // the nearest gates the shaders know (three sections each way: nothing nearer than FRONT_CLEAR enters or leaves)
+export const FRONT_CLEAR = 900; // m: every gate within this of the camera is one of them (the test walks the trail)
+// The sky, and the haze as it hides a thing, wear the look of the land FRONT_SKY / fog density along the view
+// (420 m on High in the forest, where the haze hides 95% by 280 m), at most FRONT_SKY_MAX: so the next look shows
+// first in the sky and in the far haze ahead, and comes down the picture as the gate comes near.
+export const FRONT_SKY = 2.6;
+export const FRONT_SKY_MAX = 700;
+/** The sky's distance (m) for a fog density (three's FogExp2). */
+export const frontSky = (density) => Math.min(FRONT_SKY_MAX, FRONT_SKY / Math.max(density, 1e-6));
 
-  /**
-   * @param zone  journeyZone() at the rider   @param z the rider's trail position   @param dt seconds
-   * @param snap  true to take the zone's look at once (the ride's start, a respawn somewhere else, a checkpoint)
-   * @returns the weights (this.w, the same array every time)
-   */
-  update(zone, z, dt, snap = false) {
-    let style = zone.style;
-    // riding back over the gate just crossed: keep the look until JOURNEY_BACK m behind it
-    const back = !snap && style !== this.style && zone.to === this.gate && z > this.gate - JOURNEY_BACK;
-    if (back) style = this.style;
-    else this.gate = zone.from;
-    if (style !== this.style) {
-      this._from = this.w.slice();
-      this.style = style;
-      this.t = 0;
-    }
-    this.t = snap ? 1 : Math.min(1, this.t + dt / JOURNEY_FADE);
-    const e = this.t * this.t * (3 - 2 * this.t);
-    const i = JOURNEY_STYLES.indexOf(this.style);
-    for (let j = 0; j < 4; j++) this.w[j] = this._from[j] + ((j === i ? 1 : 0) - this._from[j]) * e;
-    return this.w;
+/** 0 behind a gate's band, 1 ahead of it, a smoothstep across it (the GLSL's own formula). */
+export function frontStep(z, gate, width = FRONT_WIDTH) {
+  const t = Math.min(1, Math.max(0, (z - gate) / width + 0.5));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * The gates round trail position z, in order: { base: the style below the first of them, gates: [{ z, style }] }
+ * (`style` is the look from that gate on). The `n` nearest to z, as one run.
+ */
+export function journeyFront(z, land, n = FRONT_GATES) {
+  const here = journeyZone(z, land);
+  const back = []; // nearest first
+  const fore = [];
+  let q = here;
+  while (back.length < n && q.from > -Infinity) {
+    const before = journeyZone(q.from - 0.01, land);
+    back.push({ z: q.from, style: q.style, below: before.style });
+    q = before;
   }
+  q = here;
+  while (fore.length < n && q.to < Infinity) {
+    const next = journeyZone(q.to + 0.01, land);
+    if (next.from !== q.to) break; // (never: the sections tile the trail)
+    fore.push({ z: q.to, style: next.style, below: q.style });
+    q = next;
+  }
+  const gates = [];
+  let i = 0;
+  let j = 0;
+  while (gates.length < n && (i < back.length || j < fore.length)) {
+    if (j >= fore.length || (i < back.length && z - back[i].z <= fore[j].z - z)) gates.unshift(back[i++]);
+    else gates.push(fore[j++]);
+  }
+  return { base: gates.length ? gates[0].below : here.style, gates: gates.map((g) => ({ z: g.z, style: g.style })) };
+}
+
+/** The look at world position z as weights of JOURNEY_STYLES (they sum to 1). Writes and returns `out`. */
+export function frontWeights(z, front, out = [0, 0, 0, 0], width = FRONT_WIDTH) {
+  for (let i = 0; i < 4; i++) out[i] = JOURNEY_STYLES[i] === front.base ? 1 : 0;
+  let last = JOURNEY_STYLES.indexOf(front.base);
+  for (const g of front.gates) {
+    const i = JOURNEY_STYLES.indexOf(g.style);
+    const s = frontStep(z, g.z, width);
+    out[last] -= s;
+    out[i] += s;
+    last = i;
+  }
+  return out;
+}
+
+/**
+ * The front as the shaders take it: (FRONT_GATES + 1) vec4s in `out` (a Float32Array). Each gate is
+ * [z, the change there in the cartoon's share, the watercolour's, the ink's]; the last is [the three shares
+ * below the first gate, `sky`: the sky's distance in metres, frontSky()]. `pin` (weights of JOURNEY_STYLES) is one look everywhere.
+ */
+export function frontUniform(front, sky, out, pin = null) {
+  const n = (out.length >> 2) - 1;
+  out.fill(0);
+  for (let g = 0; g < n; g++) out[g * 4] = 1e9; // (no gate: far ahead, and it changes nothing)
+  const base = pin || JOURNEY_STYLES.map((s) => (s === front.base ? 1 : 0));
+  out.set([base[1], base[2], base[3], sky], n * 4);
+  if (pin) return out;
+  let last = JOURNEY_STYLES.indexOf(front.base);
+  front.gates.slice(0, n).forEach((g, k) => {
+    const i = JOURNEY_STYLES.indexOf(g.style);
+    out[k * 4] = g.z;
+    if (last > 0) out[k * 4 + last] -= 1;
+    if (i > 0) out[k * 4 + i] += 1;
+    last = i;
+  });
+  return out;
 }
 
 // What each style is in the journey: only what can be a uniform or a light's own number. Colours linear.
@@ -415,6 +474,10 @@ function journeyStyleLook(name, timeName) {
     envIntensity: t.envIntensity,
     fog: t.fog,
     exposure: t.exposure,
+    // (the same lights as the shaders take them, per fragment: colour times intensity)
+    sunLight: t.sun.map((c) => c * t.sunIntensity),
+    hemiSkyLight: t.hemiSky.map((c) => c * t.hemiIntensity),
+    hemiGroundLight: t.hemiGround.map((c) => c * t.hemiIntensity),
     // the sky dome (env.js) and the water's mirror of it
     zenith: t.zenith,
     ranges: t.ranges,

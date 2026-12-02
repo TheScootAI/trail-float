@@ -30,13 +30,14 @@ the same in every style.
   itself otherwise).
 - The three single styles are **built into shader text at boot**: a number a style stands for is a literal
   in the GLSL, and every line of style GLSL is left out of the default style's text. A change is a reload.
-- The journey is **one set of shaders whose style numbers are uniforms** (below): it cannot bake them, since
-  they change as you ride.
+- The journey is **one set of shaders that work the look out per fragment from where the fragment is** (below,
+  "The front"): each style's numbers are literals in its text too, and what changes as you ride is one small
+  uniform, the gates round the camera.
 - In Node there is no `location`: the style is always `default`, `TIME` is the preset object itself. The
   headless tests and the autopilot see the game as it has always been.
 - **`?style=default` is unchanged.** Checked on this branch's final code: the source of every compiled
   program (`gl.getShaderSource`, vertex and fragment, the `SHADER_NAME` line aside) is identical between the
-  build before any style (2aa7831) and this build with `?style=default`, at forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra (124 to 128 shaders a view, none different; all four before the journey's grade was split into four programs, the forest and the stream again on the final code).
+  build before any style (2aa7831) and this build with `?style=default`, at forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra (124 to 128 shaders a view, none different; all four before the journey's grade was split into four programs, the forest and the stream again on the final code). Again, all four views, with the front (220 to 224 shader sources a view, vertex and fragment counted apiece: none different), and the three single styles against the branch before the front (cartoon z 496, watercolour z 2063, ink z 1100 at sunset: none different).
   (The watercolour branch had renamed a variable in the default grade and the ink branch had left blank lines
   in the default ground shader: both put back.)
 
@@ -71,54 +72,126 @@ On the first 4 km: default to z 389, cartoon (the meadow, and on up the mountain
 1498, default to 1964, watercolour (the lake) to 2530, cartoon (the cabin) to 3032, default to 3490, watercolour
 (the great lake) to 4060, default down the Sidewinder. A new look about once a minute at 20 mph.
 
-`journeyZone(z, land)` gives the section for a trail position: `{ k, type, style, from, to }`. It is pure:
+`journeyZone(z, land)` gives the section for a trail position (a world z: the trail only ever runs on in z):
+`{ k, type, style, from, to }`. It is pure:
 it reads `placeAt(k)` records (handed in as `{ placeAt, PLACE_PERIOD }`) and nothing else, never the ground.
 `tests/journey.test.mjs` walks every metre of 31 km: the sections tile the trail, every kind of place has a
 style, all four styles occur, a mountain's look begins at its crest, every other place wears its style at
 its centre.
 
-### The change at a gate
+### The front (how the look changes at a gate)
 
-The style is picked **per section, for the whole picture**: nothing in view is transformed one object at a
-time. Crossing a gate, the look eases over in `JOURNEY_FADE` = 2 seconds (`JourneyFade`: the four styles'
-weights, a smoothstep in time). It is a fade of numbers, short enough to read as "the other side is
-different" and long enough not to be a flash:
+The owner, of the first version (which eased the whole screen from one look to the next in two seconds when
+the player crossed a gate): "The one thing about the Journey is I was hoping the transition would be like you
+see the different style coming in the horizon and then you cross over into it. right now it just morphs to
+the new style. Maybe that is a technical reason?" It was a choice, not a limit. Now:
 
-- The fade runs on time, not on distance, so a rider cannot park half way through it (paused, it waits).
-- It is staggered where a look has passes of its own: in the first half the light shafts and the bloom go
-  (while the light, the sky and the ground turn), in the second the paper or the pen comes in. Half way the
-  picture is the plain grade under the half-turned light.
-- Coming back over a gate, the look turns back only `JOURNEY_BACK` = 6 m behind it: stopping on a gate or
-  rolling about on it does not flicker.
-- A jump of the player (the ride's start, a respawn elsewhere, `?start=`, `?z=`) takes its section's look at
-  once.
-- Where it is hidden and where it is not: at a **crest** the far side comes into view as the look changes,
-  which is the owner's "come over a ridge and the other side is different". At a **meadow's or a lake's
-  edge** the trees are still beside you while the fade runs: those two seconds are visible as a fade of the
-  whole picture (light, ground, grade), not hidden by anything.
+**The look is a function of world position, not of time.** Every point of the world wears the style of the
+section its own z lies in. Between two sections the styles' numbers blend across a band `FRONT_WIDTH` = 80 m
+deep, centred on the gate (a smoothstep in z: `frontStep`, `frontWeights` in `src/timeofday.js`). That band is
+the **front**. It is fixed to the ground: a point's look never changes, whoever looks at it, from wherever,
+whenever. So:
+
+- Ahead of a gate the next section already wears its look. From the far side of the haze it shows first in
+  the sky and in the far haze ahead, then on the ground and the trees as they come out of the haze, and it
+  comes down the picture as you ride up to it.
+- You ride through the band (9 s at 20 mph) and are in the new look. Behind you (riding switch, or turned
+  round) the old look is still there, the other side of the same front. Whichever way you ride it is right:
+  nothing knows which way you came.
+- You can stop in the band: the picture just stays as it is. There is no fade to wait for, no hysteresis, no
+  snap after a respawn or a `?start=`.
+- Nothing in view is transformed. A tree, a plant, a rock or a plank is one look all over (it is drawn with
+  the look at its own base, below), and it keeps that look for good.
+
+**How each fragment knows.** One uniform, `shared.uJF` (`env.js`; `frontUniform` in `timeofday.js` writes it,
+`main.js` `stepJourney` every frame): the `FRONT_GATES` = 6 gates nearest the camera, each `[z, the change
+there in the cartoon's share, the watercolour's, the ink's]`, then `[the three shares below the first gate, the
+sky's distance]`. The GLSL `owJShare(z)` (`FRONT_GLSL`) adds up the soft steps and returns the three shares at
+a world z; a style's number is then the default's plus those shares of the difference, with all four styles'
+values written into the shader text as constants (`jl('fog')` and so on, from `journeyLooks`). No texture is
+read for it, and nothing is compiled or swapped on the way.
+
+| What | Which z it takes its look from |
+| --- | --- |
+| the ground (and ruts), water | the fragment's own (`OW_J_PIXEL`: worked out per fragment, because far ground triangles are large and change with the level of detail) |
+| trees (leaves, bark, every level of detail, the far impostors), grass and flower cards, plants, rocks, logs, planks, signs: anything instanced | the instance's own origin, in the vertex shader: **one look per object** |
+| riders, boards, cabins, landmarks, everything else built in | the vertex's own (they are small against 80 m) |
+| the haze in front of a thing | near, the thing's own place; as the haze hides it, the look `sky distance` along the view (`owJHazeShare`) |
+| the sky dome, its clouds and far ranges | the look `sky distance` along the view direction: `FRONT_SKY / fog density` (420 m on High in the forest), at most `FRONT_SKY_MAX` 700 m; straight up, the look where the camera is |
+
+The last two rows are one rule on purpose: a thing lost in the haze is exactly the colour of the sky behind it
+in both looks and everywhere between (the old rule that hides where the forest stops). And they are why the
+next look is seen from far: in the forest the haze hides 95% by 280 m, so the ground's own front cannot be
+seen from farther than that, but the sky ahead and the haze at the tree line turn 380 m before the gate.
+
+**What is per fragment** (each is the look at that fragment's z; table of the numbers below): the sun's colour
+and strength, the sky's and the ground's fill light, the haze's colour, the sky dome, the exposure and the
+split tone (shade tint, light tint, saturation, contrast: `owJTone`, in the fog chunk, where every material ends),
+the ground's washes, the water, the cartoon's plant, bark and rock colours.
+
+**What is still one number for the whole screen**, taken from the look where the PLAYER is in the front
+(`frontWeights(sim.z)` -> `journeyLook` -> `Post.setLook`, `Environment.setLook`), so it turns with the
+player's place in the band and not with time:
+
+- **the watercolour's paper** (pooling, bleed, washes, tooth, bare corners) and **the shafts and the bloom**.
+  They are passes over the finished picture; to mix them per pixel the grade would need the scene's depth,
+  which costs a resolve of the multisampled depth buffer every frame (not needed by day otherwise), and both
+  looks' passes would run in the same frame for as long as a watercolour section is in view (some 400 m of
+  every approach): the cost rule below forbids that. They stay staggered: the shafts and the bloom fade out
+  over the first half of the band (the 40 m before the gate), the paper comes in over the second half (the
+  40 m after it), and no frame draws both.
+- the vignette (0.34, 0.2 cartoon, 0.1 watercolour) and the strength of the sky's image-based ambient light
+  (0.4, 0.3 watercolour).
+- the HUD's pen colours (ink only; no section is ink).
+
+So, honestly: coming to a watercolour section you see its pale haze, its sky, its light and its washed
+ground ahead, and ride into them; the paper itself comes over the whole screen as you cross the second half
+of the band. Coming to a cartoon section or back to the game's own look there is nothing screen-wide but the
+vignette and, out of a watercolour section, the paper leaving and the glow returning.
+
+Knobs (`src/timeofday.js`): `FRONT_WIDTH` (the band; 40 to 120 is sane: narrower reads as a wall across the
+meadow, wider and the two looks are never both pure in one picture), `FRONT_SKY` and `FRONT_SKY_MAX` (how far
+ahead the sky and the far haze show the next look), `FRONT_GATES` (how many gates the shaders know: every gate
+within `FRONT_CLEAR` 900 m of the camera is one of them, so one enters or leaves the list only far out of
+sight; the test walks the trail), `JOURNEY_MAP` and `journeyGate` (which look, from where).
+
+`tests/journey.test.mjs`: behind a band the old look whole, ahead of it the new, never a step between; a
+point wears the same look from wherever the camera is (the gate window never changes a point within 900 m);
+sections are longer than two bands; the uniform gives the shader the same shares as `frontWeights` (the GLSL's
+formula in JS), and a pin is one look at every z.
+
+`tools/front.cjs` is the measure of the front itself: for a gate and a distance before it, the same frame
+pinned to the look behind (A), pinned to the look after (B) and as the journey draws it (U; the screen-wide
+part the journey's own in all three), and per third of the picture how far U has gone from A toward B.
 
 ### What is a number, and what is left out
 
-Nothing is compiled, swapped or rebuilt at a gate. Each frame `main.js` `stepJourney` looks up the section,
-steps the fade, blends the four styles' numbers (`journeyLook`: a weighted sum of `journeyLooks(time)`, which
-is built from the single styles' own tables, so a pure weight is that style's numbers; the test holds it) and
-hands them to `Environment.setLook` and `Post.setLook`. Those only write uniform values and the lights' own
-colours.
+Nothing is compiled, swapped or rebuilt at a gate. Three's own lights, haze colour and exposure stay the
+default look's for the whole ride; a fragment takes its own look's share of each from the front. The four
+styles' numbers are `journeyLooks(time)`, built from the single styles' own tables, so a pure share is that
+style's numbers (the test holds it).
 
-**Eased through the fade (a uniform or a light's number)**
+**In the front (per fragment or per object; a constant in the shader text, weighted by `owJShare`)**
 
 | What | Where |
 | --- | --- |
-| sun colour and intensity, hemisphere sky / ground colour and intensity, environment intensity, haze colour, exposure | three's own lights, `scene.fog.color`, `renderer.toneMappingExposure` (`env.js` `setLook`, `main.js`) |
-| the sky dome: horizon, zenith, far ranges, cloud colours, cloud cover and edge, how soon it turns blue | `shared.uJFog`, `uJZenith`, `uJRanges`, `uJCloudLo/Hi`, `uJSky` (`env.js`) |
-| the grade: split tone (shade tint, light tint, where it turns, saturation, contrast), vignette | `uGradeLo`, `uGradeHi`, `uGradeK`, `uVignette` (`post.js`) |
-| light shafts and bloom: their share (`glow`), gone by half way through a fade; at 0 neither pass is drawn | `Post.glow` |
-| the watercolour's grade (paper wobble, pooling and bleed, washes, paper tooth, bare corners): its share | `uPaint`; only in the grade programs built with `J_PAINT` (see Cost) |
-| the ink's grade (pen lines from depth, washes, hatching, the fade into paper): its share | `uInk`; only in the grade programs built with `J_INK`; the depth buffer is resolved only in frames with ink |
-| the ground: how coarse the photos are read, bump strength (no normal map is read at 0), the cartoon's flat colours, a little more floor grass, the watercolour's mottle, the ink's pen line along the tread and its paler tread, parallax (not worked out at 0) | `shared.uJGround`, `uJGround2` (`terrain.js`, and the ruts, which share its patch) |
-| water: shallows, deep and far-bank colours (cartoon), marbled washes and the mirror's cap (watercolour), the sky it mirrors | `shared.uJWaterA/B/C`, `uJWater` (`water.js`, the great lake's sheet too) |
-| the cartoon's cleaner, brighter plants (grass and flower cards, scanned plants, tree leaves), its red-brown bark (pale on aspens), grey-violet rocks with moss on top | `shared.uJGround2.w` (`groundcover.js`, `trees.js`); behind `if (... > 0.0)` |
-| the HUD in pen on the paper (ink) | `body.ink` toggled past half way, the colours eased in CSS (`index.html`) |
+| sun colour and intensity (a ratio to the default's on three's own light), the hemisphere's sky and ground colour and intensity (three's own formula with the look's colours) | the patched `lights_fragment_begin` (`env.js`); the far-tree impostors' own light in `forest.js`. Only in a scene with haze (`USE_FOG`): the Workshop is not touched |
+| the haze's colour | the fog chunk (`FOG_COLOR_GLSL`), the landmarks' far fog |
+| exposure and the split tone (shade tint, light tint, where it turns, saturation, contrast) | `owJTone`, last thing in the fog chunk and in the sky's shader (the grade has none in the journey) |
+| the sky dome: horizon, zenith, far ranges, cloud colours, cloud cover and edge, how soon it turns blue | `SKY_FRAG` (`env.js`) |
+| the ground: how coarse the photos are read, bump strength (no normal map is read at 0), the cartoon's flat colours, a little more floor grass, the watercolour's mottle, the ink's pen line along the tread, parallax (not worked out at 0) | `owJG`, `owJG2` in `terrain.js` (and the ruts, which share its patch) |
+| water: shallows, deep and far-bank colours (cartoon), marbled washes and the mirror's cap (watercolour), the sky it mirrors | `water.js` (the great lake's sheet too) |
+| the cartoon's cleaner, brighter plants (grass and flower cards, scanned plants, tree leaves), its red-brown bark (pale on aspens), grey-violet rocks with moss on top | `owJ.x` in `groundcover.js`, `trees.js`; behind `if (owJ.x > 0.0)` |
+
+**For the whole screen, from the look where the player is**
+
+| What | Where |
+| --- | --- |
+| light shafts and bloom: their share (`glow`), gone by the middle of a band; at 0 neither pass is drawn | `Post.glow` |
+| the watercolour's grade (pooling and bleed, washes, paper tooth, bare corners): its share, from the middle of a band on | `uPaint`; only in the grade programs built with `J_PAINT` (see Cost) |
+| the ink's grade (dev pin only) | `uInk`, `J_INK`; the depth buffer is resolved only in frames with ink |
+| the vignette; the strength of the image-based ambient light | `uVignette` (`post.js`); `scene.environmentIntensity` |
+| the HUD in pen on the paper (ink) | `body.ink`, the colours eased in CSS (`index.html`) |
 
 **Not in the journey at all (they stay as in the default look, in every section)**
 
@@ -145,20 +218,37 @@ every material or every leaf fragment:
 
 ### Rules that must not break
 
-- At run time the journey changes **only uniform values and light / fog numbers**. Never a define, a
-  `needsUpdate`, a light added or removed, a render target made or resized, a texture or geometry swapped.
+- At run time the journey changes **only uniform values** (the front's gates, the grade's shares, the ambient
+  strength). Never a define, a `needsUpdate`, a light's colour, a render target made or resized, a texture or
+  geometry swapped.
+- **The look is fixed to the world.** Whatever picks a look takes it from a WORLD position (a fragment's, a
+  vertex's, an instance's origin, a point along the view ray from the camera), never from a screen position and
+  never from time. Anything keyed to the screen or eased in time would swim or morph as the camera moves: the
+  owner found the first watercolour "too wavy" (nauseating), and asked for the front because the fade "just
+  morphs". `tools/swim.cjs` and `tools/front.cjs` are the checks.
+- One look per object where an object is drawn as one (anything instanced: the look at `instanceMatrix[3]`).
+  A tree's leaves, bark, lower levels of detail and impostor must all take the same origin.
 - A share that is exactly 0 must cost nothing: the grade then draws the program without that part, and a
-  material's part is behind `if (share > 0.0)` (`setLook` rounds under 0.002 to 0). In a section the picture
-  pays for that section's style, not for all four.
-- A fade must not draw two looks' passes in one frame (`Post.setLook`, `late`).
-- The shafts' and the bloom's passes, and all four grade programs, are drawn once on the first frame even
-  where a ride begins in a section without them (`Post.render`, `warm`): otherwise their programs compile at
-  the first gate into a section that has them (seen: 8 programs compiled at the stream's gate before this).
+  material's part is behind `if (share > 0.0)`. Outside a band the shares are exactly 0 or 1 (a clamped
+  smoothstep), so in a section the picture pays for that section's style, not for all of them.
+- The front adds **no texture read**: the shares are arithmetic on one uniform.
+- No frame draws two looks' post passes (`Post.setLook`, `late`): the glow is gone by the middle of the band
+  and the paper only begins there.
+- The shafts' and the bloom's passes, and the grade programs a section can ask for, are drawn once on the first
+  frame even where a ride begins in a section without them (`Post.render`, `warm`): otherwise their programs
+  compile at the first gate into a section that has them.
+- A gate enters or leaves the shaders' list only out of sight (`FRONT_GATES`, `FRONT_CLEAR`; the test). A long
+  view (the ground drawn to 1500 m) is the one place something that far is seen: there a far-off section's look
+  can change as its gate enters the list, beyond 900 m.
 - `journeyZone` reads place records only. Never call it at module load (`setCourse` must run first).
 - `?style=default` and the three single styles keep their own baked text: a journey line is always behind
   `JOURNEY ?`.
 - The four styles' numbers come from the single styles' tables (`journeyStyleLook`): tune a style there, not
   in the journey.
+- The front's uniform reaches the built-in materials through `THREE.ShaderLib[...].uniforms` (set once in
+  `installShaderPatches`): three clones a library shader's uniforms per material but hands a typed array on as
+  it is, so `shared.uJF.value` must stay ONE `Float32Array`, written in place. A hand-written
+  `ShaderMaterial` that includes the fog chunks takes `...frontUniforms()` itself (the sky, water, impostors).
 
 ### Cost
 
@@ -182,21 +272,23 @@ How it is kept:
 
 - **The grade is four programs**, not one with branches: with and without the watercolour's part, with and
   without the ink's (`J_PAINT`, `J_INK`; `Post.grades`). All four are compiled on the first frame, and each
-  frame draws the one that holds only what the look uses. In a section that is the single style's grade plus
-  the split tone's numbers as uniforms. (First it was one program with `if (uPaint > 0.0)` and
+  frame draws the one that holds only what the look uses. In a section that is the single style's grade,
+  without a split tone (which has since moved into the scene's own shaders: "The front"). (First it was one program with `if (uPaint > 0.0)` and
   `if (uInk > 0.0)`: SwiftShader then took 781 ms a frame in the watercolour section against the single
   style's 534. A software rasteriser works such a branch out anyway, and some GPUs may. Split, it is level.)
 - **Light shafts and bloom are not drawn** in an ink or a watercolour section: 1 post draw instead of 12,
   as in those single styles. Their buffers stay allocated.
-- **A fade never draws two looks' passes at once** (`Post.setLook`, `late`): the shafts and the bloom are
-  gone by the time the look is half way over, and the paper or the pen only begins there. Through a fade the
-  frame is the old look's passes, then the plain grade, then the new look's. (The light, the sky, the ground
-  and the water ease straight through.)
+- **A frame never draws two looks' passes** (`Post.setLook`, `late`): the shafts and the bloom are gone by
+  the time the player is half way through a band, and the paper or the pen only begins there. Through a band
+  the frame is the old look's passes, then the plain grade, then the new look's. (The light, the sky, the
+  ground and the water are the front's: each fragment its own.)
 - **The depth buffer is resolved only in frames with ink** (and at a sunset, whose sun fans read it anyway).
-- **Ground, water, plants, bark, rocks**: each style's part is one uniform test; behind it are the texture
-  reads it saves (no normal maps and no parallax in a flat-washed section) or the few lines it adds. These
-  stay single programs: on a GPU where a uniform branch is not free they would pay a little for the others'
-  arithmetic (no extra texture reads: the reads are the default's own, which the branch skips).
+- **Ground, water, plants, bark, rocks**: each style's part is one test of that fragment's share; behind it
+  are the texture reads it saves (no normal maps and no parallax in a flat-washed section) or the few lines
+  it adds. Since the front these are tests of a per-fragment value, not of a uniform: outside a band the value
+  is exactly 0 or 1 over the whole section, so the branch goes one way for every fragment in view but those
+  in a band (a GPU skips the reads; whether it also skips the arithmetic is the driver's business). No extra
+  texture reads: the reads are the default's own, which the branch skips.
 
 `tools/gpucost.cjs`, High, day, 844 x 390 at ratio 1, 3 s of autopilot; `--extra style=journey` against the
 single style of that section at the same place. Post draws, scene draws, triangles and fragments are the
@@ -246,7 +338,69 @@ Read honestly:
 - **Not measured**: any real GPU, frame rate, memory, and whether the first frame's four grade draws show
   (they are drawn while the game is still loading).
 
-### Screenshots
+### Cost of the front
+
+What the front adds to every fragment of the scene (none of it a texture read, none of it behind a branch):
+
+- the shares: two varyings (a `vec3` for the thing's own look, one for its haze's), worked out per vertex
+  from the six gates (twelve smoothsteps a vertex); on the ground and on water the same twelve per fragment;
+- the sun's ratio (by day: two multiply-adds and a multiply; at a sunset the three styles' suns are the same
+  and the line is not in the text), the hemisphere's two colours (four multiply-adds), the haze's colour (two);
+- `owJTone`: the split tone and the exposure the grade used to do once per pixel are now done once per
+  fragment (two smoothsteps, a luminance, three mixes, and their four numbers from the shares). With the
+  overdraw (1.2 to 1.6 fragments a pixel, and alpha-tested cards and leaves that are shaded and then
+  discarded) that is the largest part.
+
+Roughly 80 to 100 arithmetic operations a fragment, against a ground fragment's eleven to fifteen texture
+reads and five shadow taps, or a grass card's one read and one tap. **Likely cost on a GPU: a few per cent
+on the ground and the trees, more on a meadow full of grass cards; not measurable here.**
+
+`tools/gpucost.cjs`, High, day, 844 x 390 at ratio 1, 3 s of autopilot from the view's z (so "z 389" and
+"z 1040" are 21 m past a gate: inside the band), the branch before the front (`calm-journey`, 2539aca) against
+this one, run turn about on a quiet machine. Draws, triangles and fragments written are the same to the last
+figure shown (the front changes no geometry and no pass). Frame ms is SwiftShader's, a CPU: every arithmetic
+operation counts there as a texture read does not, so it overstates this change.
+
+| View | post draws | colour draws | triangles (M) | fragments x screen | frame ms before | frame ms with the front |
+| --- | --- | --- | --- | --- | --- | --- |
+| forest z 120 (default) | 12 | 175 to 177 | 1.316 to 1.322 | 1.61 | 1779, 1835, 1901 | 2093, 1953, 1982, 1939 |
+| the meadow's band, z 389 + 21 | 12 | 161 | 0.792 to 0.794 | 1.31 | 702, 755 | 957, 866 |
+| meadow z 496 (cartoon) | 12 | 152 | 0.797 to 0.800 | 1.43 | 610, 607, 635 | 684, 704, 729, 681 |
+| the crest's band, z 1040 + 21 | 1 | 156 | 0.775 to 0.779 | 1.45 | 472, 430 | 671, 549 |
+| lake z 2063 (watercolour) | 1 | 148 | 0.521 to 0.524 | 1.18 | 528, 516 | 532, 531 |
+
+Read honestly:
+
+- **In a section**: +2% to +18% in the forest (the worst pair of rounds; +6% on the means), +7% to +20% in
+  the grass meadow (+14% on the means), +1% to +3% at the lake, on the CPU rasteriser, where the old journey
+  was level with the single style. That is over the "small margin" in the meadow by this measure. With the
+  tone's lines taken out, or the lights', the same views read 668 and 685 against 681 to 729: no one part is
+  the cost, and the rounds differ by as much. Day only: a sunset was not timed (it has one line fewer, the
+  sun's, and the same tone).
+- **In a band** the picture costs what a mix of two looks costs: the ground reads its normal maps until the
+  wash is whole, and so on. At the crest that is 549 to 671 ms where the old journey, by then all
+  watercolour (its cheapest look), read 430 to 472; the default look there read 596 to 734 in the earlier
+  rounds. So a band is no dearer than the dearer of its two looks, but it is on screen for as long as the
+  rider is in it (9 s at 20 mph), where the old fade was two seconds.
+- **Not measured**: any real GPU, frame rate, memory.
+
+**Why the grade is not mixed per pixel.** It could be, by working each pixel's world z out of the scene's
+depth. Not done, for two reasons, the first decisive:
+
+1. The paper and the glow would then both be drawn in every frame in which a watercolour section and a
+   section with glow are in view together: the 400 m and more of every approach to a watercolour gate, and
+   of every way out of one. The rule that a frame pays for one look's passes would be gone for a third of
+   the ride (the shafts' march, the bloom's ten blurs and the paper's four taps a pixel, all at once).
+2. It needs the multisampled depth buffer resolved every frame (today only a sunset's fans and the ink ask
+   for it). Toggled on and off turn about in one page on the CPU rasteriser it
+   made no difference that could be read (meadow z 496: 555, 498, 493 ms a frame without, 505, 486, 524 with;
+   forest z 120: 1975, 2012, 1855 without, 1917, 1819, 1946 with), which says nothing of a phone's tile-based
+   GPU, where it means writing the multisampled depth out to memory instead of throwing it away.
+
+So the scene's own colours carry the horizon, and the grade is one screen-wide blend from the look where the
+player is.
+
+### Screenshots (the first version: the look eased in time)
 
 `tools/shotset.cjs`, software GL, 844 x 390, High unless said, `?frames=3`. Not kept in the repository (the
 helper's scratch folder `style_journey/`). At each gate: `_a_before` (18 m before it, the old look),
@@ -273,7 +427,103 @@ Seen in them:
 - The title screen is the start's own look (the default).
 
 Dev: `?journey=ink` pins one style for the whole ride, `?journey=ink:0.5` a mix with the default;
-`__tf.journey` holds `zone`, `fade` (weights `w`, progress `t`), `look` and `pin`.
+`__tf.journey` holds `front` (the gates round the camera), `zone` (the player's section), `w` (the weights
+where the player is), `look`, `uniform` (what the shaders have), `pin` (weights for the whole world, or
+null), `screen` (weights for the screen-wide part alone) and `step()` (apply a changed pin before a draw).
+
+### Screenshots of the front
+
+`tools/front.cjs`, software GL, 844 x 390, High, no HUD (the canvas only). Not kept in the repository (the
+helper's scratch folder `style_front/`). The game's own chase camera 300 m, 150 m, 60 m and 0 m before, and
+60 m past, the gates at the meadow (z 389, default to cartoon), the mountain's crest (1040, cartoon to
+watercolour), the lake (1964, default to watercolour) and the cabin (2530, watercolour to cartoon), by day
+and at sunset: `<gate>_<time>_before<N>_u.png` as the journey draws it, `_a` and `_b` the same frame with the
+world pinned to the look behind and to the look after; `contact_day.png` and `contact_sunset.png` are all
+forty journey frames on a sheet (a row a gate, 300 m before on the left to 60 m past on the right).
+`wide_*.png` (`tools/shotset.cjs`, with the HUD) are from a free camera. `wide_crest_side_day.png` is the one
+that shows the band lying on the ground: from 60 m up and 160 m west of the crest, looking along the ridge,
+the climb's cartoon green on the left going over to the far side's pale wash on the right, the haze and the
+sky with it (`_a_pinned_cartoon` and `_b_pinned_watercolor`: the same camera in one look). The others are
+34 m up, 50 m behind a player who stands 90 m before a gate, looking on over it: through the forest's haze
+they show the next section as a band of other-coloured haze ahead, not the ground.
+
+How far the journey's frame has gone from the look behind the gate (0) toward the look after it (100), per
+third of the picture, over the pixels where the two pinned frames differ (`tools/front.cjs`; day / sunset):
+
+| Gate | camera | top third (far, sky) | middle | bottom third (near) | the player's own share |
+| --- | --- | --- | --- | --- | --- |
+| meadow 389, default to cartoon | 300 m before | 3 / 3 | 0 / 1 | 0 / 0 | 0 |
+| | 150 m | 29 / 31 | 3 / 10 | 1 / 5 | 0 |
+| | 60 m | 13 / 28 | 6 / 14 | 0 / 4 | 0 |
+| | on the gate | 99 / 99 | 70 / 67 | 57 / 58 | 51 |
+| | 60 m past | 100 / 100 | 100 / 100 | 100 / 100 | 100 |
+| crest 1040, cartoon to watercolour | 300 m before | 3 / 4 | 0 / 0 | 0 / 0 | 0 |
+| | 150 m | 2 / 0 | 0 / 0 | 0 / 0 | 0 |
+| | 60 m | 31 / 37 | 17 / 7 | 7 / 2 | 0 |
+| | on the gate | 93 / 99 | 55 / 54 | 44 / 43 | 50 |
+| | 60 m past | 81 / 83 | 98 / 97 | 100 / 100 | 100 |
+| lake 1964, default to watercolour | 300 m before | 6 / 8 | 0 / 1 | 0 / 0 | 0 |
+| | 150 m | 17 / 17 | 0 / 1 | 0 / 1 | 0 |
+| | 60 m | 13 / 10 | 7 / 3 | 0 / 1 | 0 |
+| | on the gate | 92 / 92 | 69 / 63 | 62 / 57 | 50 |
+| | 60 m past | 100 / 100 | 100 / 100 | 100 / 100 | 100 |
+| cabin 2530, watercolour to cartoon | 300 m before | 55 / 56 | 6 / 3 | 0 / 0 | 0 |
+| | 150 m | 9 / 14 | 0 / 0 | 0 / 0 | 0 |
+| | 60 m | 16 / 20 | 4 / 2 | 0 / 0 | 0 |
+| | on the gate | 81 / 81 | 57 / 60 | 40 / 46 | 50 |
+| | 60 m past | 100 / 100 | 100 / 100 | 100 / 100 | 100 |
+
+Seen in them:
+
+- **The next look is ahead, and the near ground is still the old one**, in every approach: on a gate the far
+  third is 81 to 99 of the way over while the ground at the rider's feet is half way (as the player is), and
+  60 m past it everything is the new look. The picture never turns all at once but for the paper and the glow.
+- **On a gate in the open it reads at a glance** (`389_day_before0_u.png`: green cartoon meadow and a blue sky
+  beyond, the game's own dry ground at the wheel; `1964_day_before0_u.png`: the pale wash and the marbled lake
+  ahead, forest floor here). From above (`wide_lake_day.png`) the watercolour section is a pale band standing
+  across the land ahead; `wide_meadow_day.png` the cartoon's blue haze.
+- **From 150 m it is the sky and the far haze that tell**, not the ground: 9 to 31 of the top third, and that
+  third is partly near treetops, which rightly stay the old look. From 300 m in forest next to nothing shows
+  (3 to 8); at the cabin 55, because that approach is along a lake shore, in the open.
+- **The crest is the weakest from afar** (0 to 4 until 60 m before it): the ridge hides the far side, which is
+  the owner's "come over a ridge and the other side is different", and the climb's last legs run along the
+  ridge, not at it. 60 m past the crest the top third reads 81 to 83, not 100: the valley's far end is the
+  NEXT section already (the stream's own look, 400 m on), seen from above. That is the front doing its job.
+- A tree in a band is one look from root to crown (leaves and bark take the tree's origin); the ground under it
+  blends smoothly. No seam shows where the haze meets the sky in any of the forty frames (read on the two
+  contact sheets, and a dozen at full size).
+- Seen side-on (`wide_crest_side_day.png`) the front in the sky is an upright soft edge some 11 degrees
+  wide. A rider on a mountain's legs, who rides along the ridge, has it to one side like that.
+- The tread reads at a glance in every frame, in a band too.
+
+**Swim** (`tools/swim.cjs`, High, day, the chase camera at forest z 120, on the meadow's gate 389, on the crest
+1040, the way down 1150, on the lake's gate 1964, the lake 2063): what stays fixed to the screen when the lens
+pans 12 px, on edge / flat pixels. The journey before the front: 1.60 / 0.64, 1.17 / 0.38, 1.26 / 1.37,
+1.26 / 1.41, 2.82 / 1.25, 2.51 / 1.22 (mean 1.77 / 1.05). With the front: 1.55 / 0.67, 1.32 / 0.42, 0.26 / 0.18,
+1.23 / 1.43, 2.45 / 0.43, 2.45 / 1.25 (mean 1.54 / 0.73). The default style at the same six: mean 1.19 / 0.39.
+So the front puts nothing on the screen that does not move with the world (it cannot: every look is taken
+from a world position); the two on-gate views read lower than before because there the paper is not yet in.
+
+**Nothing compiles at a gate.** Riding 16 s at 20 mph over the meadow's, the lake's and the cabin's gates, a
+frame drawn every second: the programs added on the way (2, 0 and 1: things streaming in) are the same,
+second by second, as on the same ride with the world pinned to one look (`?journey=default`). The same up
+the mountain (4 and 4), but that ride ended 33 m short of the crest (a climb's metre of z is several of
+trail): the crest's own band was drawn standing in it, not ridden through.
+
+**Everything links.** With every material in the scene compiled (`renderer.compile`) and a frame drawn at 19
+kinds of place by day (`?start=ruts`, long steep, grand hill, long bridge, great lake, Sidewinder, skills,
+split, boulders, ford, brush, burnt forest, landmark, pump track, flow, long view, vista, steep drop, berm
+jump), six of them at sunset, `?journey=ink` by day and at sunset, `?journey=watercolor:0.5`, Low on the
+meadow's gate and Ultra on the crest at sunset: no shader error, no console warning, 100 to 127 programs.
+
+**The journey's day got brighter, and that is a fix.** Before the front, a default section of the journey
+read 79 of 255 mean luminance at forest z 120 where `?style=default` reads 91 (the meadow 150 against the
+cartoon's 160, the lake 115 against the watercolour's 118): riders, the ground and rocks were short of
+ambient light. The sky's image-based light is baked once when the `Environment` is built, and the journey's
+sky then took its colours from uniforms that were still zero: a black sky was baked. The sky's colours are
+constants in the shader text now, so the bake is the default sky's, and each section reads as its single
+style does (91, 160, 118).
+
 
 ### What falls short, and what could not be checked
 
@@ -284,8 +534,18 @@ Falls short:
   on the ground, the grass and the sky. In open ground (a meadow, the climb) it is close to the single style.
 - **The watercolour sections lack the banded light and painted shadow edges** on riders, trunks and rocks.
   The paper grade hides most of the difference in the shots taken.
-- **The fade is visible where nothing hides it** (a meadow's or a lake's edge): two seconds in which the
-  whole picture turns. Only a crest hides it behind the hill, and even there the near ground turns with it.
+- **The watercolour's paper is not on the horizon.** It, the glow and the vignette are one number for the
+  screen ("The front"): they turn over the 80 m of the band as the player crosses it, the whole picture at
+  once. Everything else of a look is ahead of you before you reach it.
+- **In the forest the front is seen late.** The haze hides 95% by 280 m, so what shows from afar is the sky
+  and the far haze ahead (from about 380 m), not the ground; the ground's own front is seen from 150 m or so,
+  and through trees. In the open (a meadow, a lake shore, a way down a mountain) it reads much sooner.
+- **On a mountain the trail zigzags**, so near the crest the rider mostly faces along the ridge, not over it:
+  the far side's look is to one side until the last leg. The ridge itself hides the ground beyond, as asked.
+- **In a band, a rider, a board or a cabin is two looks blended** by where each vertex is (a metre or two of
+  an 80 m band: not seen in the shots). Only instanced things are held to one look.
+- **The far-tree impostors' picture is the default's** (the atlas is baked once); they take the look's light
+  and haze, not the cartoon's cleaner leaf colours.
 - A section's style covers its place and the forest after it up to the next gate (and a meadow's cartoon runs
   on up the mountain to the crest), so "forest" is not one look: the forest after a lake is watercolour, after a
   cabin cartoon. The owner asked for sections, and this is the simplest tiling; `JOURNEY_MAP` and
@@ -305,10 +565,15 @@ Not verified (no GPU and no phone here):
   lake's gate the journey compiled 5 where the default compiled 4: the same 5 with the journey pinned to one
   look, so not the change of look (the aspens' bark, which is its own program here). So no shader is compiled
   by a change of look. A texture's first use and the depth resolve starting at an ink gate cannot be timed here.
-- **How the two seconds feel in motion**: stills only. Whether the ink's lines and the paper's wash edges
-  swim while they fade in is unknown (the single styles' own docs say the same of their steady state).
-- Whether a uniform branch is free on the owner's phone GPU: it is on most, and the grade does not depend
-  on it (four programs), but the ground, the water and the plants do (a skipped branch each).
+- **How riding through a front feels in motion**: stills only, and the swim meter (below). Whether the
+  paper coming in over 40 m of riding reads as "crossing over" or still as a morph is the owner's to say.
+- The ink's pen line along the tread takes `fwidth` inside its share's branch (`terrain.js` `inkTrailGlsl`).
+  No section is ink, so the branch is only ever taken under the dev pin, where the share is the same for
+  every fragment. A section in ink would need that derivative taken outside the branch.
+- Whether a branch on a per-fragment value that is the same for every fragment in view is as cheap as a
+  uniform's on the owner's phone GPU: the grade does not depend on it (four programs), but the ground, the
+  water and the plants do (a skipped branch each).
+- What the front's arithmetic costs on a real GPU ("Cost of the front").
 - Colours on a phone's screen.
 
 The three sections below are the single styles' own write-ups, from the branches they were made on

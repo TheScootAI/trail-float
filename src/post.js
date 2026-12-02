@@ -425,12 +425,10 @@ const INK_MAIN = INK
   : JOURNEY
     ? '\n      vec3 owScene = c; // (the journey: what the ink reads, before the shafts and the bloom)'
     : '';
-// The journey (timeofday.js JOURNEY): the split tone's numbers are uniforms, and the ink is a share of the picture.
+// The journey (timeofday.js JOURNEY): the paper and the ink are a share of the picture. (Its split tone and exposure are
+// not here: each fragment of the scene has its own look's already, env.js owJTone, "The front".)
 const J_PARS = JOURNEY
   ? /* glsl */ `
-    uniform vec3 uGradeLo;
-    uniform vec3 uGradeHi;
-    uniform vec4 uGradeK; // split from, to; saturation; contrast
     uniform float uPaint; // 0..1 the watercolour's share
     uniform float uInk; // 0..1 the ink's share
 #ifdef J_INK
@@ -440,9 +438,6 @@ const J_PARS = JOURNEY
     INK_FUNCS
 #endif`
   : '';
-const J_SPLIT_TONE = /* glsl */ `c = mix(c * uGradeLo, c * uGradeHi, smoothstep(uGradeK.x, uGradeK.y, l));
-      c = mix(vec3(l), c, uGradeK.z);
-      c *= mix(1.0 - uGradeK.w, 1.0 + uGradeK.w, smoothstep(0.0, 0.45, l));`;
 const J_INK = JOURNEY
   ? /* glsl */ `
 #ifdef J_INK
@@ -499,9 +494,9 @@ ${PAINT ? `      vec2 uv = vUv;${WC_UV}\n` : ''}      vec3 c = texture2D(tScene,
       if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
       if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb${JOURNEY ? ' * uBloom' : ''};
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
-      // gentle split tone: cool shadows, warm highlights
+${JOURNEY ? '' : `      // gentle split tone: cool shadows, warm highlights
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      ${JOURNEY ? J_SPLIT_TONE : SPLIT_TONE}
+      ${SPLIT_TONE}`}
       gl_FragColor = vec4(max(c, 0.0), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>${WC_PAPER}${J_INK}
@@ -578,7 +573,7 @@ export class Post {
           uVignette: { value: STYLE ? STYLE.vignette : ART ? ART.vignette : 0.34 },
           ...(PAINT ? { tPaper: { value: makeNoiseTexture(256, PAPER_SPEC) } } : {}),
           ...(JOURNEY
-            ? { uGradeLo: { value: new THREE.Vector3(1, 1, 1) }, uGradeHi: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: new THREE.Vector4(0, 1, 1, 0) }, uPaint: { value: 0 }, uInk: { value: 0 } }
+            ? { uPaint: { value: 0 }, uInk: { value: 0 } }
             : {}),
           uSpeed: { value: 0 },
           uSpeedBlur: { value: 0 },
@@ -657,19 +652,18 @@ export class Post {
   }
 
   /**
-   * The journey: this frame's look (timeofday.js journeyLook). Uniform values only: nothing is compiled,
-   * no buffer is made or dropped (the shafts' and the bloom's passes are just not drawn where a section has none).
+   * The journey: what the grade has that is one number for the whole screen, from the look where the PLAYER is in the
+   * front (timeofday.js frontWeights, journeyLook): the vignette, the shafts and the bloom, the paper, the pen. They
+   * turn with the player's place in the band, not with time. Uniform values only: nothing is compiled, no buffer is
+   * made or dropped (the shafts' and the bloom's passes are just not drawn where a section has none).
    */
   setLook(look) {
     if (!JOURNEY) return;
     const g = this.grade.material.uniforms;
     g.uVignette.value = look.vignette;
-    g.uGradeLo.value.fromArray(look.gradeLo);
-    g.uGradeHi.value.fromArray(look.gradeHi);
-    g.uGradeK.value.fromArray(look.gradeK);
-    // Staggered, so a fade never draws both: the shafts and the bloom are gone by the time a look is half paper
-    // (or half ink), and the paper and the pen only begin there. Through a fade the frame is the old look's passes,
-    // then the plain grade, then the new look's: never the sum of two.
+    // Staggered, so a frame never draws both: the shafts and the bloom are gone by the time the player is half way
+    // through a band into paper (or ink), and the paper and the pen only begin there. Through a band the frame is the
+    // old look's passes, then the plain grade, then the new look's: never the sum of two.
     const late = (x) => Math.max(0, Math.min(1, 2 * x - 1));
     g.uPaint.value = late(look.paint);
     g.uInk.value = late(look.ink);

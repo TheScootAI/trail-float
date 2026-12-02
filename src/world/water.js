@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { waterAt, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
-import { COLORS, SKY_RISE, glc, glcs, shared, makeNoiseTexture, skyBandGlsl, skyFogGlsl, skyZenithGlsl, journeyPars, journeyUniforms } from './env.js';
+import { COLORS, glc, glcs, shared, makeNoiseTexture, skyBandGlsl, skyFogGlsl, skyZenithGlsl, skyRiseGlsl, jl, frontUniforms, FRONT_INIT_GLSL } from './env.js';
 import { TIME, STYLE, ART, JOURNEY, WATERCOLOR } from '../timeofday.js';
 import { rollFar } from './vistaplan.js';
 
@@ -22,11 +22,11 @@ const FORD_SHORE = 0.4; // how deep a ford's riffle looks (as metres in from a s
 /** @param big true for a great lake's sheet (greatlake.js): calmer, paler far off, with the sun glittering on it */
 export function makeWaterMaterial(big = false) {
   return new THREE.ShaderMaterial({
-    defines: big ? { BIG_LAKE: 1 } : {},
+    defines: { ...(big ? { BIG_LAKE: 1 } : {}), ...(JOURNEY ? { OW_J_PIXEL: 1 } : {}) }, // (the journey: its look per fragment, a sheet's triangles are large; env.js "The front")
     fog: true,
     transparent: true,
     depthWrite: false,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tNoise: { value: makeNoiseTexture(256) }, uTime: shared.uTime, ...journeyUniforms(['uJFog', 'uJZenith', 'uJSky', 'uJWaterA', 'uJWaterB', 'uJWaterC', 'uJWater']) },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tNoise: { value: makeNoiseTexture(256) }, uTime: shared.uTime, ...frontUniforms() },
     vertexShader: /* glsl */ `
       attribute float aShore;
       varying float vShore;
@@ -41,10 +41,10 @@ export function makeWaterMaterial(big = false) {
     fragmentShader: /* glsl */ `
       uniform sampler2D tNoise;
       uniform float uTime;
-      varying float vShore;${JOURNEY ? '\n      ' + journeyPars(['uJFog', 'uJZenith', 'uJSky', 'uJWaterA', 'uJWaterB', 'uJWaterC', 'uJWater']) : ''}
+      varying float vShore;
       #include <common>
       #include <fog_pars_fragment>
-      void main() {
+      void main() {${FRONT_INIT_GLSL}
         // two layers of ripples drifting across each other
         vec2 p = vWPos.xz;
         #ifdef BIG_LAKE
@@ -65,9 +65,9 @@ export function makeWaterMaterial(big = false) {
         vec3 r = reflect(-v, n);
         // what the surface mirrors: sky above, the dark line of the far bank near the horizon
         float up = max(r.y, 0.0);
-        vec3 sky = mix(${skyFogGlsl()}, ${skyZenithGlsl()}, pow(up, ${SKY_RISE}));${skyBandGlsl('sky', 'up')}
+        vec3 sky = mix(${skyFogGlsl()}, ${skyZenithGlsl()}, pow(up, ${skyRiseGlsl()}));${skyBandGlsl('sky', 'up')}
         sky = mix(sky, OW_FOG_SUN, owSunScatter(r) * (1.0 - pow(up, 0.7) * 0.6));
-        vec3 mirrored = mix(${JOURNEY ? 'uJWaterC' : ART ? glcs(ART.water.bank) : 'vec3(0.035, 0.07, 0.04)'}, sky, smoothstep(BANK.x, BANK.y, r.y + (a.x - 0.5) * BANK.y * 0.27));
+        vec3 mirrored = mix(${JOURNEY ? jl('waterBank') : ART ? glcs(ART.water.bank) : 'vec3(0.035, 0.07, 0.04)'}, sky, smoothstep(BANK.x, BANK.y, r.y + (a.x - 0.5) * BANK.y * 0.27));
         float glint = pow(max(dot(r, OW_SUN), 0.0), 260.0) * ${TIME.glint[0].toFixed(1)};
         #ifdef BIG_LAKE
         // glitter: wavelets catching the sun in a broad path toward it
@@ -76,7 +76,7 @@ export function makeWaterMaterial(big = false) {
         #endif
         // the water itself: clear and green over the shallows, dark where it is deep
         float depth = max(-vShore, 0.0) * 0.45;
-        vec3 body = mix(${JOURNEY ? 'uJWaterA' : ART ? glcs(ART.water.shallow) : 'vec3(0.11, 0.17, 0.12)'}, ${JOURNEY ? 'uJWaterB' : ART ? glcs(ART.water.deep) : 'vec3(0.014, 0.05, 0.05)'}, smoothstep(0.0, 1.1, depth));
+        vec3 body = mix(${JOURNEY ? jl('waterShallow') : ART ? glcs(ART.water.shallow) : 'vec3(0.11, 0.17, 0.12)'}, ${JOURNEY ? jl('waterDeep') : ART ? glcs(ART.water.deep) : 'vec3(0.014, 0.05, 0.05)'}, smoothstep(0.0, 1.1, depth));
 ${
           STYLE
             ? /* glsl */ `// the watercolour (timeofday.js STYLE): marbled washes of blue and teal that drift with the ripples (the noise already read)
@@ -86,11 +86,12 @@ ${
           fresnel = min(fresnel, ${STYLE.water[5].toFixed(2)}); }
 `
             : JOURNEY
-              ? /* glsl */ `// the journey: the watercolour's marbled washes, by the section's share of them (uJWater.x; skipped at 0)
-        if (uJWater.x > 0.0) { float owM = sin((a.x + b.y) * ${WATERCOLOR.water[0].toFixed(1)} + (a.y - b.x) * 5.0);
-          body = mix(body, mix(${glcs(WATERCOLOR.water[1])}, ${glcs(WATERCOLOR.water[2])}, smoothstep(-0.35, 0.35, owM)), uJWater.x);
-          mirrored = mix(mirrored, ${glcs(WATERCOLOR.water[3])}, smoothstep(0.72, 0.9, owM) * uJWater.x); }
-        fresnel = min(fresnel, uJWater.y);
+              ? /* glsl */ `// the journey: the watercolour's marbled washes, by this water's share of them (skipped at 0)
+        float owMarble = ${jl('marble')};
+        if (owMarble > 0.0) { float owM = sin((a.x + b.y) * ${WATERCOLOR.water[0].toFixed(1)} + (a.y - b.x) * 5.0);
+          body = mix(body, mix(${glcs(WATERCOLOR.water[1])}, ${glcs(WATERCOLOR.water[2])}, smoothstep(-0.35, 0.35, owM)), owMarble);
+          mirrored = mix(mirrored, ${glcs(WATERCOLOR.water[3])}, smoothstep(0.72, 0.9, owM) * owMarble); }
+        fresnel = min(fresnel, ${jl('mirror')});
 `
               : ''
         }        vec3 col = mix(body, mirrored, fresnel) + ${glc(COLORS.sun)} * glint;
