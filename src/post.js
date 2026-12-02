@@ -110,8 +110,8 @@ const fanGlsl = (n) => /* glsl */ `
 //  - the paper: a fibre and blotch noise fixed to the screen, which also granulates the washes
 const INK_PAPER = TIME.sunElevation < 20 ? [0.98, 0.91, 0.8] : [0.97, 0.95, 0.88]; // (display values; warmer at a sunset)
 const INK_COLOR = [0.13, 0.12, 0.14];
-const INK_LINE = [0.1, 0.4]; // relative second difference of 1/depth: no line .. full line
-const INK_LINE_FADE = [55, 160];
+const INK_LINE = [0.15, 0.5]; // relative second difference of 1/depth: no line .. full line
+const INK_LINE_FADE = [30, 100]; // (further out, every hole through a crown is a line: a crown's LOD change re-scribbled it)
 const INK_BANDS = 0.75; // 0 smooth tone .. 1 three hard bands
 const INK_SAT = 0.45;
 const INK_HATCH = [0.4, 0.2]; // the value under which the first, and the crossing, strokes come in
@@ -161,8 +161,8 @@ const INK_GLSL = /* glsl */ `
     vec2 hp = gl_FragCoord.xy + (vec2(owNoise(fc * 0.07), owNoise(fc * 0.07 + 17.0)) - 0.5) * 3.0 * uInkPx;
     float gap = ${f2(INK_HATCH_GAP)} * uInkPx;
     float w = 0.65 * uInkPx;
-    float hatch = owStroke(hp.x + hp.y, gap, w) * (1.0 - smoothstep(${f2(INK_HATCH[0] - 0.08)}, ${f2(INK_HATCH[0])}, v));
-    hatch = max(hatch, owStroke(hp.x - hp.y, gap * 1.15, w) * (1.0 - smoothstep(${f2(INK_HATCH[1] - 0.08)}, ${f2(INK_HATCH[1])}, v)));
+    float hatch = owStroke(hp.x + hp.y, gap, w) * (1.0 - smoothstep(${f2(INK_HATCH[0] - 0.14)}, ${f2(INK_HATCH[0])}, v));
+    hatch = max(hatch, owStroke(hp.x - hp.y, gap * 1.15, w) * (1.0 - smoothstep(${f2(INK_HATCH[1] - 0.12)}, ${f2(INK_HATCH[1])}, v)));
     hatch *= (0.55 + 0.45 * fib) * (1.0 - far);
     vec3 col = paper * T;
     col = mix(col, ${glcs(INK_COLOR)}, hatch * 0.5);
