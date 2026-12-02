@@ -667,9 +667,13 @@ export class Post {
     g.uGradeLo.value.fromArray(look.gradeLo);
     g.uGradeHi.value.fromArray(look.gradeHi);
     g.uGradeK.value.fromArray(look.gradeK);
-    g.uPaint.value = look.paint < 0.002 ? 0 : look.paint;
-    g.uInk.value = look.ink < 0.002 ? 0 : look.ink;
-    this.glow = look.glow < 0.002 ? 0 : look.glow;
+    // Staggered, so a fade never draws both: the shafts and the bloom are gone by the time a look is half paper
+    // (or half ink), and the paper and the pen only begin there. Through a fade the frame is the old look's passes,
+    // then the plain grade, then the new look's: never the sum of two.
+    const late = (x) => Math.max(0, Math.min(1, 2 * x - 1));
+    g.uPaint.value = late(look.paint);
+    g.uInk.value = late(look.ink);
+    this.glow = late(look.glow);
     // the depth is copied out of the multisampled buffer only for the ink (and a sunset's fans)
     this.sceneRT.resolveDepthBuffer = !!this.fans || g.uInk.value > 0;
   }

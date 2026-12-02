@@ -1374,8 +1374,9 @@ async function boot() {
   }
   function stepJourney(dt) {
     if (!journey) return;
-    // (a jump of the player is a new ride, a respawn elsewhere or a checkpoint: its section's look at once)
-    const snap = journey.z === null || dt <= 0 || Math.abs(sim.z - journey.z) > 25;
+    // (a jump of the player is a new ride, a respawn elsewhere or a checkpoint: its section's look at once.
+    // dt is 0 while paused: the fade just waits)
+    const snap = journey.z === null || Math.abs(sim.z - journey.z) > 25;
     journey.z = sim.z;
     journey.zone = journeyZone(sim.z, journey.land);
     const w = journey.fade.update(journey.zone, sim.z, dt, snap);
