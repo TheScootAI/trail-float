@@ -36,7 +36,7 @@ the same in every style.
   headless tests and the autopilot see the game as it has always been.
 - **`?style=default` is unchanged.** Checked on this branch's final code: the source of every compiled
   program (`gl.getShaderSource`, vertex and fragment, the `SHADER_NAME` line aside) is identical between the
-  build before any style (2aa7831) and this build with `?style=default`, at forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra (124 to 128 shaders a view, none different).
+  build before any style (2aa7831) and this build with `?style=default`, at forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra (124 to 128 shaders a view, none different; all four before the journey's grade was split into four programs, the forest and the stream again on the final code).
   (The watercolour branch had renamed a variable in the default grade and the ink branch had left blank lines
   in the default ground shader: both put back.)
 
@@ -84,7 +84,10 @@ time. Crossing a gate, the look eases over in `JOURNEY_FADE` = 2 seconds (`Journ
 weights, a smoothstep in time). It is a fade of numbers, short enough to read as "the other side is
 different" and long enough not to be a flash:
 
-- The fade runs on time, not on distance, so a rider cannot park half way through it.
+- The fade runs on time, not on distance, so a rider cannot park half way through it (paused, it waits).
+- It is staggered where a look has passes of its own: in the first half the light shafts and the bloom go
+  (while the light, the sky and the ground turn), in the second the paper or the pen comes in. Half way the
+  picture is the plain grade under the half-turned light.
 - Coming back over a gate, the look turns back only `JOURNEY_BACK` = 6 m behind it: stopping on a gate or
   rolling about on it does not flicker.
 - A jump of the player (the ride's start, a respawn elsewhere, `?start=`, `?z=`) takes its section's look at
@@ -109,7 +112,7 @@ colours.
 | sun colour and intensity, hemisphere sky / ground colour and intensity, environment intensity, haze colour, exposure | three's own lights, `scene.fog.color`, `renderer.toneMappingExposure` (`env.js` `setLook`, `main.js`) |
 | the sky dome: horizon, zenith, far ranges, cloud colours, cloud cover and edge, how soon it turns blue | `shared.uJFog`, `uJZenith`, `uJRanges`, `uJCloudLo/Hi`, `uJSky` (`env.js`) |
 | the grade: split tone (shade tint, light tint, where it turns, saturation, contrast), vignette | `uGradeLo`, `uGradeHi`, `uGradeK`, `uVignette` (`post.js`) |
-| light shafts and bloom: their share (`glow`); at 0 neither pass is drawn | `Post.glow` |
+| light shafts and bloom: their share (`glow`), gone by half way through a fade; at 0 neither pass is drawn | `Post.glow` |
 | the watercolour's grade (paper wobble, pooling and bleed, washes, paper tooth, bare corners): its share | `uPaint`; only in the grade programs built with `J_PAINT` (see Cost) |
 | the ink's grade (pen lines from depth, washes, hatching, the fade into paper): its share | `uInk`; only in the grade programs built with `J_INK`; the depth buffer is resolved only in frames with ink |
 | the ground: how coarse the photos are read, bump strength (no normal map is read at 0), the cartoon's flat colours, a little more floor grass, the watercolour's mottle, the ink's pen line along the tread and its paler tread, parallax (not worked out at 0) | `shared.uJGround`, `uJGround2` (`terrain.js`, and the ruts, which share its patch) |
@@ -144,12 +147,13 @@ every material or every leaf fragment:
 
 - At run time the journey changes **only uniform values and light / fog numbers**. Never a define, a
   `needsUpdate`, a light added or removed, a render target made or resized, a texture or geometry swapped.
-- A share that is exactly 0 must cost nothing: `setLook` rounds under 0.002 to 0, the grade then draws the
-  program without that part, and a material's part is behind `if (share > 0.0)`. In a section the picture
+- A share that is exactly 0 must cost nothing: the grade then draws the program without that part, and a
+  material's part is behind `if (share > 0.0)` (`setLook` rounds under 0.002 to 0). In a section the picture
   pays for that section's style, not for all four.
-- The shafts' and the bloom's passes are drawn once on the first frame even where a ride begins in a section
-  without them (`Post.render`, `warm`): otherwise their programs compile at the first gate into a section
-  that has them (seen: 8 programs compiled at the stream's gate before this).
+- A fade must not draw two looks' passes in one frame (`Post.setLook`, `late`).
+- The shafts' and the bloom's passes, and all four grade programs, are drawn once on the first frame even
+  where a ride begins in a section without them (`Post.render`, `warm`): otherwise their programs compile at
+  the first gate into a section that has them (seen: 8 programs compiled at the stream's gate before this).
 - `journeyZone` reads place records only. Never call it at module load (`setCourse` must run first).
 - `?style=default` and the three single styles keep their own baked text: a journey line is always behind
   `JOURNEY ?`.
@@ -158,82 +162,99 @@ every material or every leaf fragment:
 
 ### Cost
 
-The rule set for it: in a section the picture must cost no more per pixel than the dearest single style plus
-a small margin. **Counted and timed on a CPU rasteriser (SwiftShader), not on a GPU: there is none here.**
+The rule set for it: the picture must cost no more per pixel than the dearest single style plus a small
+margin. **Counted and timed on a CPU rasteriser (SwiftShader), not on a GPU: there is none here.**
 
 How it is kept:
 
 - **The grade is four programs**, not one with branches: with and without the watercolour's part, with and
   without the ink's (`J_PAINT`, `J_INK`; `Post.grades`). All four are compiled on the first frame, and each
-  frame draws the one that holds only what the look uses. In a section that is exactly the single style's
-  grade plus the split tone's numbers as uniforms. (First it was one program with `if (uPaint > 0.0)` and
+  frame draws the one that holds only what the look uses. In a section that is the single style's grade plus
+  the split tone's numbers as uniforms. (First it was one program with `if (uPaint > 0.0)` and
   `if (uInk > 0.0)`: SwiftShader then took 781 ms a frame in the watercolour section against the single
-  style's 534, a rasteriser that works such a branch out anyway. Split, it is 491 against 497.)
-- **Light shafts and bloom are not drawn** in an ink or a watercolour section (their share is 0): 1 post draw
-  instead of 12, as in those single styles. Their buffers stay allocated.
+  style's 534. A software rasteriser works such a branch out anyway, and some GPUs may. Split, it is level.)
+- **Light shafts and bloom are not drawn** in an ink or a watercolour section: 1 post draw instead of 12,
+  as in those single styles. Their buffers stay allocated.
+- **A fade never draws two looks' passes at once** (`Post.setLook`, `late`): the shafts and the bloom are
+  gone by the time the look is half way over, and the paper or the pen only begins there. Through a fade the
+  frame is the old look's passes, then the plain grade, then the new look's. (The light, the sky, the ground
+  and the water ease straight through.)
 - **The depth buffer is resolved only in frames with ink** (and at a sunset, whose sun fans read it anyway).
 - **Ground, water, plants, bark, rocks**: each style's part is one uniform test; behind it are the texture
   reads it saves (no normal maps and no parallax in a flat-washed section) or the few lines it adds. These
-  are single programs: on a GPU where a uniform branch is not free they would pay a little for the others'
+  stay single programs: on a GPU where a uniform branch is not free they would pay a little for the others'
   arithmetic (no extra texture reads: the reads are the default's own, which the branch skips).
-- **During a fade** (2 s at a gate) both looks are drawn at once: a default-to-watercolour fade runs shafts,
-  bloom and the paper's six reads together. That is over the rule, for two seconds a section.
 
 `tools/gpucost.cjs`, High, day, 844 x 390 at ratio 1, 3 s of autopilot; `--extra style=journey` against the
-single style of that section at the same place. Frame ms: SwiftShader, median of 3; the last two columns are
-two more runs on a quieter machine (the first round ran beside other jobs and its times are worthless: one
-view read 387 ms for the scene and 1751 for the frame).
+single style of that section at the same place. Post draws, scene draws, triangles and fragments are the
+same in every round. Frame ms is SwiftShader's, a median of 3, and is given per round because the machine
+was shared: rounds A and B ran beside other jobs, before the grade was split (A read 387 ms for a scene and
+1751 for its frame: worthless alone); C is the split grade on a quieter machine; D is the final code.
 
-| Section (view) | style | post draws | colour draws | triangles (M) | fragments x screen | frame ms |
+| Section (view) | style | post draws | colour draws | triangles (M) | fragments x screen | frame ms (round) |
 | --- | --- | --- | --- | --- | --- | --- |
-| default (forest z 120) | default | 12 | 174 | 1.318 | 1.61 | 2064, 2534 |
-| | journey | 12 | 177 to 181 | 1.321 to 1.329 | 1.61 to 1.62 | 2505, 2085, 1973 |
-| cartoon (meadow z 496) | cartoon | 12 | 150 to 152 | 0.781 to 0.783 | 1.44 | 769, 701 |
-| | journey | 12 | 152 to 156 | 0.799 to 0.811 | 1.43 | 679, 850, 766 |
-| ink (mountain z 1100) | ink | 1 | 151 to 152 | 0.765 to 0.794 | 1.60 to 1.61 | 564, 579 |
-| | journey | 1 | 151 to 153 | 0.778 to 0.789 | 1.63 | 537, 641 |
-| watercolour (lake z 2063) | watercolour | 1 | 148 | 0.521 to 0.548 | 1.18 | 497, 506 |
-| | journey | 1 | 148 | 0.521 to 0.548 | 1.18 to 1.19 | 491, 488 |
-| mid-fade, default / watercolour half each (z 2063, pinned) | journey | 12 | 148 | 0.521 | 1.18 | 762 |
+| default (forest z 120) | default | 12 | 174 | 1.318 | 1.61 | 2064 (A), 2534 (B) |
+| | journey | 12 | 177 to 181 | 1.321 to 1.329 | 1.61 to 1.62 | 2505 (A), 2085 (B), 1973 (C) |
+| cartoon (meadow z 496) | cartoon | 12 | 150 to 152 | 0.781 to 0.783 | 1.44 | 769 (A), 701 (B) |
+| | journey | 12 | 152 to 156 | 0.799 to 0.811 | 1.43 | 679 (A), 850 (B), 766 (C) |
+| ink (mountain z 1100) | ink | 1 | 151 to 152 | 0.765 to 0.794 | 1.59 to 1.61 | 564, 579 (C), 711 (D) |
+| | journey | 1 | 151 to 153 | 0.778 to 0.789 | 1.62 to 1.63 | 537, 641 (C), 593 (D) |
+| | default, for scale | 11 | 152 | 0.791 | 1.60 | 596, 734 (D) |
+| watercolour (lake z 2063) | watercolour | 1 | 148 | 0.521 to 0.548 | 1.18 | 497, 506 (C), 565 (D) |
+| | journey | 1 | 148 | 0.521 to 0.548 | 1.18 to 1.19 | 491, 488 (C), 484 (D) |
+| | default, for scale | 12 | 148 | 0.524 | 1.18 | 784, 753 (D) |
 
-Sunset, High: journey 1 post draw in the ink and watercolour sections (frame 550 and 529 ms; the single
-styles 609 and 597 in the noisy round). Low, day: 1 post draw everywhere (Low has no shafts or bloom); journey
-290 ms at z 1100 (ink 320) and 375 at z 2063 (watercolour 375).
+A fade, pinned part of the way from the default look (round D; `?journey=watercolor:0.25` and so on):
+
+| | post draws | frame ms | the dearest single style there (default) |
+| --- | --- | --- | --- |
+| to watercolour, z 2063: a quarter / half / three quarters | 12 / 1 / 1 | 717 / 846 / 811 | 784, 753 |
+| to ink, z 1100: a quarter / three quarters | 11 / 1 | 625 / 652 | 596, 734 |
+
+Sunset, High (round C): 1 post draw in the ink and watercolour sections, frame 550 and 529 ms (the single
+styles 609 and 597 in round A). Low, day: 1 post draw everywhere (Low has no shafts or bloom); journey 290 ms
+at z 1100 (ink 320, round A) and 375 at z 2063 (watercolour 375, round A).
 
 Read honestly:
 
 - **Draws, triangles and fragments written are the single style's** in every section (the few draws and
-  0.02 M triangles either way are what had streamed in, and the journey's cartoon keeps the default's leaf
-  geometry: about 3% more triangles in a meadow than the cartoon's thinned crowns, more in a forest, where it
-  was not measured).
-- **Time**: within the run-to-run spread of the single style everywhere measured (-5% to +11% in the ink
-  section, -1% to -4% in the watercolour one, the default and cartoon sections inside their own 20% spread).
-  That spread is as large as any margin worth the name, so this says "no dearer here", not "within 5%".
-- **The mid-fade frame** took 762 ms where the watercolour section takes about 495 and the default look, at
-  the same place in the noisy round, 1152: both looks at once, for the two seconds of a fade.
+  0.02 M triangles either way are what had streamed in). The journey's cartoon keeps the default's leaf
+  geometry: about 3% more triangles in a meadow than the cartoon's thinned crowns, and more in a forest,
+  where it was not measured.
+- **Time in a section**: within the run-to-run spread of the single style everywhere measured (ink section
+  -17% to +11%, watercolour section -1% to -14%, the default and cartoon sections inside their own 20%
+  spread, and those two only in the noisy rounds). The spread is as large as any margin worth the name: this
+  says "no dearer here", not "within 5%".
+- **Time in a fade**: 717 to 846 ms where the default takes 753 to 784, and 625 to 652 where it takes 596
+  to 734: up to 12% over the dearest single style on the worst reading, inside the spread. The half-way frame
+  has one post draw and no paper, so its 846 is the spread itself (or the ground, which reads its normal maps
+  until the wash is complete). By count a fade never has more passes than one look.
 - Programs: four more than the default (three grades, and the aspens' bark, which has its own colour).
 - **Not measured**: any real GPU, frame rate, memory, and whether the first frame's four grade draws show
-  (they are drawn while the title screen is coming up).
+  (they are drawn while the game is still loading).
 
 ### Screenshots
 
 `tools/shotset.cjs`, software GL, 844 x 390, High unless said, `?frames=3`. Not kept in the repository (the
 helper's scratch folder `style_journey/`). At each gate: `_a_before` (18 m before it, the old look),
-`_b_mid` (6 m past it with the fade pinned half way, `?journey=<style>:0.5`), `_c_after` (24 m past it, the
-new look) and `_d_after_classic` (the same spot with `?style=default`): the meadow's edge (z 389), the
+`_b_mid` and `_b_mid75` (6 m past it with the fade pinned half way and three quarters,
+`?journey=<style>:0.5`), `_c_after` (24 m past it, the new look) and `_d_after_classic` (the same spot with `?style=default`): the meadow's edge (z 389), the
 mountain's crest (1040), the stream (1498), the great lake (3490), the second lake (5103), the cabin (5656).
-Also the middle of each section, the three gates at sunset, Low at the crest and Ultra at the lake, two shots
-taken by really riding over a gate until the fade is half way (`8_ride_over_crest_midfade`: the weights read
-0.50 cartoon / 0.50 ink), the single styles at the same spots, the title screen and the Workshop.
+Also the middle of each section, the three gates at sunset, Low at the crest and Ultra at the lake, three shots
+taken by really riding over a gate (`8_ride_over_crest_t50` and `_t75`, `8_ride_to_lake_t75`: the fade read
+0.53 and 0.76 of the way, weights 0.46 cartoon / 0.54 ink and 0.15 / 0.85), the single styles at the same
+spots, the title screen and the Workshop. The before / after pairs and the middles were taken before the
+grade was split into four programs and the fade staggered; the mids, the ride shots and eight of the others
+were retaken on the final code and look the same.
 
 Seen in them:
 
 - Each section reads as its style at a glance, by day and at sunset. Over the crest the ink is the single
   ink style to the eye; at the lake the watercolour is the single style's paper, washes and marbled water;
   in the meadow the cartoon's light, sky, ground and plant colours are the single style's.
-- A half-way frame is a plain cross-blend of the two looks (pen lines at half strength over cartoon colour;
-  the paper half in over the default picture). Nothing breaks in it; it is not pretty by itself, and it is on
-  screen for well under two seconds.
+- A half-way frame is the old picture without its glow under half-turned light and ground; at three
+  quarters the pen lines or the paper are half in over it. Nothing breaks in either; neither is pretty by
+  itself, and each is on screen for a fraction of the two seconds.
 - The tread reads at a glance in every shot (the palest ribbon in each look).
 - The HUD is in pen in the ink sections and white elsewhere.
 - The title screen is the start's own look (the default).
@@ -265,10 +286,12 @@ Falls short:
 
 Not verified (no GPU and no phone here):
 
-- **Frame rate, and whether a gate hitches.** What was checked instead: the number of compiled programs
-  before and after riding over each kind of gate is the same as on the same ride with `?style=default`
-  (meadow +1, crest +2, stream +1, lake +1, cabin +1, great lake +2 in both: things streaming in), so no shader is compiled by a change of look; a texture's first use and the depth resolve
-  starting at an ink gate cannot be timed here.
+- **Frame rate, and whether a gate hitches.** What was checked instead, on the final code: the programs
+  compiled while riding over a gate are as many as on the same ride with `?style=default` (day: crest +2,
+  stream +1, first lake +1; sunset: crest 0, stream +3, lake +1; they are things streaming in). At the second
+  lake's gate the journey compiled 5 where the default compiled 4: the same 5 with the journey pinned to one
+  look, so not the change of look (the aspens' bark, which is its own program here). So no shader is compiled
+  by a change of look. A texture's first use and the depth resolve starting at an ink gate cannot be timed here.
 - **How the two seconds feel in motion**: stills only. Whether the ink's lines and the paper's wash edges
   swim while they fade in is unknown (the single styles' own docs say the same of their steady state).
 - Whether a uniform branch is free on the owner's phone GPU: it is on most, and the grade does not depend
