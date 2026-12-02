@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
-import { TIME } from './timeofday.js';
+import { TIME, INK } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -95,6 +95,80 @@ const fanGlsl = (n) => /* glsl */ `
       }
     }
     return ${FAN_COLOR} * a;
+  }`;
+
+// --- Ink and wash (?style=ink, this branch's default; docs/features/art-styles.md). The whole look is drawn
+// here, in the grade (no pass of its own), from the scene's colour and depth: no shafts and no bloom are
+// built (what they cost pays for the depth and the taps below). Left out of the default style's text.
+//  - lines: the second difference of 1 / depth one pixel either side, relative to the pixel's own (0 on any
+//    plane, however steep: ground seen at a grazing angle gives no line), at silhouettes and creases; their
+//    weight fades out with distance (INK_LINE_FADE m); three depth taps a pixel (see owInk)
+//  - washes: the colour tone-mapped, its value lifted and gathered into INK_BANDS soft bands, its colour
+//    muted (INK_SAT), multiplied onto paper; the highlights are the paper itself
+//  - hatching: diagonal pen strokes fixed to the page in the middle tones, crossed in the darks
+//  - distance: everything fades into the paper (INK_FADE m), the sky is paper with a little of its colour
+//  - the paper: a fibre and blotch noise fixed to the screen, which also granulates the washes
+const INK_PAPER = TIME.sunElevation < 20 ? [0.98, 0.91, 0.8] : [0.97, 0.95, 0.88]; // (display values; warmer at a sunset)
+const INK_COLOR = [0.13, 0.12, 0.14];
+const INK_LINE = [0.1, 0.4]; // relative second difference of 1/depth: no line .. full line
+const INK_LINE_FADE = [55, 160];
+const INK_BANDS = 0.75; // 0 smooth tone .. 1 three hard bands
+const INK_SAT = 0.45;
+const INK_HATCH = [0.4, 0.2]; // the value under which the first, and the crossing, strokes come in
+const INK_HATCH_GAP = 4.5; // phone pixels between strokes
+const INK_FADE = [40, 300, 0.85]; // m where the fade into paper starts, where it is full, and how full
+const f2 = (n) => n.toFixed(2);
+const INK_GLSL = /* glsl */ `
+  uniform float uCamNear;
+  uniform float uCamFar;
+  uniform float uInkPx;
+  uniform vec2 uTexel;
+  ${NOISE_GLSL}
+  float owInvZ(vec2 uv) { return (uCamFar - (uCamFar - uCamNear) * texture2D(tDepth, uv).x) / (uCamNear * uCamFar); }
+  float owStroke(float t, float gap, float w) {
+    float d = abs(fract(t / gap) - 0.5) * gap; // screen pixels from the stroke's middle
+    return 1.0 - smoothstep(0.5 * w, 0.5 * w + 0.9, d);
+  }
+  vec3 owInk(vec3 c) {
+    vec3 m = c;
+  #ifdef TONE_MAPPING
+    m = toneMapping(c);
+  #endif
+    vec3 g = pow(clamp(m, 0.0, 1.0), vec3(1.0 / 2.2)); // display values
+    float L = dot(g, vec3(0.299, 0.587, 0.114));
+    vec2 fc = gl_FragCoord.xy / uInkPx; // the page, in phone pixels
+    float fib = owNoise(fc * vec2(1.3, 0.45)) * 0.45 + owNoise(fc * 0.21) * 0.35 + owNoise(fc * 0.031) * 0.2;
+    vec3 paper = ${glcs(INK_PAPER)} * (0.955 + 0.07 * fib);
+    // depth: distance, and lines where it bends
+    // (three taps, not five: the 2 x 2 quad's derivative is one neighbour's difference already, so only the
+    // neighbour on the far side is read: left of the quad's left column, right of its right one; likewise in y)
+    float z0 = owInvZ(vUv);
+    vec2 sd = mod(floor(gl_FragCoord.xy), 2.0) * 2.0 - 1.0; // -1 on a quad's first column / row, +1 on its second
+    float ex = abs(owInvZ(vUv + vec2(sd.x * uTexel.x, 0.0)) - z0 - sd.x * dFdx(z0));
+    float ey = abs(owInvZ(vUv + vec2(0.0, sd.y * uTexel.y)) - z0 - sd.y * dFdy(z0));
+    float dist = 1.0 / max(z0, 1e-6);
+    float line = smoothstep(${f2(INK_LINE[0])}, ${f2(INK_LINE[1])}, max(ex, ey) / max(z0, 1e-6)) * (1.0 - smoothstep(${INK_LINE_FADE[0].toFixed(1)}, ${INK_LINE_FADE[1].toFixed(1)}, dist));
+    // the wash: value lifted and banded, colour muted, granulated by the paper
+    float v = pow(clamp((L - 0.03) / 0.72, 0.0, 1.0), 0.7);
+    float q = v * 3.0;
+    v = mix(v, (floor(q) + smoothstep(0.3, 0.7, fract(q))) / 3.0, ${f2(INK_BANDS)});
+    vec3 hue = mix(vec3(1.0), g / max(L, 0.03), ${f2(INK_SAT)});
+    vec3 T = clamp(hue * mix(0.42, 1.0, v), 0.0, 1.0);
+    T = mix(T, vec3(1.0), smoothstep(0.66, 0.9, v)); // highlights: the paper
+    T = 1.0 - (1.0 - T) * (0.82 + 0.36 * fib);
+    float far = smoothstep(${INK_FADE[0].toFixed(1)}, ${INK_FADE[1].toFixed(1)}, dist) * ${f2(INK_FADE[2])};
+    // hatching, fixed to the page, a little wobbly
+    vec2 hp = gl_FragCoord.xy + (vec2(owNoise(fc * 0.07), owNoise(fc * 0.07 + 17.0)) - 0.5) * 3.0 * uInkPx;
+    float gap = ${f2(INK_HATCH_GAP)} * uInkPx;
+    float w = 0.65 * uInkPx;
+    float hatch = owStroke(hp.x + hp.y, gap, w) * (1.0 - smoothstep(${f2(INK_HATCH[0] - 0.08)}, ${f2(INK_HATCH[0])}, v));
+    hatch = max(hatch, owStroke(hp.x - hp.y, gap * 1.15, w) * (1.0 - smoothstep(${f2(INK_HATCH[1] - 0.08)}, ${f2(INK_HATCH[1])}, v)));
+    hatch *= (0.55 + 0.45 * fib) * (1.0 - far);
+    vec3 col = paper * T;
+    col = mix(col, ${glcs(INK_COLOR)}, hatch * 0.5);
+    col = mix(col, paper * mix(vec3(1.0), T, 0.2), far);
+    col = mix(col, ${glcs(INK_COLOR)}, line * 0.88);
+    return col;
   }`;
 
 // --- Bloom: three's UnrealBloomPass (threshold 0.92, five gaussian levels from half size down, the same
@@ -259,6 +333,12 @@ const GRADE_FRAG = /* glsl */ `
 #ifdef FANS
     FAN_FUNCS
 #endif
+#ifdef INK
+  #ifndef FANS
+    uniform sampler2D tDepth;
+  #endif
+    INK_FUNCS
+#endif
     void main() {
       vec2 p = vUv - 0.5;
       vec3 c = texture2D(tScene, vUv).rgb;
@@ -285,6 +365,13 @@ const GRADE_FRAG = /* glsl */ `
 #ifdef FANS
       c += owFanLight(vUv);
 #endif
+#ifdef INK
+      c = owInk(c);
+      c *= 1.0 - (0.1 + uSpeed * 0.12) * smoothstep(0.16, 0.62, dot(p, p)); // the page's edges, a little aged
+      gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
+      #include <colorspace_fragment>
+      return;
+#endif
       if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
       if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb;
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
@@ -308,8 +395,13 @@ export class Post {
     // the sun fans (a sunset only; by day nothing of this exists): the scene's depth, resolved, and the sheets
     this.fanEnv = env && env.fanSheets && env.fanSheets.length ? env : null;
     this.fans = null;
-    if (this.fanEnv) {
+    if (INK) {
+      // the ink style draws its lines and its fade into the paper from the scene's depth (one copy, shared with the fans)
       this.sceneRT.depthTexture = new THREE.DepthTexture(size.x, size.y);
+      this.sceneRT.resolveDepthBuffer = true;
+    }
+    if (this.fanEnv) {
+      if (!this.sceneRT.depthTexture) this.sceneRT.depthTexture = new THREE.DepthTexture(size.x, size.y);
       this.sceneRT.resolveDepthBuffer = true;
       const n = this.fanEnv.fanSheets.length;
       this.fans = {
@@ -327,7 +419,7 @@ export class Post {
       this.fanEnv.useFanPost();
     }
     this.raysRT = null;
-    if (quality.rays) {
+    if (quality.rays && !INK) {
       this.raysRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
       this.rays = new FullScreenQuad(
         new THREE.ShaderMaterial({
@@ -340,12 +432,18 @@ export class Post {
         }),
       );
     }
-    this.bloom = quality.bloom ? new Bloom(TIME.bloom, this.fans) : null;
+    this.bloom = quality.bloom && !INK ? new Bloom(TIME.bloom, this.fans) : null;
+    let gradeFrag = this.fans ? GRADE_FRAG.replace('FAN_FUNCS', this.fans.glsl) : GRADE_FRAG;
+    if (INK) gradeFrag = gradeFrag.replace('INK_FUNCS', this.fans ? INK_GLSL.replace(NOISE_GLSL, '') : INK_GLSL); // (the fans have the noise already)
+    const inkUniforms = INK
+      ? { tDepth: { value: this.sceneRT.depthTexture }, uCamNear: { value: camera.near }, uCamFar: { value: camera.far }, uInkPx: shared.uInkPx, uTexel: { value: new THREE.Vector2() } }
+      : {};
     this.grade = new FullScreenQuad(
       new THREE.ShaderMaterial({
-        defines: this.fans ? { FANS: 1 } : {},
+        defines: { ...(this.fans ? { FANS: 1 } : {}), ...(INK ? { INK: 1 } : {}) },
         uniforms: {
           ...(this.fans ? this.fans.uniforms : {}),
+          ...inkUniforms,
           tScene: { value: this.sceneRT.texture },
           tRays: { value: this.raysRT ? this.raysRT.texture : null },
           tBloom: { value: null },
@@ -357,7 +455,7 @@ export class Post {
           uAspect: { value: 1 },
         },
         vertexShader: QUAD_VERT,
-        fragmentShader: this.fans ? GRADE_FRAG.replace('FAN_FUNCS', this.fans.glsl) : GRADE_FRAG,
+        fragmentShader: gradeFrag,
         depthTest: false,
         depthWrite: false,
       }),
@@ -372,6 +470,10 @@ export class Post {
 
   _size(w, h) {
     this.sceneRT.setSize(w, h);
+    if (INK) {
+      this.grade.material.uniforms.uTexel.value.set(1 / w, 1 / h);
+      shared.uInkPx.value = Math.max(1, h / 390); // (the phone held sideways is 390 CSS px tall)
+    }
     if (this.raysRT) this.raysRT.setSize(Math.max(1, Math.round(w / RAYS_DIV)), Math.max(1, Math.round(h / RAYS_DIV)));
     if (this.bloom) this.bloom.setSize(w, h);
   }
@@ -442,7 +544,33 @@ export class Post {
     }
     g.uSpeed.value = speedFactor;
     g.uSpeedBlur.value = this.blurOn ? speedBlur : 0;
+    if (INK) {
+      g.uCamNear.value = cam.near;
+      g.uCamFar.value = cam.far;
+    }
     renderer.setRenderTarget(null);
     this.grade.render(renderer);
+  }
+
+  /**
+   * The ink style only: draw another scene (the Workshop's) through the same grade, so it is drawn in ink
+   * too. No fans, no speed blur. Returns false in the default style (the caller draws to the canvas itself).
+   */
+  renderOther(scene, cam) {
+    if (!INK) return false;
+    const renderer = this.renderer;
+    renderer.setRenderTarget(this.sceneRT);
+    renderer.render(scene, cam);
+    const g = this.grade.material.uniforms;
+    const gains = this.fans ? g.uFan.value.map((f) => f.z) : null;
+    if (gains) g.uFan.value.forEach((f) => (f.z = 0));
+    Object.assign(g.uSpeed, { value: 0 });
+    g.uSpeedBlur.value = 0;
+    g.uCamNear.value = cam.near;
+    g.uCamFar.value = cam.far;
+    renderer.setRenderTarget(null);
+    this.grade.render(renderer);
+    if (gains) g.uFan.value.forEach((f, i) => (f.z = gains[i]));
+    return true;
   }
 }

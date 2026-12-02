@@ -100,6 +100,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      between them across the trail, leaves glowing gold against the light, a rim of light on
      riders and trunks, dust motes, a pink and violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads
      the page and comes back to this step.
+   - **Art style** (experiment branch, URL only): an ink-and-wash sketch is the default here (pen lines, hatched shade, washes on paper); `?style=default` is the game's own look (`docs/features/art-styles.md`).
 4. **Let's ride!**: a summary of the picks (tap one to change it) and the big button. Paused, the
    same screen comes back with **Resume** on every step. **Times** there opens your segment times.
 

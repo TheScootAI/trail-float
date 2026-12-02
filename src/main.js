@@ -5,7 +5,7 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
-import { TIME, TIME_NAME, saveTime } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, INK, STYLE_NAME } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -93,6 +93,7 @@ const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id w
 const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie']; // who comes along unless the player says otherwise (the owner: "friends should default to Howlau and Gent")
 
 async function boot() {
+  document.body.classList.toggle('ink', INK); // (index.html: the HUD in pen on the paper-pale picture)
   // Shader patches must be installed before any material compiles.
   installShaderPatches(quality);
 
@@ -1023,6 +1024,7 @@ async function boot() {
       applyBoardStyle();
     },
   });
+  workshop.post = post; // (the ink style draws the shop through the grade too; null with ?nopost)
   function openWorkshop() {
     if (state !== 'menu' && state !== 'paused') return;
     workshopFrom = state;
@@ -1861,7 +1863,7 @@ async function boot() {
   Object.assign(window.__tf, { env, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
   window.__tf.riders = { built, picks, files: riderFiles }; // rider loading (riderload.js): built characters per body, current picks, fetched files
-  Object.assign(window.__tf, { course, placeAt, time: TIME_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
+  Object.assign(window.__tf, { course, placeAt, time: TIME_NAME, style: STYLE_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');

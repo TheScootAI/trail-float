@@ -68,6 +68,8 @@ export const shared = {
   uEye: { value: new THREE.Vector3() },
   // 0..1 how far into a long view the camera is (vistaplan.js rollView, eased like the haze): the terrain widens the far tread by it
   uFar: { value: 0 },
+  // the ink style only (?style=ink; post.js sets it): screen pixels per pixel of the phone held sideways (390 tall)
+  uInkPx: { value: 1 },
 };
 
 export const NOISE_GLSL = /* glsl */ `

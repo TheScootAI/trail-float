@@ -7,6 +7,7 @@ import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv } from './env.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
+import { INK, TIME } from '../timeofday.js';
 
 const N = 32; // segments per tile side
 const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
@@ -19,6 +20,24 @@ const sunY = sunDir.y.toFixed(5);
 const FAR_VIEW = 1500; // ... and in a long view (vistaplan.js rollFar), out to where the trail is still seen (docs/features/vista.md, "Long views")
 
 const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
+
+// --- Ink and wash (?style=ink, the default on this branch; docs/features/art-styles.md). Left out of the
+// shader text in the default style. The ground photos are read this many times coarser (log2: mips), and
+// the tread gets a pen line along each edge: a fixed width on screen (INK_EDGE_PX phone pixels, so it is as
+// confident far off as near), wobbling with the edge's own noise, fading out by INK_EDGE_FADE metres.
+const INK_TEX_BLUR = 4;
+const INK_EDGE_PX = 1.3;
+const INK_EDGE_FADE = [45, 110];
+const INK_TREAD_LIFT = TIME.sunElevation < 20 ? 0.7 : 0.35; // (a low sun leaves more of the tread in shade)
+const INK_TRAIL_GLSL = /* glsl */ `
+    // ink: a pen line along the tread's edge (not on a berm's wall; the split's two paths get theirs too)
+    {
+      float owPx = max(fwidth(td), 1e-4) * uInkPx;
+      float owLine = 1.0 - smoothstep(0.5 * ${INK_EDGE_PX.toFixed(2)}, 0.5 * ${INK_EDGE_PX.toFixed(2)} + 0.9, abs(td - edge - 0.05) / owPx);
+      owLine *= (1.0 - smoothstep(${INK_EDGE_FADE[0].toFixed(1)}, ${INK_EDGE_FADE[1].toFixed(1)}, owFar)) * (1.0 - wall);
+      col = mix(col, col * 0.06, owLine);
+      col *= 1.0 + ${INK_TREAD_LIFT.toFixed(2)} * ribbon * (1.0 - owLine); // the tread paler still: paper even in shade, where the washes hatch
+    }`;
 
 function buildTileGeometry(x0, z0, size) {
   const cell = size / N;
@@ -158,6 +177,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
+    if (INK) shader.uniforms.uInkPx = shared.uInkPx;
     GROUND_LAYERS.forEach((layer, i) => {
       shader.uniforms[`tCol${i}`] = { value: textures[layer.name].col };
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
@@ -167,7 +187,9 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
-    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}, dy * ${l.scale});`).join('\n      ');
+    // (ink: the photos two mips coarser, so the ground reads as flat washes and not as a photo; docs/features/art-styles.md)
+    const blur = INK ? ` * ${INK_TEX_BLUR.toFixed(1)}` : '';
+    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}${blur}, dy * ${l.scale}${blur});`).join('\n      ');
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -175,6 +197,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
         /* glsl */ `#include <common>
 uniform sampler2D tNoise;
 uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)
+${INK ? 'uniform float uInkPx; // screen pixels per pixel of the phone held sideways (post.js)' : ''}
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
 varying vec4 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too); w: a vista's open valley (vistaplan.js)
@@ -247,7 +270,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
 #endif
     w = b;
     vec4 n0 = vec4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, n3 = n0;
-    ${sampleAll('n', 'tNrm')}
+    ${INK ? '// (ink: no normal maps, the ground is a flat wash)' : sampleAll('n', 'tNrm')}
 
     // ... pale, dry, packed dirt against the darker forest floor ...
     vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);
@@ -290,6 +313,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         col *= 1.0 + uFar * owVista * (2.2 * owLean * (1.0 - tread) + 0.3 * tread * smoothstep(200.0, 600.0, owFar));
       }
     }
+${INK ? INK_TRAIL_GLSL : ''}
     diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
@@ -303,8 +327,9 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
-  if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '');
+  const parallax = quality.parallax && !INK; // (ink: a flat wash has nothing for parallax to show)
+  if (parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (parallax ? '-p' : '') + (INK ? '-ink' : '');
   return mat;
 }
 

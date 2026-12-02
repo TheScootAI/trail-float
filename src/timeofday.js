@@ -134,3 +134,19 @@ export function saveTime(name, storage) {
 /** The time of day for this page, decided once when the module loads (before any shader is built). */
 export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
 export const TIME = TIME_PRESETS[TIME_NAME];
+
+// Art style (an experiment branch: docs/features/art-styles.md). Baked into shader text at boot like the
+// time of day, so it is decided here, once, from the URL only (nothing is remembered): `?style=default` is
+// the game's own look, `?style=ink` the pen-and-ink sketch, which is the default on this branch.
+export const STYLE_NAMES = { ink: 'Ink and wash', default: 'Default' };
+export const DEFAULT_STYLE = 'ink';
+
+/** ?style=default | ink; anything else (or nothing) is DEFAULT_STYLE. */
+export function pickStyle(params) {
+  const name = params && params.get('style');
+  return Object.hasOwn(STYLE_NAMES, name) ? name : DEFAULT_STYLE;
+}
+
+export const STYLE_NAME = pickStyle(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
+/** True for the ink-and-wash look (post.js, terrain.js, main.js read it). */
+export const INK = STYLE_NAME === 'ink';

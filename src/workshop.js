@@ -735,7 +735,7 @@ export class Workshop {
     r.setRenderTarget(null);
     const exposure = r.toneMappingExposure; // the ride's, which a sunset raises (timeofday.js): the shop has its own light
     r.toneMappingExposure = 1;
-    r.render(this.scene, cam);
+    if (!(this.post && this.post.renderOther(this.scene, cam))) r.render(this.scene, cam); // (the ink style: through post.js's grade)
     r.toneMappingExposure = exposure;
   }
 }

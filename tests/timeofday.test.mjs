@@ -2,7 +2,7 @@
 // pinned to the numbers the game had before there was a choice, so day never changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, pickStyle, STYLE_NAMES, DEFAULT_STYLE, STYLE_NAME, INK } from '../src/timeofday.js';
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -107,4 +107,17 @@ test('the sunset sun is low and ahead of a rider heading +z', () => {
   const s = TIME_PRESETS.sunset;
   assert.ok(s.sunElevation >= 4 && s.sunElevation <= 12, 'about 4 to 12 degrees up');
   assert.ok(Math.abs(s.sunAzimuth) > 15 && Math.abs(s.sunAzimuth) < 60, 'ahead and to one side');
+});
+
+test('art style: ink by default on this branch, ?style=default the old look, nothing else accepted', () => {
+  assert.equal(DEFAULT_STYLE, 'ink');
+  assert.equal(pickStyle(null), 'ink');
+  assert.equal(pickStyle(P('')), 'ink');
+  assert.equal(pickStyle(P('style=ink')), 'ink');
+  assert.equal(pickStyle(P('style=default')), 'default');
+  for (const bad of ['INK', 'toon', '', 'constructor', '__proto__', 'toString']) assert.equal(pickStyle(P('style=' + bad)), 'ink', bad);
+  assert.deepEqual(Object.keys(STYLE_NAMES).sort(), ['default', 'ink']);
+  // in Node there is no location: the module is on the branch default
+  assert.equal(STYLE_NAME, 'ink');
+  assert.equal(INK, true);
 });

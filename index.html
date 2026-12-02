@@ -315,6 +315,17 @@
         #riderName.loading { animation: none; opacity: 0.7; }
       }
     </style>
+    <style id="ink">
+      /* The ink-and-wash style (?style=ink, this branch's default; main.js puts .ink on the body; docs/features/art-styles.md):
+         the picture is pale paper, so the riding HUD is written in pen with a paper halo. Colours only: nothing moves. */
+      body.ink { background: #f3eee0; }
+      body.ink #hud, body.ink #speedPick, body.ink #jumpBtn, body.ink #pauseBtn { --ink: #211c17; --dim: rgba(33, 28, 23, 0.74); color: var(--ink); }
+      body.ink #hud *, body.ink #speedPick * { text-shadow: 0 0 3px rgba(248, 243, 231, 0.95), 0 0 9px rgba(248, 243, 231, 0.75) !important; }
+      body.ink #speedPick button, body.ink #jumpBtn, body.ink #pauseBtn { border-color: rgba(33, 28, 23, 0.55); background: rgba(248, 243, 231, 0.42); }
+      body.ink #speedPick button.sel { color: #1a1408; background: var(--accent); }
+      body.ink #speedPick button.stop { border-color: rgba(170, 50, 30, 0.75); }
+      body.ink #hint kbd { background: rgba(248, 243, 231, 0.5); border-color: rgba(33, 28, 23, 0.35); }
+    </style>
   </head>
   <body>
     <canvas id="view" tabindex="0"></canvas>
