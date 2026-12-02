@@ -14,8 +14,8 @@ import { burnAt, burnZone, hopeFlowers } from './burnplan.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
-import { shared, shadowPlan } from './env.js';
-import { STYLE } from '../timeofday.js';
+import { shared, shadowPlan, glcs } from './env.js';
+import { STYLE, ART } from '../timeofday.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
@@ -248,6 +248,11 @@ const PACKED_NORMAL = THREE.ShaderChunk.normal_fragment_maps.replace(
 );
 if (PACKED_NORMAL === THREE.ShaderChunk.normal_fragment_maps) console.warn('packed normal patch did not apply (three.js chunk changed?)');
 
+// The cartoon look (timeofday.js ART.cover): a plant's colour, after its instance tint, is made more vivid
+// (saturation about its own grey) and pulled toward a clean green or left its own hue: [saturation, [r, g, b] gain].
+const vivid = (k) => (k ? `#include <color_fragment>\n  diffuseColor.rgb = max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, ${k[0].toFixed(2)} ), 0.0 ) * ${glcs(k[1])};` : '#include <color_fragment>');
+const COVER = ART && ART.cover;
+
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
@@ -274,7 +279,8 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vOwH;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`)
+      .replace('#include <color_fragment>', vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
     patchLeafLighting(shader);
   };
   mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage)
@@ -305,10 +311,26 @@ function propMaterial({ col, nrm }, range, plant) {
 `,
       );
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', PACKED_NORMAL);
+    if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vivid(COVER && COVER.plant));
+    else if (COVER) {
+      // rocks, stumps and logs in the cartoon look: the scan read from a coarser mip (smooth, big shapes), a
+      // little more colour, and moss on whatever faces up
+      const R = COVER.rock;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+  diffuseColor *= texture2D( map, vMapUv, ${R.bias.toFixed(1)} );
+  diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ), diffuseColor.rgb, ${R.sat.toFixed(2)} ) * ${glcs(R.gain)};
+  { float owUp = dot( normalize( vNormal ), normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(R.moss)}, ${R.mossy.toFixed(2)} * smoothstep( 0.5, 0.9, owUp ) * smoothstep( 0.42, 0.62, owNoise( vWPos.xz * 1.3 ) ) ); }
+`,
+      );
+    }
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
   if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage, the largest share of the overdraw)
+  else if (COVER) mat.normalScale.setScalar(COVER.rock.normal);
   mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' : 'ow-prop-solid');
   return mat;
 }

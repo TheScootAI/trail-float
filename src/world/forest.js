@@ -15,6 +15,7 @@ import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInt
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { STYLE } from '../timeofday.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
+import { ART } from '../timeofday.js';
 
 const CELL = 32;
 const TILE_W = 256;
@@ -259,7 +260,8 @@ export class Forest {
       leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${UNPREMULTIPLY_GLSL}`);
       };
-      const barkMat = new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: 0xb8b4ae });
+      // (the cartoon look's bark is red-brown, trees.js: the atlas takes about the colour the mesh's shader gives it)
+      const barkMat = new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: ART && p.kind !== 'aspen' ? new THREE.Color().setRGB(ART.bark.color[0] * 4.5, ART.bark.color[1] * 4.5, ART.bark.color[2] * 4.5) : 0xb8b4ae });
       const a = new THREE.Mesh(p.bark[0], barkMat);
       const b = new THREE.Mesh(p.leaves[0], leafMat);
       bakeScene.add(a, b);

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
 import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
-import { TIME, STYLE } from '../timeofday.js';
+import { TIME, STYLE, ART, JOURNEY } from '../timeofday.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
@@ -53,7 +53,10 @@ export const HEMI_INTENSITY = TIME.hemiIntensity;
  * where the forest stops.
  */
 /** The exponent of the sky's rise from the horizon's colour to the zenith's (the sky dome and the water's mirror of it). */
-export const SKY_RISE = STYLE ? STYLE.skyRise.toFixed(2) : '0.55';
+export const SKY_RISE = JOURNEY ? 'uJSky.x' : STYLE ? STYLE.skyRise.toFixed(2) : '0.55';
+/** The horizon's and the zenith's colours as GLSL (the sky dome and the water's mirror of it): uniforms in the journey. */
+export const skyFogGlsl = () => (JOURNEY ? 'uJFog' : glc(COLORS.fog));
+export const skyZenithGlsl = () => (JOURNEY ? 'uJZenith' : glc(COLORS.zenith));
 export const skyBandGlsl = (c, h) =>
   TIME.band ? /* glsl */ `\n  ${c} = mix(${c}, ${glc(col(TIME.band))}, smoothstep(0.0, 0.035, ${h}) * exp(-${h} * 9.0) * 0.9);` : '';
 
@@ -72,7 +75,26 @@ export const shared = {
   uFar: { value: 0 },
   // the ink style only (?style=ink; post.js sets it): screen pixels per pixel of the phone held sideways (390 tall)
   uInkPx: { value: 1 },
+  // The journey only (?style=journey: the look changes by section; timeofday.js journeyLook, set by Environment.setLook).
+  // What a single style bakes into shader text is here a number a section sets: the sky dome's and the water's
+  // colours, the ground's washes, how far plants and bark go toward the cartoon's clean colours.
+  uJFog: { value: new THREE.Vector3() },
+  uJZenith: { value: new THREE.Vector3() },
+  uJRanges: { value: new THREE.Vector3() },
+  uJCloudLo: { value: new THREE.Vector3() },
+  uJCloudHi: { value: new THREE.Vector3() },
+  uJSky: { value: new THREE.Vector4(0.55, 0.5, 0.78, 0.85) }, // the sky's rise; the clouds' cover from, to; how much of the sky they may hide
+  uJGround: { value: new THREE.Vector4(1, 1.25, 0, 0) }, // the ground photos' footprint (times); bumps; how flat-coloured; more floor grass
+  uJGround2: { value: new THREE.Vector4(0, 0, 1, 0) }, // pigment mottle; the tread's pen line; parallax; (plants, bark) the cartoon's colours
+  uJWaterA: { value: new THREE.Vector3() }, // the shallows
+  uJWaterB: { value: new THREE.Vector3() }, // the deep
+  uJWaterC: { value: new THREE.Vector3() }, // the far bank's dark line in the mirror
+  uJWater: { value: new THREE.Vector2(0, 1) }, // marbled washes; the most the surface may mirror
 };
+/** GLSL declarations of the journey's uniforms named in `names` (e.g. ['uJFog', 'uJSky']); '' outside the journey. */
+export const journeyPars = (names) => (JOURNEY ? names.map((n) => `uniform ${shared[n].value.isVector4 ? 'vec4' : shared[n].value.isVector2 ? 'vec2' : 'vec3'} ${n};`).join('\n') + '\n' : '');
+/** The same uniforms, to spread into a material's (the shared objects themselves: one write reaches every material). */
+export const journeyUniforms = (names) => (JOURNEY ? Object.fromEntries(names.map((n) => [n, shared[n]])) : {});
 
 export const NOISE_GLSL = /* glsl */ `
 float owHash(vec2 p) {
@@ -288,7 +310,7 @@ const SKY_FRAG = /* glsl */ `
 precision highp float;
 varying vec3 vDir;
 uniform float uTime;
-${ATMOSPHERE_GLSL}
+${journeyPars(['uJFog', 'uJZenith', 'uJRanges', 'uJCloudLo', 'uJCloudHi', 'uJSky'])}${ATMOSPHERE_GLSL}
 float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 5; i++) { s += a * owNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
@@ -298,8 +320,8 @@ void main() {
   vec3 d = normalize(vDir);
   vec3 sun = OW_SUN;
   float h = max(d.y, 0.0);
-  vec3 fogC = ${glc(COLORS.fog)};
-  vec3 zen = ${glc(COLORS.zenith)};
+  vec3 fogC = ${skyFogGlsl()};
+  vec3 zen = ${skyZenithGlsl()};
   vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));${skyBandGlsl('col', 'h')}
   float sd = max(dot(d, sun), 0.0);
   // same inscatter term as the fog so horizon and fogged geometry match
@@ -308,9 +330,9 @@ void main() {
   if (d.y > 0.02) {
     vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
     float c = fbm(cp);
-    float cov = smoothstep(0.5, 0.78, c) * smoothstep(0.02, 0.22, d.y);
-    vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
-    col = mix(col, cc, cov * ${STYLE ? STYLE.cloud.toFixed(2) : '0.85'});
+    float cov = smoothstep(${JOURNEY ? 'uJSky.y' : ART ? ART.cloud[0].toFixed(2) : '0.5'}, ${JOURNEY ? 'uJSky.z' : ART ? ART.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
+    vec3 cc = mix(${JOURNEY ? 'uJCloudLo' : glcs(TIME.clouds[0])}, ${JOURNEY ? 'uJCloudHi' : glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
+    col = mix(col, cc, cov * ${JOURNEY ? 'uJSky.w' : STYLE ? STYLE.cloud.toFixed(2) : '0.85'});
   }
   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
   // in front of it. They are what there is to look at from a mountain top, and they give
@@ -323,7 +345,7 @@ ${TIME.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
     float fi = float(i);
     float line = (0.125 - fi * 0.036) + (0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
-    col = mix(col, mix(haze, ${glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);
+    col = mix(col, mix(haze, ${JOURNEY ? 'uJRanges' : glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);
   }
   ${TIME.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
@@ -454,14 +476,14 @@ export class Environment {
 
     this.fogDensity = quality.fogDensity * TIME.fogScale;
     scene.fog = new THREE.FogExp2(COLORS.fog, this.fogDensity);
-    scene.background = COLORS.fog;
+    scene.background = JOURNEY ? COLORS.fog.clone() : COLORS.fog; // (the journey changes it by section: its own copy)
 
     this.sky = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 16),
       new THREE.ShaderMaterial({
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
-        uniforms: { uTime: shared.uTime },
+        uniforms: { uTime: shared.uTime, ...journeyUniforms(['uJFog', 'uJZenith', 'uJRanges', 'uJCloudLo', 'uJCloudHi', 'uJSky']) },
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: true,
@@ -481,7 +503,8 @@ export class Environment {
     pmrem.dispose();
     scene.environmentIntensity = TIME.envIntensity;
 
-    scene.add(new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY));
+    this.hemi = new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY);
+    scene.add(this.hemi);
 
     this.sun = new THREE.DirectionalLight(COLORS.sun, SUN_INTENSITY);
     this.sun.castShadow = true;
@@ -592,6 +615,36 @@ export class Environment {
     for (const k of [-0.8, 0.8]) base = Math.max(base, groundHeight(cx + sunSide.x * d * k, cz + sunSide.z * d * k));
     sheet.base = base;
     sheet.gain = sheet.gain0 * (1 - FAN_OPEN * openness(camera.position.x, camera.position.z));
+  }
+
+  /**
+   * The journey: this frame's look (timeofday.js journeyLook). Only numbers move: the lights' own colours, the
+   * haze's colour and the shared uniforms. No light is added or removed and no material is touched, so
+   * nothing compiles.
+   */
+  setLook(look) {
+    if (!JOURNEY) return;
+    this.sun.color.setRGB(look.sun[0], look.sun[1], look.sun[2]);
+    this.sun.intensity = look.sunIntensity;
+    this.hemi.color.setRGB(look.hemiSky[0], look.hemiSky[1], look.hemiSky[2]);
+    this.hemi.groundColor.setRGB(look.hemiGround[0], look.hemiGround[1], look.hemiGround[2]);
+    this.hemi.intensity = look.hemiIntensity;
+    this.scene.environmentIntensity = look.envIntensity;
+    this.scene.fog.color.setRGB(look.fog[0], look.fog[1], look.fog[2]);
+    this.scene.background.copy(this.scene.fog.color);
+    shared.uJFog.value.fromArray(look.fog);
+    shared.uJZenith.value.fromArray(look.zenith);
+    shared.uJRanges.value.fromArray(look.ranges);
+    shared.uJCloudLo.value.fromArray(look.cloudLo);
+    shared.uJCloudHi.value.fromArray(look.cloudHi);
+    shared.uJSky.value.set(look.skyRise, look.cloudEdge[0], look.cloudEdge[1], look.cloudCover);
+    const z = (v) => (v < 0.002 ? 0 : v); // (exactly 0 skips the branch a share stands behind)
+    shared.uJGround.value.set(look.groundBlur, z(look.groundNormal), z(look.groundFlat), look.grassy);
+    shared.uJGround2.value.set(z(look.mottle), z(look.inkEdge), z(look.parallax), z(look.toon));
+    shared.uJWaterA.value.fromArray(look.waterShallow);
+    shared.uJWaterB.value.fromArray(look.waterDeep);
+    shared.uJWaterC.value.fromArray(look.waterBank);
+    shared.uJWater.value.set(z(look.marble), look.mirror);
   }
 
   /** The sun fans' sheets for this camera (post.js draws them from these). */

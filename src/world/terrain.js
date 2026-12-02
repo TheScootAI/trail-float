@@ -4,10 +4,11 @@
 
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
-import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv } from './env.js';
+import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
+import { ART } from '../timeofday.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
-import { INK, STYLE, TIME } from '../timeofday.js';
+import { INK, STYLE, TIME, JOURNEY, CARTOON } from '../timeofday.js';
 
 const N = 32; // segments per tile side
 const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
@@ -29,15 +30,17 @@ const INK_TEX_BLUR = 4;
 const INK_EDGE_PX = 1.3;
 const INK_EDGE_FADE = [45, 110];
 const INK_TREAD_LIFT = TIME.sunElevation < 20 ? 0.7 : 0.35; // (a low sun leaves more of the tread in shade)
-const INK_TRAIL_GLSL = /* glsl */ `
+// (`share`: '' for the ink style; in the journey the section's share of ink, a uniform, and the block is skipped at 0)
+const inkTrailGlsl = (share = '') => /* glsl */ `
     // ink: a pen line along the tread's edge (not on a berm's wall; the split's two paths get theirs too)
-    {
+    ${share ? `if (${share} > 0.0) {` : '{'}
       float owPx = max(fwidth(td), 1e-4) * uInkPx;
       float owLine = 1.0 - smoothstep(0.5 * ${INK_EDGE_PX.toFixed(2)}, 0.5 * ${INK_EDGE_PX.toFixed(2)} + 0.9, abs(td - edge - 0.05) / owPx);
-      owLine *= (1.0 - smoothstep(${INK_EDGE_FADE[0].toFixed(1)}, ${INK_EDGE_FADE[1].toFixed(1)}, owFar)) * (1.0 - wall);
+      owLine *= (1.0 - smoothstep(${INK_EDGE_FADE[0].toFixed(1)}, ${INK_EDGE_FADE[1].toFixed(1)}, owFar)) * (1.0 - wall)${share ? ` * ${share}` : ''};
       col = mix(col, col * 0.06, owLine);
-      col *= 1.0 + ${INK_TREAD_LIFT.toFixed(2)} * ribbon * (1.0 - owLine); // the tread paler still: paper even in shade, where the washes hatch
+      col *= 1.0 + ${INK_TREAD_LIFT.toFixed(2)}${share ? ` * ${share}` : ''} * ribbon * (1.0 - owLine); // the tread paler still: paper even in shade, where the washes hatch
     }`;
+const INK_TRAIL_GLSL = inkTrailGlsl();
 
 function buildTileGeometry(x0, z0, size) {
   const cell = size / N;
@@ -174,10 +177,13 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   const noiseTex = makeNoiseTexture(256);
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const J = JOURNEY; // the journey (timeofday.js): the three styles' ground numbers are uniforms here (env.js shared.uJGround, uJGround2)
+  const G = ART && ART.ground; // the cartoon look (timeofday.js): the photos read from a coarser mip (smooth, and cheaper), flatter bumps, clean colours
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
-    if (INK) shader.uniforms.uInkPx = shared.uInkPx;
+    if (INK || J) shader.uniforms.uInkPx = shared.uInkPx;
+    if (J) Object.assign(shader.uniforms, { uJGround: shared.uJGround, uJGround2: shared.uJGround2 });
     GROUND_LAYERS.forEach((layer, i) => {
       shader.uniforms[`tCol${i}`] = { value: textures[layer.name].col };
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
@@ -188,7 +194,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
     // (ink and the watercolour: the photos read coarser, so the ground is washes and not a photo; docs/features/art-styles.md)
-    const grad = (l) => (STYLE ? (l.scale * STYLE.groundMip).toFixed(5) : INK ? `${l.scale} * ${INK_TEX_BLUR.toFixed(1)}` : l.scale);
+    const grad = (l) => (J ? `${l.scale} * uJGround.x` : STYLE ? (l.scale * STYLE.groundMip).toFixed(5) : INK ? `${l.scale} * ${INK_TEX_BLUR.toFixed(1)}` : l.scale);
     const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${grad(l)}, dy * ${grad(l)});`).join('\n      ');
 
     shader.fragmentShader = shader.fragmentShader
@@ -196,7 +202,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
         '#include <common>',
         /* glsl */ `#include <common>
 uniform sampler2D tNoise;
-uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)${INK ? '\nuniform float uInkPx; // screen pixels per pixel of the phone held sideways (post.js)' : ''}
+uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)${INK || J ? '\nuniform float uInkPx; // screen pixels per pixel of the phone held sideways (post.js)' : ''}${J ? '\nuniform vec4 uJGround; // the journey: the photos\' footprint (times); bumps; how flat-coloured; more floor grass\nuniform vec4 uJGround2; // pigment mottle; the tread\'s pen line; parallax' : ''}
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
 varying vec4 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too); w: a vista's open valley (vistaplan.js)
@@ -216,8 +222,8 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         /* glsl */ `
   {
     vec2 wxz = vWPos.xz;
-    vec2 dx = dFdx(wxz);
-    vec2 dy = dFdy(wxz);
+    vec2 dx = dFdx(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''};
+    vec2 dy = dFdy(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''};
     vec4 nzL = texture2D(tNoise, wxz * 0.012);
     vec4 nzM = texture2D(tNoise, wxz * 0.09);
     vec4 nzS = texture2D(tNoise, wxz * 0.73);
@@ -247,7 +253,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     float ribbon = tread;
     tread = max(tread, wall);
     float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
-    float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge), owLong);
+    float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge${J ? ' + uJGround.w' : G ? ` + ${G.grassy.toFixed(2)}` : ''}), owLong);
     float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
     vec4 w = vec4((1.0 - leafy) * (1.0 - grassy), leafy * (1.0 - grassy), grassy, 0.0) * (1.0 - tread);
     w.w = tread;
@@ -259,20 +265,24 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
 #ifdef OW_PARALLAX
     // one refinement step near the camera: slide the lookup along the view ray by the height
     float owDist = distance(vWPos, cameraPosition);
-    if (owDist < 16.0) {
+    if (owDist < 16.0${J ? ' && uJGround2.z > 0.0' : ''}) {
       vec3 v = normalize(cameraPosition - vWPos);
       float h = dot(b, vec4(c0.a, c1.a, c2.a, c3.a));
-      par = v.xz / max(v.y, 0.3) * (h - 0.55) * 0.055 * (1.0 - smoothstep(9.0, 16.0, owDist));
+      par = v.xz / max(v.y, 0.3) * (h - 0.55) * 0.055 * (1.0 - smoothstep(9.0, 16.0, owDist))${J ? ' * uJGround2.z' : ''};
       ${sampleAll('c', 'tCol')}
       b = owHeightBlend(w, vec4(c0.a, c1.a, c2.a, c3.a));
     }
 #endif
     w = b;
     vec4 n0 = vec4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, n3 = n0;
-    ${INK || (STYLE && !STYLE.groundNormal) ? '// (ink, the watercolour: flat washes, no normal maps read)' : sampleAll('n', 'tNrm')}
+    ${INK || (STYLE && !STYLE.groundNormal) ? '// (ink, the watercolour: flat washes, no normal maps read)' : J ? `if (uJGround.y > 0.0) {\n      ${sampleAll('n', 'tNrm')}\n    }` : sampleAll('n', 'tNrm')}
 
     // ... pale, dry, packed dirt against the darker forest floor ...
-    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);
+    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${G ? `
+    // the cartoon look: each layer mostly its own clean colour, the photo only a soft texture in it
+    col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : J ? `
+    // the journey: the cartoon's clean colours, by the section's share of them
+    if (uJGround.z > 0.0) col = mix(col, ${glcs(CARTOON.ground.needles)} * b.x + ${glcs(CARTOON.ground.leaves)} * b.y + ${glcs(CARTOON.ground.grass)} * b.z + ${glcs(CARTOON.ground.trail)} * b.w, uJGround.z);` : ''}
     // large-scale variation so the photo repeats never line up: damp hollows, sun-dried rises
     // (much less of it on the tread, which should stay one readable ribbon)
     col *= mix(0.78 + 0.5 * nzL.g, 0.96 + 0.12 * nzL.g, b.w);
@@ -311,14 +321,16 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         float owLean = clamp(dot(normalize(vOwN), ${glvSun}) - ${sunY}, -0.15, 0.15);
         col *= 1.0 + uFar * owVista * (2.2 * owLean * (1.0 - tread) + 0.3 * tread * smoothstep(200.0, 600.0, owFar));
       }
-    }${INK ? INK_TRAIL_GLSL : ''}
-    diffuseColor.rgb *= col;${STYLE ? `
+    }${INK ? INK_TRAIL_GLSL : J ? inkTrailGlsl('uJGround2.y') : ''}
+    diffuseColor.rgb *= col;${J ? `
+    // the journey: the watercolour's pigment mottle, from the noise already read
+    diffuseColor.rgb *= 1.0 + uJGround2.x * (nzM.a * 0.6 + nzS.b * 0.4 - 0.5) * (1.0 - 0.6 * b.w);` : ''}${STYLE ? `
     // the watercolour: plain Lambert on the ground (env.js owBandNL), and its pigment mottle from the noise already read
     owWash = 0.0;
     diffuseColor.rgb *= 1.0 + ${(STYLE.mottle[1] * 2).toFixed(3)} * (nzM.a * 0.6 + nzS.b * 0.4 - 0.5) * (1.0 - 0.6 * b.w);` : ''}
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
-    vec2 nxy = (nb.xy * 2.0 - 1.0) * 1.25;
+    vec2 nxy = (nb.xy * 2.0 - 1.0) * ${J ? 'uJGround.y' : G ? G.normal.toFixed(2) : '1.25'};
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
     owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
@@ -328,10 +340,11 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
-  const parallax = quality.parallax && !INK && !STYLE; // (ink, the watercolour: a flat wash has nothing for parallax to show)
+  const parallax = quality.parallax && !INK && !STYLE && !G; // (ink, the watercolour, the cartoon: a flat wash has nothing for parallax to show)
   if (parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
   if (STYLE) mat.defines = { ...mat.defines, OW_NO_MOTTLE: '' }; // (the fog chunk's pigment mottle: the terrain has its own, from the noise it reads anyway)
   mat.customProgramCacheKey = () => 'ow-terrain6' + (parallax ? '-p' : '') + (INK ? '-ink' : '');
+  // (a single style's text differs with the style, but a page has one style: the key need not say which)
   return mat;
 }
 

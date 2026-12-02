@@ -131,16 +131,20 @@ export function saveTime(name, storage) {
   }
 }
 
-// --- Art style (docs/features/art-styles.md): an EXPERIMENT branch's switch. `watercolor` paints the
-// same game as a hand-painted illustration: the same world, drawn with other light, washes for
-// textures and a paper grade. It is built into shader text at boot, like the time of day, so it is
-// decided once from the URL: `?style=default` is the look the game has always had, on the same
-// build, to compare; `?style=watercolor` asks for the painted one, which is also what no parameter
-// gives on this branch. In Node (no location: the tests) it is always `default`, and then nothing
-// here changes a number or a line of GLSL.
-export const STYLE_NAMES = { watercolor: 'Watercolour', ink: 'Ink and wash', default: 'Default' };
+// --- Art styles (docs/features/art-styles.md). A style is a LOOK only: nothing in the world, the physics, the
+// pickers, the menus or the sound reads it. It is decided once, from the URL (never stored), and built into
+// shader text at boot like the time of day:
+//   ?style=default     the look the game has always had (every line of style GLSL is left out of its text)
+//   ?style=cartoon     Pixar-ish (CARTOON, read as ART)
+//   ?style=watercolor  a painted illustration (WATERCOLOR, read as STYLE)
+//   ?style=ink         pen and ink and wash (INK; its knobs are in post.js and terrain.js)
+//   ?style=journey     the look changes by SECTION of the trail as you ride (JOURNEY, below): one set of
+//                      shaders whose style numbers are uniforms. This branch's default in a browser.
+// In Node (no location: the tests, the autopilot) the style is always `default`: TIME is the preset itself.
+export const STYLE_NAMES = { journey: 'Journey', cartoon: 'Cartoon', watercolor: 'Watercolour', ink: 'Ink and wash', default: 'Default' };
+export const DEFAULT_STYLE = 'journey';
 /** The style a URL asks for. No URL at all (Node) is `default`; a URL without a known `?style=` is the branch's own. */
-export function pickStyle(params, fallback = 'watercolor') {
+export function pickStyle(params, fallback = DEFAULT_STYLE) {
   if (!params) return 'default';
   const name = params.get('style');
   return Object.hasOwn(STYLE_NAMES, name) ? name : fallback;
@@ -211,18 +215,255 @@ export const WATERCOLOR = {
   },
 };
 
-export const STYLE_NAME = pickStyle(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-/** The style's knobs, or null for the look the game has always had (every line of style GLSL is then left out). */
-export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null;
+// Pixar-ish: a warm key light, teal-blue shade, clean saturated colour, soft materials, a rim of light.
+// The owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.
+// Same game, same layout, just different style."; "for cartoony i an thinking pixarish?".
+export const CARTOON = {
+  time: {
+    day: {
+      sun: [1.0, 0.86, 0.6],
+      sunIntensity: 4.5,
+      fog: [0.44, 0.63, 0.92], // a clean blue haze (the sky at the horizon is this colour too)
+      fogSun: [1.0, 0.9, 0.7],
+      scatter: [8, 0.38], // (a cleaner sky toward the sun)
+      ranges: [0.3, 0.3, 0.56], // pale violet far hills
+      zenith: [0.07, 0.27, 0.8],
+      clouds: [
+        [0.8, 0.85, 1.0],
+        [1.3, 1.28, 1.24],
+      ],
+      hemiSky: [0.38, 0.68, 1.0], // what fills the shade: teal-blue
+      hemiGround: [0.36, 0.4, 0.24],
+      hemiIntensity: 2.5,
+      leaf: [0.8, 1.2, [1.0, 1.08, 0.38]],
+      rim: 0.6,
+      bloom: 0.26,
+      glint: [5, 2.2], // (the water is brighter: a softer glint, or its bloom hides the stepping stones)
+      grade: [[0.84, 1.0, 1.14], [1.07, 1.0, 0.9], 1.3, 0.03],
+    },
+    sunset: {
+      hemiSky: [0.26, 0.42, 0.8],
+      hemiIntensity: 1.8,
+      leaf: [0.85, 1.3, [1.0, 0.8, 0.25]],
+      rim: 1.1,
+      grade: [[0.84, 0.98, 1.18], [1.1, 1.0, 0.86], 1.3, 0.05],
+    },
+  },
+  cloud: [0.54, 0.66], // the sky's cloud cover: noise from, to (0.5, 0.78 in the classic look): bigger, rounder, whiter
+  vignette: 0.2, // (0.34)
+  // plants and props (groundcover.js): [saturation, gain] for the grass cards, the flower cards and the scanned plants; rocks,
+  // stumps and logs read from a coarser mip (`bias`), bumps at `normal`, `mossy` of the way to `moss` on what faces up
+  cover: {
+    grass: [1.35, [0.72, 1.18, 0.62]],
+    flower: [1.5, [1.12, 1.12, 1.12]],
+    plant: [1.4, [0.85, 1.25, 0.7]],
+    rock: { bias: 2.5, sat: 0.7, gain: [1.05, 1.02, 1.2], normal: 0.45, moss: [0.13, 0.25, 0.045], mossy: 0.7 },
+  },
+  // water (water.js): the shallows, the deep, the dark line of the far bank in the mirror
+  water: { shallow: [0.08, 0.34, 0.42], deep: [0.015, 0.13, 0.33], bank: [0.04, 0.16, 0.08] },
+  // trees (trees.js): a leaf card is a drawn rounded clump, [light, mid, shade, a lobe's edge] per leaf type; `thin` is [every n-th card,
+  // grown by] for the full mesh, the mid level and the shadow casters (all cards, then 2 x 1.38 and 6 x 2.35 in the classic look)
+  foliage: {
+    leaf: { oak: ['#9ad63a', '#4c9c2a', '#226a3c', '#3a8830'], ash: ['#b2e04a', '#5eae30', '#2a7844', '#489a36'], aspen: ['#ffe95e', '#f2bd2c', '#b4741c', '#dc9f24'], pine: ['#7cc848', '#2c8a3c', '#17584a', '#237a42'] },
+    thin: [[2, 1.12], [3, 1.36], [8, 2.5]],
+    near: [1.8, 4.5], // leaves dither away between these distances from the camera (m): a solid clump must not hide the rider
+  },
+  // bark: `flat` of the way to `color` (times the photo's own light and dark), bumps at `normal` (1.4), trunks `flare` wider at the root
+  bark: { color: [0.36, 0.13, 0.065], aspen: [0.5, 0.48, 0.42], flat: 0.75, normal: 0.6, flare: 0.5 },
+  // the ground (terrain.js): the photos read from a coarser mip (`blur` times the footprint), their bumps flattened
+  // (`normal`, 1.25 in the classic look), each layer `flat` of the way to its own clean colour, more of the floor grass
+  ground: { blur: 4, normal: 0.4, flat: 0.55, grassy: 0.08, needles: [0.2, 0.115, 0.05], leaves: [0.27, 0.18, 0.06], grass: [0.115, 0.28, 0.036], trail: [0.7, 0.28, 0.075] },
+};
 
-/** A time of day's preset as a style lights it: the preset itself (the same object) when there is no style. */
+/** Each style's knobs (null: none of its own in this table; ink's are in post.js and terrain.js, the journey's below). */
+export const STYLES = { default: null, cartoon: CARTOON, watercolor: WATERCOLOR, ink: null, journey: null };
+
+/** A time of day's preset as a style lights it: the preset itself (the same object) when the style has no `time`. */
 export function styled(preset, style, name) {
   const over = style && style.time && style.time[name];
   return over ? { ...preset, ...over } : preset;
 }
 
-/** The time of day for this page, decided once when the module loads (before any shader is built). */
-export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-export const TIME = styled(TIME_PRESETS[TIME_NAME], STYLE, TIME_NAME);
+/** The time of day and the art style for this page, decided once when the module loads (before any shader is built). */
+const PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+export const TIME_NAME = pickTime(PARAMS);
+export const STYLE_NAME = pickStyle(PARAMS);
+/** The cartoon's numbers for the renderers, or null (every line of GLSL they stand for is then left out). */
+export const ART = STYLE_NAME === 'cartoon' ? CARTOON : null;
+/** The watercolour's knobs, or null. */
+export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null;
 /** True for the ink-and-wash look (post.js, terrain.js, main.js read it). */
-export const INK = STYLE_NAME === "ink";
+export const INK = STYLE_NAME === 'ink';
+/** True for the journey: the look changes by section (the renderers then take their style numbers from uniforms). */
+export const JOURNEY = STYLE_NAME === 'journey';
+export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || STYLE, TIME_NAME);
+
+// --- The journey (?style=journey; docs/features/art-styles.md). The owner: "Maybe even have one where the art
+// style changes in different sections when you come out of the forest or over a hill or something."; then "it
+// would be by section. I don't expect a tree in front of me to transform from one art style to another. I
+// expect to come over a ridge and the other side is different, out of the trees to a different style, etc."
+//
+// The trail is cut into sections at each place's own doorstep (journeyGate): the crest of a mountain, the top
+// of a Sidewinder, the edge of a meadow's or a lake's clearing, a little before a stream, a cabin or a river.
+// From a gate to the next the whole picture wears the style of that place's kind (JOURNEY_MAP). Crossing a
+// gate, the look eases over in JOURNEY_FADE seconds (JourneyFade): every number a style stands for here is a
+// uniform or a light's own colour, so nothing is compiled and nothing is swapped. All of it is pure (no
+// three.js, no DOM): the land's records come in as an argument, `{ placeAt, PLACE_PERIOD }` of world/land.js.
+export const JOURNEY_STYLES = ['default', 'cartoon', 'watercolor', 'ink']; // the order of every weight vector below
+export const JOURNEY_MAP = {
+  start: 'default', // the forest the ride begins in
+  meadow: 'cartoon', // out of the trees: bright and clean
+  mountain: 'ink', // over the crest: the way down and its long view as a sketch fading into the page
+  stream: 'default',
+  lake: 'watercolor',
+  cabin: 'cartoon',
+  river: 'default',
+  greatlake: 'watercolor',
+  sidewinder: 'default',
+};
+export const JOURNEY_FADE = 2.0; // seconds a look takes to ease into the next
+export const JOURNEY_BACK = 6; // m a rider must come back past a gate before the look turns back (no flicker for one who stops on it)
+const GATE_LEAD = 60; // m before a small place's centre (a stream, a cabin, a river) that its section begins
+
+/** Where slot k's section begins along the trail (m), or null when the slot has no place of its own. */
+export function journeyGate(k, land) {
+  const p = k >= 1 ? land.placeAt(k) : null;
+  if (!p) return null;
+  if (p.type === 'sidewinder') return p.k === k ? p.top : null; // (one record for both its slots)
+  if (p.type === 'mountain') return p.s0; // the crest: the other side is different
+  return p.s0 - Math.max(p.half || 0, GATE_LEAD); // where the trees open, or the water comes into view
+}
+
+/**
+ * The section that holds trail position z: { k (the slot whose place it begins at; 0 before the first),
+ * type, style, from (its gate; -Infinity for the start), to (the next gate) }.
+ */
+export function journeyZone(z, land) {
+  const at = { k: 0, type: 'start', style: JOURNEY_MAP.start, from: -Infinity, to: Infinity };
+  // (a Sidewinder's gate is up to a slot and a half before its second slot's centre: look from two slots back)
+  const k0 = Math.round(z / land.PLACE_PERIOD);
+  for (let k = k0 + 2; k >= 1 && k >= k0 - 3; k--) {
+    const g = journeyGate(k, land);
+    if (g === null) continue;
+    if (g > z) {
+      at.to = g;
+      continue;
+    }
+    const p = land.placeAt(k);
+    at.k = k;
+    at.type = p.type;
+    at.style = JOURNEY_MAP[p.type] || 'default';
+    at.from = g;
+    break;
+  }
+  return at;
+}
+
+/** The look as weights of JOURNEY_STYLES, eased from one section's to the next's. */
+export class JourneyFade {
+  constructor() {
+    this.style = 'default'; // the style being eased to
+    this.gate = -Infinity; // the gate of the section the rider was last in
+    this.t = 1; // 0..1 through the fade
+    this.w = [1, 0, 0, 0]; // the weights now
+    this._from = [1, 0, 0, 0];
+  }
+
+  /**
+   * @param zone  journeyZone() at the rider   @param z the rider's trail position   @param dt seconds
+   * @param snap  true to take the zone's look at once (the ride's start, a respawn somewhere else, a checkpoint)
+   * @returns the weights (this.w, the same array every time)
+   */
+  update(zone, z, dt, snap = false) {
+    let style = zone.style;
+    // riding back over the gate just crossed: keep the look until JOURNEY_BACK m behind it
+    const back = !snap && style !== this.style && zone.to === this.gate && z > this.gate - JOURNEY_BACK;
+    if (back) style = this.style;
+    else this.gate = zone.from;
+    if (style !== this.style) {
+      this._from = this.w.slice();
+      this.style = style;
+      this.t = 0;
+    }
+    this.t = snap ? 1 : Math.min(1, this.t + dt / JOURNEY_FADE);
+    const e = this.t * this.t * (3 - 2 * this.t);
+    const i = JOURNEY_STYLES.indexOf(this.style);
+    for (let j = 0; j < 4; j++) this.w[j] = this._from[j] + ((j === i ? 1 : 0) - this._from[j]) * e;
+    return this.w;
+  }
+}
+
+// What each style is in the journey: only what can be a uniform or a light's own number. Colours linear.
+// Built from the single styles' own tables above, so a pure weight gives that style's numbers.
+const GENTLE = [[0.96, 1.0, 1.05], [1.04, 1.0, 0.95], [0.05, 0.9, 1.07, 0]]; // the day's own split tone (post.js), as [shade, light, [from, to, saturation, contrast]]
+function journeyStyleLook(name, timeName) {
+  const t = styled(TIME_PRESETS[timeName], STYLES[name], timeName);
+  const toon = name === 'cartoon';
+  const wc = name === 'watercolor';
+  const ink = name === 'ink';
+  const G = CARTOON.ground;
+  return {
+    // lights and haze (three's own objects: env.js sets them)
+    sun: t.sun,
+    sunIntensity: t.sunIntensity,
+    hemiSky: t.hemiSky,
+    hemiGround: t.hemiGround,
+    hemiIntensity: t.hemiIntensity,
+    envIntensity: t.envIntensity,
+    fog: t.fog,
+    exposure: t.exposure,
+    // the sky dome (env.js) and the water's mirror of it
+    zenith: t.zenith,
+    ranges: t.ranges,
+    cloudLo: t.clouds[0],
+    cloudHi: t.clouds[1],
+    cloudEdge: toon ? CARTOON.cloud : [0.5, 0.78],
+    cloudCover: wc ? WATERCOLOR.cloud : 0.85,
+    skyRise: wc ? WATERCOLOR.skyRise : 0.55,
+    // the grade (post.js)
+    gradeLo: t.grade ? t.grade[0] : GENTLE[0],
+    gradeHi: t.grade ? t.grade[1] : GENTLE[1],
+    gradeK: t.grade ? [0.02, 0.55, t.grade[2], t.grade[3]] : GENTLE[2],
+    vignette: wc ? WATERCOLOR.vignette : toon ? CARTOON.vignette : ink ? 0 : 0.34,
+    glow: wc || ink ? 0 : 1, // light shafts and bloom: paper does not glow
+    paint: wc ? 1 : 0, // the watercolour's paper, pooling and bleed
+    ink: ink ? 1 : 0, // the pen lines, washes and hatching
+    // the ground (terrain.js)
+    groundBlur: toon ? G.blur : wc ? WATERCOLOR.groundMip : ink ? 4 : 1,
+    groundNormal: toon ? G.normal : wc || ink ? 0 : 1.25,
+    groundFlat: toon ? G.flat : 0,
+    grassy: toon ? G.grassy : 0,
+    mottle: wc ? WATERCOLOR.mottle[1] * 2 : 0,
+    inkEdge: ink ? 1 : 0,
+    parallax: name === 'default' ? 1 : 0,
+    // the water (water.js)
+    waterShallow: toon ? CARTOON.water.shallow : [0.11, 0.17, 0.12],
+    waterDeep: toon ? CARTOON.water.deep : [0.014, 0.05, 0.05],
+    waterBank: toon ? CARTOON.water.bank : [0.035, 0.07, 0.04],
+    marble: wc ? WATERCOLOR.water[4] : 0,
+    mirror: wc ? WATERCOLOR.water[5] : 1,
+    // plants, bark and rocks (groundcover.js, trees.js): how far toward the cartoon's clean colours
+    toon: toon ? 1 : 0,
+  };
+}
+const _looks = new Map();
+/** The four styles' numbers for a time of day, in JOURNEY_STYLES' order. */
+export function journeyLooks(timeName) {
+  if (!_looks.has(timeName)) _looks.set(timeName, JOURNEY_STYLES.map((s) => journeyStyleLook(s, timeName)));
+  return _looks.get(timeName);
+}
+
+/** The look for weights `w` (of JOURNEY_STYLES): every number the weighted sum of the four styles'. Writes and returns `out`. */
+export function journeyLook(w, timeName, out = {}) {
+  const L = journeyLooks(timeName);
+  for (const key of Object.keys(L[0])) {
+    const a = L[0][key];
+    if (typeof a === 'number') {
+      out[key] = w[0] * a + w[1] * L[1][key] + w[2] * L[2][key] + w[3] * L[3][key];
+    } else {
+      const o = out[key] || (out[key] = new Array(a.length));
+      for (let i = 0; i < a.length; i++) o[i] = w[0] * a[i] + w[1] * L[1][key][i] + w[2] * L[2][key][i] + w[3] * L[3][key][i];
+    }
+  }
+  return out;
+}

@@ -431,6 +431,7 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `?mph=15`, `?course=sidewinder`, `?time=sunset`, `?nopost` bypasses post-processing, `?nosw`
   unregisters the service worker and deletes its cache (built pages only).
 - **Art style (experiment branch)**: this branch paints the same game as a watercolour by default; `?style=default` is the usual look on the same build, `?style=watercolor` asks for the painted one (`docs/features/art-styles.md`).
+- **Art style** (an experiment on this branch): the game is drawn in a cartoon, Pixar-ish look by default (clean saturated colour, rounded leaf clumps, teal-blue shade, a rim of light); `?style=default` is the look it had, on the same build. A look only: the world, the physics and the controls are the same (`docs/features/art-styles.md`).
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.
 

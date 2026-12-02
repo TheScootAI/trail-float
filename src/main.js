@@ -5,7 +5,7 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
-import { TIME, TIME_NAME, saveTime, INK, STYLE_NAME } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, INK, STYLE_NAME, JOURNEY, JOURNEY_STYLES, JourneyFade, journeyZone, journeyLook } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -1356,6 +1356,35 @@ async function boot() {
     }
   }
 
+  // The journey (?style=journey; timeofday.js): the look changes by section of the trail. Each frame the
+  // player's section is looked up from the place records, its look eased toward (JourneyFade) and handed to
+  // the renderers as numbers (uniforms and the lights' own colours: nothing compiles, nothing is swapped).
+  // Dev: ?journey=ink pins one style everywhere, ?journey=ink:0.5 pins a mix of it with the default
+  // (a screenshot of mid-fade); __tf.journey.pin = [default, cartoon, watercolor, ink] weights, or null.
+  const journey = JOURNEY ? { fade: new JourneyFade(), zone: null, look: {}, pin: null, z: null, land: { placeAt, PLACE_PERIOD } } : null;
+  if (journey && params.get('journey')) {
+    const [name, share] = params.get('journey').split(':');
+    const i = JOURNEY_STYLES.indexOf(name);
+    if (i > 0) {
+      const k = share === undefined ? 1 : clamp(+share || 0, 0, 1);
+      journey.pin = [1 - k, 0, 0, 0];
+      journey.pin[i] = k;
+    } else if (i === 0) journey.pin = [1, 0, 0, 0];
+  }
+  function stepJourney(dt) {
+    if (!journey) return;
+    // (a jump of the player is a new ride, a respawn elsewhere or a checkpoint: its section's look at once)
+    const snap = journey.z === null || dt <= 0 || Math.abs(sim.z - journey.z) > 25;
+    journey.z = sim.z;
+    journey.zone = journeyZone(sim.z, journey.land);
+    const w = journey.fade.update(journey.zone, sim.z, dt, snap);
+    const look = journeyLook(journey.pin || w, TIME_NAME, journey.look);
+    env.setLook(look);
+    if (post) post.setLook(look);
+    renderer.toneMappingExposure = look.exposure;
+    document.body.classList.toggle('ink', look.ink > 0.5); // (index.html: the HUD in pen while the picture is paper; its colours ease in CSS)
+  }
+
   /** Bring the streamed world and the HUD up to date with the camera. */
   const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
   function present(dt, sync = false) {
@@ -1373,6 +1402,7 @@ async function boot() {
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
+    stepJourney(dt);
     hud.update(sim, dt, debugInfo, state === 'riding');
     hud.segment(state === 'riding' ? segments.current() : null);
     hud.health(health);
@@ -1863,7 +1893,7 @@ async function boot() {
   Object.assign(window.__tf, { env, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
   window.__tf.riders = { built, picks, files: riderFiles }; // rider loading (riderload.js): built characters per body, current picks, fetched files
-  Object.assign(window.__tf, { course, placeAt, time: TIME_NAME, style: STYLE_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
+  Object.assign(window.__tf, { course, placeAt, time: TIME_NAME, style: STYLE_NAME, journey }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR, makeNoiseTexture } from './world/env.js';
-import { TIME, INK, STYLE } from './timeofday.js';
+import { TIME, INK, STYLE, ART, JOURNEY, WATERCOLOR } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -344,23 +344,27 @@ const paperSpec = (wobble) => {
     [[48, 0.4], [96, 0.6]],
   ];
 };
-const WC_PARS = STYLE
-  ? /* glsl */ `
+// (W: the watercolour's knobs, or null: no text. `j`: the journey, where each part is weighted by uPaint and skipped at 0.)
+const wcPars = (W) =>
+  W
+    ? /* glsl */ `
     uniform sampler2D tPaper;
     vec3 owSoft(vec3 x) { return x / (1.0 + x); }`
-  : '';
-const WC_UV = STYLE
-  ? /* glsl */ `
+    : '';
+const wcUv = (W, j = false) =>
+  W
+    ? /* glsl */ `
       vec2 owSp = vec2(vUv.x * uAspect, vUv.y); // in screen heights
-      vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});
-      uv += (owPaper.rg - 0.5) * vec2(${wf(STYLE.wobble[1] * 2)} / uAspect, ${wf(STYLE.wobble[1] * 2)});`
-  : '';
-const WC_PAINT = STYLE
-  ? /* glsl */ `
-      {
+      ${j ? 'vec4 owPaper = vec4(0.5);\n      if (uPaint > 0.0) {\n        owPaper = texture2D(tPaper, owSp * ' + wf(PAPER_TILES) + ');' : `vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});`}
+      uv += (owPaper.rg - 0.5) * vec2(${wf(W.wobble[1] * 2)} / uAspect, ${wf(W.wobble[1] * 2)})${j ? ' * uPaint;\n      }' : ';'}`
+    : '';
+const wcPaint = (W, j = false) =>
+  W
+    ? /* glsl */ `
+      ${j ? 'if (uPaint > 0.0) {\n        vec3 owC0 = c;' : '{'}
         // (the reach is a share of the screen's height, but never more than POOL_PX pixels of the scene's buffer: on an
         // iPad's 1230 px it would be 4 px out and edges would double)
-        float owReach = min(${wf(STYLE.pool[0])}, ${POOL_PX.toFixed(1)} / float(textureSize(tScene, 0).y));
+        float owReach = min(${wf(W.pool[0])}, ${POOL_PX.toFixed(1)} / float(textureSize(tScene, 0).y));
         vec2 owR = vec2(owReach / uAspect, owReach);
         vec3 owA = texture2D(tScene, uv + owR).rgb;
         vec3 owB = texture2D(tScene, uv - owR).rgb;
@@ -369,35 +373,42 @@ const WC_PAINT = STYLE
         float owD1 = length(owSoft(owA) - owSoft(owB));
         float owD2 = length(owSoft(owC) - owSoft(owD));
         vec3 owAlong = mix(0.5 * (owC + owD), 0.5 * (owA + owB), smoothstep(-0.03, 0.03, owD2 - owD1));
-        c = mix(c, owAlong, ${wf(STYLE.smear)} * owCalm);
+        c = mix(c, owAlong, ${wf(W.smear)} * owCalm);
         float owEdge = smoothstep(0.04, 0.5, max(owD1, owD2));
-        c *= 1.0 - ${wf(1 - STYLE.pool[2])} * min(1.0, owEdge * ${wf(STYLE.pool[1])}) * owCalm;
+        c *= 1.0 - ${wf(1 - W.pool[2])} * min(1.0, owEdge * ${wf(W.pool[1])}) * owCalm;${j ? '\n        c = mix(owC0, c, uPaint);' : ''}
       }`
-  : '';
-const WC_PAPER = STYLE
-  ? /* glsl */ `
-      {
+    : '';
+const wcPaper = (W, j = false) =>
+  W
+    ? /* glsl */ `
+      ${j ? 'if (uPaint > 0.0) {' : '{'}
         vec3 o = gl_FragColor.rgb;
         float owTooth = texture2D(tPaper, owSp * ${wf(TOOTH_TILES)}).a;
         float owCloud = owPaper.b;
         float ol = dot(o, vec3(0.299, 0.587, 0.114));
         // values settle into washes; the steps wander with the paper so they are never a contour line
-        float owS = ol * ${wf(STYLE.steps[0])} + (owCloud - 0.5) * 0.8;
-        float owQ = (floor(owS) + smoothstep(0.25, 0.75, fract(owS)) - (owCloud - 0.5) * 0.8) / ${wf(STYLE.steps[0])};
-        o *= mix(1.0, clamp(owQ / max(ol, 0.02), 0.6, 1.6), ${wf(STYLE.steps[1])});
+        float owS = ol * ${wf(W.steps[0])} + (owCloud - 0.5) * 0.8;
+        float owQ = (floor(owS) + smoothstep(0.25, 0.75, fract(owS)) - (owCloud - 0.5) * 0.8) / ${wf(W.steps[0])};
+        o *= mix(1.0, clamp(owQ / max(ol, 0.02), 0.6, 1.6), ${wf(W.steps[1])});
         ol = dot(o, vec3(0.299, 0.587, 0.114));
-        o = mix(vec3(ol), o, ${wf(STYLE.saturation)});
+        o = mix(vec3(ol), o, ${wf(W.saturation)});
         // purple-blue shade, warm lights, and no pigment is black
-        o = mix(o, o * ${glcs(STYLE.lightTint)}, smoothstep(0.35, 0.85, ol));
-        o = mix(o, ${glcs(STYLE.shadowTint)}, (${wf(STYLE.lift)} + ${wf(STYLE.shade)} * (1.0 - smoothstep(0.0, 0.45, ol))) * (1.0 - ol));
+        o = mix(o, o * ${glcs(W.lightTint)}, smoothstep(0.35, 0.85, ol));
+        o = mix(o, ${glcs(W.shadowTint)}, (${wf(W.lift)} + ${wf(W.shade)} * (1.0 - smoothstep(0.0, 0.45, ol))) * (1.0 - ol));
         // paper tooth: pigment settles in the hollows, most in the darker washes
-        o *= 1.0 - ${wf(STYLE.grain[0] * 2)} * (owTooth - 0.5) * (1.0 - 0.6 * ol) - ${wf(STYLE.grain[1] * 2)} * (owCloud - 0.5);
-        o *= ${glcs(STYLE.paper)};
+        o *= 1.0 - ${wf(W.grain[0] * 2)} * (owTooth - 0.5) * (1.0 - 0.6 * ol) - ${wf(W.grain[1] * 2)} * (owCloud - 0.5);
+        o *= ${glcs(W.paper)};
         // bare paper toward the corners
-        o = mix(o, ${glcs(STYLE.paper)}, ${wf(STYLE.edge)} * smoothstep(0.16, 0.5, dot(p, p)) * (0.4 + 1.2 * owCloud));
-        gl_FragColor.rgb = o;
+        o = mix(o, ${glcs(W.paper)}, ${wf(W.edge)} * smoothstep(0.16, 0.5, dot(p, p)) * (0.4 + 1.2 * owCloud));
+        gl_FragColor.rgb = ${j ? 'mix(gl_FragColor.rgb, o, uPaint)' : 'o'};
       }`
-  : '';
+    : '';
+// (the journey paints with the watercolour's own knobs)
+const PAINT = JOURNEY ? WATERCOLOR : STYLE;
+const WC_PARS = wcPars(PAINT);
+const WC_UV = wcUv(PAINT, JOURNEY);
+const WC_PAINT = wcPaint(PAINT, JOURNEY);
+const WC_PAPER = wcPaper(PAINT, JOURNEY);
 
 const INK_MAIN = INK
   ? /* glsl */ `
@@ -406,6 +417,32 @@ const INK_MAIN = INK
       gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
       #include <colorspace_fragment>
       return;`
+  : JOURNEY
+    ? '\n      vec3 owScene = c; // (the journey: what the ink reads, before the shafts and the bloom)'
+    : '';
+// The journey (timeofday.js JOURNEY): the split tone's numbers are uniforms, and the ink is a share of the picture.
+const J_PARS = JOURNEY
+  ? /* glsl */ `
+    uniform vec3 uGradeLo;
+    uniform vec3 uGradeHi;
+    uniform vec4 uGradeK; // split from, to; saturation; contrast
+    uniform float uPaint; // 0..1 the watercolour's share
+    uniform float uInk; // 0..1 the ink's share
+#ifndef FANS
+    uniform sampler2D tDepth;
+#endif
+    INK_FUNCS`
+  : '';
+const J_SPLIT_TONE = /* glsl */ `c = mix(c * uGradeLo, c * uGradeHi, smoothstep(uGradeK.x, uGradeK.y, l));
+      c = mix(vec3(l), c, uGradeK.z);
+      c *= mix(1.0 - uGradeK.w, 1.0 + uGradeK.w, smoothstep(0.0, 0.45, l));`;
+const J_INK = JOURNEY
+  ? /* glsl */ `
+      if (uInk > 0.0) {
+        vec3 owK = owInk(owScene);
+        owK *= 1.0 - (0.1 + uSpeed * 0.12) * smoothstep(0.16, 0.62, dot(p, p)); // the page's edges, a little aged
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(pow(owK, vec3(2.2)), 1.0)).rgb, uInk);
+      }`
   : '';
 
 // Final pass, drawn to the screen: scene + shafts + bloom, the speed edge blur, vignette and split
@@ -423,17 +460,17 @@ const GRADE_FRAG = /* glsl */ `
     varying vec2 vUv;
 #ifdef FANS
     FAN_FUNCS
-#endif${WC_PARS}${INK ? '\n#ifndef FANS\n    uniform sampler2D tDepth;\n#endif\n    INK_FUNCS' : ''}
+#endif${WC_PARS}${INK ? '\n#ifndef FANS\n    uniform sampler2D tDepth;\n#endif\n    INK_FUNCS' : ''}${J_PARS}
     void main() {
       vec2 p = vUv - 0.5;
       vec2 uv = vUv;${WC_UV}
-      vec3 c = texture2D(tScene, uv).rgb;${STYLE ? '\n      float owCalm = 1.0;' : ''}
+      vec3 c = texture2D(tScene, uv).rgb;${PAINT ? '\n      float owCalm = 1.0;' : ''}
       if (uSpeedBlur > 0.0) {
         // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
         // (of the scene only: the shafts and the bloom added below are soft already)
         vec2 q = p * vec2(uAspect, 1.0);
         float r = length(q) / (0.5 * length(vec2(uAspect, 1.0))); // 0 centre .. 1 corner
-        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);${STYLE ? '\n        owCalm = 1.0 - m * min(1.0, uSpeedBlur * 3.0); // (the watercolour: no brush work where the speed blur is, its four taps are not blurred)' : ''}
+        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);${PAINT ? '\n        owCalm = 1.0 - m * min(1.0, uSpeedBlur * 3.0); // (the watercolour: no brush work where the speed blur is, its four taps are not blurred)' : ''}
         if (m > 0.0) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec2 stp = -p * (${BLUR_REACH.toFixed(3)} * uSpeedBlur * m);
@@ -452,14 +489,14 @@ const GRADE_FRAG = /* glsl */ `
       c += owFanLight(vUv);
 #endif${INK_MAIN}
       if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
-      if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb;
+      if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb${JOURNEY ? ' * uBloom' : ''};
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
       // gentle split tone: cool shadows, warm highlights
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      ${SPLIT_TONE}
+      ${JOURNEY ? J_SPLIT_TONE : SPLIT_TONE}
       gl_FragColor = vec4(max(c, 0.0), 1.0);
       #include <tonemapping_fragment>
-      #include <colorspace_fragment>${WC_PAPER}
+      #include <colorspace_fragment>${WC_PAPER}${J_INK}
     }`;
 
 export class Post {
@@ -474,8 +511,9 @@ export class Post {
     // the sun fans (a sunset only; by day nothing of this exists): the scene's depth, resolved, and the sheets
     this.fanEnv = env && env.fanSheets && env.fanSheets.length ? env : null;
     this.fans = null;
-    if (INK) {
+    if (INK || JOURNEY) {
       // the ink style draws its lines and its fade into the paper from the scene's depth (one copy, shared with the fans)
+      // (the journey: the depth is resolved only in the frames that draw ink, see render())
       this.sceneRT.depthTexture = new THREE.DepthTexture(size.x, size.y);
       this.sceneRT.resolveDepthBuffer = true;
     }
@@ -514,8 +552,8 @@ export class Post {
     }
     this.bloom = quality.bloom && !INK && !(STYLE && !STYLE.bloom) ? new Bloom(TIME.bloom, this.fans) : null;
     let gradeFrag = this.fans ? GRADE_FRAG.replace('FAN_FUNCS', this.fans.glsl) : GRADE_FRAG;
-    if (INK) gradeFrag = gradeFrag.replace('INK_FUNCS', this.fans ? INK_GLSL.replace(NOISE_GLSL, '') : INK_GLSL); // (the fans have the noise already)
-    const inkUniforms = INK
+    if (INK || JOURNEY) gradeFrag = gradeFrag.replace('INK_FUNCS', this.fans ? INK_GLSL.replace(NOISE_GLSL, '') : INK_GLSL); // (the fans have the noise already)
+    const inkUniforms = INK || JOURNEY
       ? { tDepth: { value: this.sceneRT.depthTexture }, uCamNear: { value: camera.near }, uCamFar: { value: camera.far }, uInkPx: shared.uInkPx, uTexel: { value: new THREE.Vector2() } }
       : {};
     this.grade = new FullScreenQuad(
@@ -529,8 +567,11 @@ export class Post {
           tBloom: { value: null },
           uRays: { value: 0 },
           uBloom: { value: 0 },
-          uVignette: { value: STYLE ? STYLE.vignette : 0.34 },
-          ...(STYLE ? { tPaper: { value: makeNoiseTexture(256, paperSpec(STYLE.wobble[0])) } } : {}),
+          uVignette: { value: STYLE ? STYLE.vignette : ART ? ART.vignette : 0.34 },
+          ...(PAINT ? { tPaper: { value: makeNoiseTexture(256, paperSpec(PAINT.wobble[0])) } } : {}),
+          ...(JOURNEY
+            ? { uGradeLo: { value: new THREE.Vector3(1, 1, 1) }, uGradeHi: { value: new THREE.Vector3(1, 1, 1) }, uGradeK: { value: new THREE.Vector4(0, 1, 1, 0) }, uPaint: { value: 0 }, uInk: { value: 0 } }
+            : {}),
           uSpeed: { value: 0 },
           uSpeedBlur: { value: 0 },
           uAspect: { value: 1 },
@@ -545,13 +586,14 @@ export class Post {
     this.bloomOn = true;
     this.blurOn = true;
     this._v = new THREE.Vector3();
+    this.glow = 1; // the journey: the section's share of light shafts and bloom (0: neither pass is drawn)
     this._size(size.x, size.y);
     this.grade.material.uniforms.uAspect.value = size.x / Math.max(1, size.y);
   }
 
   _size(w, h) {
     this.sceneRT.setSize(w, h);
-    if (INK) {
+    if (INK || JOURNEY) {
       this.grade.material.uniforms.uTexel.value.set(1 / w, 1 / h);
       shared.uInkPx.value = Math.max(1, h / 390); // (the phone held sideways is 390 CSS px tall)
     }
@@ -589,6 +631,24 @@ export class Post {
     this.setSamples(shed < 4 ? this.msaa : 0);
   }
 
+  /**
+   * The journey: this frame's look (timeofday.js journeyLook). Uniform values only: nothing is compiled,
+   * no buffer is made or dropped (the shafts' and the bloom's passes are just not drawn where a section has none).
+   */
+  setLook(look) {
+    if (!JOURNEY) return;
+    const g = this.grade.material.uniforms;
+    g.uVignette.value = look.vignette;
+    g.uGradeLo.value.fromArray(look.gradeLo);
+    g.uGradeHi.value.fromArray(look.gradeHi);
+    g.uGradeK.value.fromArray(look.gradeK);
+    g.uPaint.value = look.paint < 0.002 ? 0 : look.paint;
+    g.uInk.value = look.ink < 0.002 ? 0 : look.ink;
+    this.glow = look.glow < 0.002 ? 0 : look.glow;
+    // the depth is copied out of the multisampled buffer only for the ink (and a sunset's fans)
+    this.sceneRT.resolveDepthBuffer = !!this.fans || g.uInk.value > 0;
+  }
+
   /** @param speedFactor 0..1, tightens the vignette at speed   @param speedBlur 0..1, the edge blur (speedblur.js) */
   render(dt, speedFactor, speedBlur = 0) {
     const renderer = this.renderer;
@@ -604,9 +664,9 @@ export class Post {
     }
 
     let rays = 0;
-    if (this.rays && this.raysOn) {
+    if (this.rays && this.raysOn && this.glow > 0) {
       const facing = cam.getWorldDirection(this._v).dot(sunDir);
-      rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays : 0;
+      rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays * this.glow : 0;
       if (rays > 0) {
         const u = this.rays.material.uniforms;
         this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
@@ -619,13 +679,13 @@ export class Post {
     const g = this.grade.material.uniforms;
     g.uRays.value = rays;
     g.uBloom.value = 0;
-    if (this.bloom && this.bloomOn) {
+    if (this.bloom && this.bloomOn && this.glow > 0) {
       g.tBloom.value = this.bloom.render(renderer, this.sceneRT.texture, this.raysRT && this.raysRT.texture, rays);
-      g.uBloom.value = 1;
+      g.uBloom.value = this.glow;
     }
     g.uSpeed.value = speedFactor;
     g.uSpeedBlur.value = this.blurOn ? speedBlur : 0;
-    if (INK) {
+    if (INK || JOURNEY) {
       g.uCamNear.value = cam.near;
       g.uCamFar.value = cam.far;
     }
