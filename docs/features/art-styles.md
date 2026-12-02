@@ -1,167 +1,416 @@
-# Art styles (experiment branches)
+# Art styles
 
-The owner: "I would like for you to make a branch and try a different art style ... And if you have any
-other ideas feel free to make a branch and try." Each style lives on its own branch and gets a section
-here; the sections are merged by hand later.
+An experiment branch: the same game drawn in other looks. Paths are from the repository root.
 
-## Ink and wash (pen-and-ink sketchbook)
+The owner: "I would like for you to make a branch and try a different art style that is a bit more cartoony.
+Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style." ... "another branch
+with an art style that is like water colors(?)." ... "And if you have any other ideas feel free to make a
+branch and try." Then: "Maybe even have one where the art style changes in different sections when you come out
+of the forest or over a hill or something."
 
-The same game drawn like a field sketchbook of a trail: confident dark pen lines on trunks, rocks, riders
-and the trail's edges, hatched shade, soft muted watercolour washes, white paper in the highlights and the
-distance fading into the page. Same game, same layout: a rendering change only (no `land.js`, physics,
-picker or collider was touched).
+A style is **a look only**. Nothing in `land.js`, `physics.js`, the pickers, the colliders, the menus or the
+sound reads it: the world, where every tree, rock and flower stands, the controls and the headless tests are
+the same in every style.
 
-**Switch.** Default on this branch. `?style=default` is the game's own look on the same build, `?style=ink`
-the sketch. URL only, nothing remembered. `pickStyle()` / `STYLE_NAME` / `INK` in `src/timeofday.js`
-(beside the time of day, which is baked the same way; no new module, so no CLAUDE.md Layout line);
-pinned by `tests/timeofday.test.mjs`. Baked into shader text at boot: every ink line of GLSL is left out
-of the default style's text, and the default builds exactly what it did (shafts, bloom, parallax, normal
-maps). Works with every preset (Low to Ultra) and both times of day. `?nopost` has no ink (the look is
-drawn in the post pass).
+## The switch
 
-### How it is drawn
+| URL | Look |
+| --- | --- |
+| (nothing), `?style=journey`, anything unknown | **Journey**: the look changes by section of the trail (this branch's default) |
+| `?style=default` | the look the game has always had |
+| `?style=cartoon` | **Cartoon** (Pixar-ish), the whole ride |
+| `?style=watercolor` | **Watercolour**, the whole ride |
+| `?style=ink` | **Ink and wash**, the whole ride |
 
-1. **`post.js`, the grade** (`INK_GLSL`, the one full-screen pass to the screen that already existed). With
-   ink no sun-shaft or bloom buffers are made at all; the scene target keeps its depth (`DepthTexture`, the
-   same one the sunset's fans use, resolved from the multisampled buffer). Per pixel:
-   - **Lines**: the second difference of 1 / depth one pixel either side, across and down, relative to
-     the pixel's own. 1 / depth is linear across any plane on screen, so ground seen at a grazing angle
-     (most of the frame) gives no line, and silhouettes and creases do (`INK_LINE` 0.15 to 0.5). Three depth
-     taps, not five: in a 2 x 2 quad `dFdx` / `dFdy` already hold one neighbour's difference, so only the
-     neighbour on the other side is read. The line weight fades out from 30 to 100 m (`INK_LINE_FADE`;
-     it was 55 to 160, and every hole through a far crown was a line). A line is about two pixels of the
-     buffer wide at any size (thinner-looking at 1600 x 740 than on the phone).
-   - **Washes**: the colour tone-mapped by the renderer's own ACES (`toneMapping()`), its value lifted and
-     gathered into soft bands (`INK_BANDS` 0.75), its colour muted (`INK_SAT` 0.45) and multiplied onto
-     the paper; the highlights are the paper itself. The paper's noise granulates the pigment.
-   - **Hatching**: diagonal strokes fixed to the page (`INK_HATCH_GAP` 4.5 phone pixels apart, a little
-     wobbly) coming in under 0.4 of the wash's value, crossed under 0.2 (`INK_HATCH`), at half strength.
-   - **Distance**: everything fades into the paper from 40 m, most of the way (85%) by 300 m
-     (`INK_FADE`); the sky is paper with a fifth of its colour.
-   - **Paper**: warm cream (warmer at a sunset), a fibre and blotch noise fixed to the screen, the page's
-     edges a shade darker.
-   - Hatching and paper sizes are in phone pixels: `shared.uInkPx` is the buffer's height / 390 (the same
-     on the phone at ratio 1.5, an iPad or a desktop, and it follows the adapt ladder's resolution).
-2. **`terrain.js`** (ink only): the ground photos read two mips coarser (`INK_TEX_BLUR` 4) so the ground is
-   a wash and not a photo; no normal maps and no parallax (a flat wash has nothing for them to show: that is
-   two to three texture reads a pixel fewer on the ground); a **pen line along both edges of the tread**
-   (`INK_EDGE_PX` 1.3 phone pixels wide on screen, wobbling with the edge's own noise, gone by 110 m), and
-   the tread paler (`INK_TREAD_LIFT`, 0.35 by day, 0.7 at a sunset) so it stays paper in shade where the
-   rest hatches. The trail's edge is not a depth edge, so the post lines could not draw it.
-3. **The Workshop** draws through the same grade (`Post.renderOther`, no fans), so the bench is ink too.
-4. **The HUD** (`index.html`, `<style id="ink">`, colours only): the riding HUD, speed picker, jump and
-   pause buttons in dark pen with a paper halo (white text was lost on the paper). The menus keep their
-   dark glass panels (light text on them reads; restyling every menu colour was not tried).
+- `pickStyle(params)` in `src/timeofday.js` (pure; `tests/timeofday.test.mjs`). There is no menu pick and
+  nothing is stored: a URL parameter, for comparing looks on one build. An experiment must not leak into a save.
+- It is decided once when the module loads, like the time of day. The exports the renderers read: `ART` (the
+  cartoon's numbers or null), `STYLE` (the watercolour's or null), `INK` and `JOURNEY` (booleans), and `TIME`
+  (the time of day's preset with the cartoon's or the watercolour's light laid over it; the preset object
+  itself otherwise).
+- The three single styles are **built into shader text at boot**: a number a style stands for is a literal
+  in the GLSL, and every line of style GLSL is left out of the default style's text. A change is a reload.
+- The journey is **one set of shaders whose style numbers are uniforms** (below): it cannot bake them, since
+  they change as you ride.
+- In Node there is no `location`: the style is always `default`, `TIME` is the preset object itself. The
+  headless tests and the autopilot see the game as it has always been.
+- **`?style=default` is unchanged.** Checked on this branch's final code: the source of every compiled
+  program (`gl.getShaderSource`, vertex and fragment, the `SHADER_NAME` line aside) is identical between the
+  build before any style (2aa7831) and this build with `?style=default`, at forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra (124 to 128 shaders a view, none different).
+  (The watercolour branch had renamed a variable in the default grade and the ink branch had left blank lines
+  in the default ground shader: both put back.)
 
-### Knobs
+## Journey (the look changes by section)
 
-`post.js`: `INK_PAPER`, `INK_COLOR`, `INK_LINE`, `INK_LINE_FADE`, `INK_BANDS`, `INK_SAT`,
-`INK_HATCH`, `INK_HATCH_GAP`, `INK_FADE`. `terrain.js`: `INK_TEX_BLUR`, `INK_EDGE_PX`, `INK_EDGE_FADE`,
-`INK_TREAD_LIFT`.
+The owner: "Maybe even have one where the art style changes in different sections when you come out of the
+forest or over a hill or something." Then, asked how it should change: "I just wanted to try it to see if it
+would be technically possible. And it would be by section. I don't expect a tree in front of me to transform
+from one art style to another. I expect to come over a ridge and the other side is different, out of the
+trees to a different style, etc."
+
+It is technically possible, with limits (below). `?style=journey`, this branch's default.
+
+### The sections
+
+The trail is cut at each place's own doorstep, a **gate** (`journeyGate` in `src/timeofday.js`), and from one
+gate to the next the whole picture wears the style of that place's kind (`JOURNEY_MAP`):
+
+| Place (every 520 m, `land.js` `PLACE_ORDER`) | Gate: where the look changes | Style from there to the next gate |
+| --- | --- | --- |
+| the start (before the first place) | | the game's own look |
+| meadow | the edge of its clearing (`s0 - half`): out of the trees | **cartoon** |
+| mountain | the crest (`s0`, the lookout): the other side is different | **ink** (the way down, a vista's valley or a long view, as a sketch fading into the page) |
+| stream | 60 m before the water | the game's own look |
+| lake | the end of the lake (`s0 - half`) | **watercolour** |
+| cabin | 60 m before it | **cartoon** |
+| river (and its long bridge) | 60 m before it | the game's own look |
+| great lake (a meadow's slot) | where the shore begins (`s0 - half`) | **watercolour** |
+| Sidewinder (two slots) | its top | the game's own look |
+
+On the first 4 km: default to z 389, cartoon (the meadow, and on up the mountain) to the crest at 1040, ink to
+1498, default to 1964, watercolour (the lake) to 2530, cartoon (the cabin) to 3032, default to 3490, watercolour
+(the great lake) to 4060, default down the Sidewinder. A new look about once a minute at 20 mph.
+
+`journeyZone(z, land)` gives the section for a trail position: `{ k, type, style, from, to }`. It is pure:
+it reads `placeAt(k)` records (handed in as `{ placeAt, PLACE_PERIOD }`) and nothing else, never the ground.
+`tests/journey.test.mjs` walks every metre of 31 km: the sections tile the trail, every kind of place has a
+style, all four styles occur, a mountain's look begins at its crest, every other place wears its style at
+its centre.
+
+### The change at a gate
+
+The style is picked **per section, for the whole picture**: nothing in view is transformed one object at a
+time. Crossing a gate, the look eases over in `JOURNEY_FADE` = 2 seconds (`JourneyFade`: the four styles'
+weights, a smoothstep in time). It is a fade of numbers, short enough to read as "the other side is
+different" and long enough not to be a flash:
+
+- The fade runs on time, not on distance, so a rider cannot park half way through it.
+- Coming back over a gate, the look turns back only `JOURNEY_BACK` = 6 m behind it: stopping on a gate or
+  rolling about on it does not flicker.
+- A jump of the player (the ride's start, a respawn elsewhere, `?start=`, `?z=`) takes its section's look at
+  once.
+- Where it is hidden and where it is not: at a **crest** the far side comes into view as the look changes,
+  which is the owner's "come over a ridge and the other side is different". At a **meadow's or a lake's
+  edge** the trees are still beside you while the fade runs: those two seconds are visible as a fade of the
+  whole picture (light, ground, grade), not hidden by anything.
+
+### What is a number, and what is left out
+
+Nothing is compiled, swapped or rebuilt at a gate. Each frame `main.js` `stepJourney` looks up the section,
+steps the fade, blends the four styles' numbers (`journeyLook`: a weighted sum of `journeyLooks(time)`, which
+is built from the single styles' own tables, so a pure weight is that style's numbers; the test holds it) and
+hands them to `Environment.setLook` and `Post.setLook`. Those only write uniform values and the lights' own
+colours.
+
+**Eased through the fade (a uniform or a light's number)**
+
+| What | Where |
+| --- | --- |
+| sun colour and intensity, hemisphere sky / ground colour and intensity, environment intensity, haze colour, exposure | three's own lights, `scene.fog.color`, `renderer.toneMappingExposure` (`env.js` `setLook`, `main.js`) |
+| the sky dome: horizon, zenith, far ranges, cloud colours, cloud cover and edge, how soon it turns blue | `shared.uJFog`, `uJZenith`, `uJRanges`, `uJCloudLo/Hi`, `uJSky` (`env.js`) |
+| the grade: split tone (shade tint, light tint, where it turns, saturation, contrast), vignette | `uGradeLo`, `uGradeHi`, `uGradeK`, `uVignette` (`post.js`) |
+| light shafts and bloom: their share (`glow`); at 0 neither pass is drawn | `Post.glow` |
+| the watercolour's grade (paper wobble, pooling and bleed, washes, paper tooth, bare corners): its share | `uPaint`; only in the grade programs built with `J_PAINT` (see Cost) |
+| the ink's grade (pen lines from depth, washes, hatching, the fade into paper): its share | `uInk`; only in the grade programs built with `J_INK`; the depth buffer is resolved only in frames with ink |
+| the ground: how coarse the photos are read, bump strength (no normal map is read at 0), the cartoon's flat colours, a little more floor grass, the watercolour's mottle, the ink's pen line along the tread and its paler tread, parallax (not worked out at 0) | `shared.uJGround`, `uJGround2` (`terrain.js`, and the ruts, which share its patch) |
+| water: shallows, deep and far-bank colours (cartoon), marbled washes and the mirror's cap (watercolour), the sky it mirrors | `shared.uJWaterA/B/C`, `uJWater` (`water.js`, the great lake's sheet too) |
+| the cartoon's cleaner, brighter plants (grass and flower cards, scanned plants, tree leaves), its red-brown bark (pale on aspens), grey-violet rocks with moss on top | `shared.uJGround2.w` (`groundcover.js`, `trees.js`); behind `if (... > 0.0)` |
+| the HUD in pen on the paper (ink) | `body.ink` toggled past half way, the colours eased in CSS (`index.html`) |
+
+**Not in the journey at all (they stay as in the default look, in every section)**
+
+These are baked into shader text, textures or geometry in the single styles, and a uniform path would cost
+every material or every leaf fragment:
+
+- **Cartoon**: the drawn rounded leaf clumps (a different texture, baked into the impostor atlas too), the
+  thinned crowns that go with them (other geometry per LOD and for the shadow casters), the near-camera leaf
+  fade, the trunk flare, softer bark and rock bumps, the rocks' coarser mip, the rim of light by day, the
+  softer water glint, more light through leaves, the bloom's strength. So the journey's cartoon is the
+  cartoon's **light, sky, grade, ground, water and colours on the game's own trees**: clearly brighter and
+  cleaner, but not the single style's rounded crowns. `?style=cartoon` is the full one.
+- **Watercolour**: the banded light on solid things (riders, boards, trunks, rocks), the painted shadow edge,
+  the pigment mottle on solids and the stepped leaf light. They live in three's global light and fog chunks,
+  which every built-in material shares and which have no uniform of ours; reaching them would mean a uniform
+  on every material in the game. The journey's watercolour is the paper grade (which carries most of the
+  look), the palette, the washed ground and the marbled water.
+- **Ink**: complete, but for the Workshop (drawn straight to the canvas in the journey).
+- In every section: the sun's own glow in the sky, the haze's tint toward the sun and the sky's scatter are
+  the time of day's (`OW_FOG_SUN`, `scatter`, `disc`: constants in every material).
+- The sky's image-based ambient light is baked once at boot from the default sky.
+- Far-tree impostors keep the default look's colours (the atlas is baked once), so in a cartoon section
+  distant trees are a little duller than near ones.
+
+### Rules that must not break
+
+- At run time the journey changes **only uniform values and light / fog numbers**. Never a define, a
+  `needsUpdate`, a light added or removed, a render target made or resized, a texture or geometry swapped.
+- A share that is exactly 0 must cost nothing: `setLook` rounds under 0.002 to 0, the grade then draws the
+  program without that part, and a material's part is behind `if (share > 0.0)`. In a section the picture
+  pays for that section's style, not for all four.
+- The shafts' and the bloom's passes are drawn once on the first frame even where a ride begins in a section
+  without them (`Post.render`, `warm`): otherwise their programs compile at the first gate into a section
+  that has them (seen: 8 programs compiled at the stream's gate before this).
+- `journeyZone` reads place records only. Never call it at module load (`setCourse` must run first).
+- `?style=default` and the three single styles keep their own baked text: a journey line is always behind
+  `JOURNEY ?`.
+- The four styles' numbers come from the single styles' tables (`journeyStyleLook`): tune a style there, not
+  in the journey.
 
 ### Cost
 
-Measured with `tools/gpucost.cjs` (software GL, 844 x 390 at ratio 1, `--extra style=default` against
-`style=ink` on the same build; 3 s of autopilot, two friends). SwiftShader milliseconds are noise here (the
-scene alone moved 30% between runs of identical geometry) and say nothing about a phone.
+The rule set for it: in a section the picture must cost no more per pixel than the dearest single style plus
+a small margin. **Counted and timed on a CPU rasteriser (SwiftShader), not on a GPU: there is none here.**
 
-| view | draw calls colour + shadow + post | triangles | fragments / px | post buffers |
-| --- | --- | --- | --- | --- |
-| High day z 120 (forest) | 174 + 78 + **12 -> 1** | 1.318M + 0.451M, same | 1.61, same | scene, shafts, 10 bloom -> scene (+ its depth) |
-| High day z 1040 (mountain, lookout, vista) | 155 -> 154 + 57 + **12 -> 1** | 0.757M, same | 1.45, same | as above |
-| High sunset z 1040 | 155 -> 157 + 61 + **12 -> 1** | 0.756M -> 0.775M (streaming noise) | 1.46, same | the depth was there already (fans) |
-| Low day z 120 | 176 + 77 + 1 -> 1 | 0.649M + 0.233M, same | 1.65, same | scene -> scene + depth |
+How it is kept:
 
-The scene draws the same geometry with the same overdraw; what changes is per pixel. Texture reads per
-screen pixel, counted from the shaders as `docs/features/graphics-pass.md` does (High on the phone, 1266 x 585):
+- **The grade is four programs**, not one with branches: with and without the watercolour's part, with and
+  without the ink's (`J_PAINT`, `J_INK`; `Post.grades`). All four are compiled on the first frame, and each
+  frame draws the one that holds only what the look uses. In a section that is exactly the single style's
+  grade plus the split tone's numbers as uniforms. (First it was one program with `if (uPaint > 0.0)` and
+  `if (uInk > 0.0)`: SwiftShader then took 781 ms a frame in the watercolour section against the single
+  style's 534, a rasteriser that works such a branch out anyway. Split, it is 491 against 497.)
+- **Light shafts and bloom are not drawn** in an ink or a watercolour section (their share is 0): 1 post draw
+  instead of 12, as in those single styles. Their buffers stay allocated.
+- **The depth buffer is resolved only in frames with ink** (and at a sunset, whose sun fans read it anyway).
+- **Ground, water, plants, bark, rocks**: each style's part is one uniform test; behind it are the texture
+  reads it saves (no normal maps and no parallax in a flat-washed section) or the few lines it adds. These
+  are single programs: on a GPU where a uniform branch is not free they would pay a little for the others'
+  arithmetic (no extra texture reads: the reads are the default's own, which the branch skips).
+- **During a fade** (2 s at a gate) both looks are drawn at once: a default-to-watercolour fade runs shafts,
+  bloom and the paper's six reads together. That is over the rule, for two seconds a section.
 
-| | default High | ink High | default Low | ink Low |
-| --- | --- | --- | --- | --- |
-| post: scene resolve | 1 | 1 | 0 (no MSAA) | 0 |
-| post: depth resolve | 0 by day (1 at a sunset) | 1 | 0 | 0 (the depth is the scene's own) |
-| post: shafts | +7 riding into the sun | none | none | none |
-| post: bloom | 2.5 | none | none | none |
-| post: grade | 2 (+6 speed blur) | 4: scene + 3 depth taps (+6 speed blur) | 1 | 4 |
-| terrain (54% of the forest view): normal maps, parallax within 16 m | 2 to 3, +2 to 3 near | 0 | 2 to 3 (no parallax) | 0 |
-| **total a screen pixel, away from the sun** (terrain reads times its 54% share) | **about 6 to 6.5** | **about 6** | **about 2.2** | **about 4** |
-| **into the sun** | **about 14** | **about 6** | | |
+`tools/gpucost.cjs`, High, day, 844 x 390 at ratio 1, 3 s of autopilot; `--extra style=journey` against the
+single style of that section at the same place. Frame ms: SwiftShader, median of 3; the last two columns are
+two more runs on a quieter machine (the first round ran beside other jobs and its times are worthless: one
+view read 387 ms for the scene and 1751 for the frame).
 
-So on High the ink look costs about what the default does riding away from the sun (a little less by these
-counts: the bloom and the terrain's normal maps and parallax pay for the depth and its taps) and about half
-the post reads riding into the sun (no shafts). It also does more arithmetic in the grade (four value-noise
-lookups, the tone map, the hatching) at full size; that is ALU, not counted above, and not timed on a GPU.
-**On Low it costs more than default Low** (about +1.8 reads a pixel: Low has no shafts or bloom to give up),
-still well under High. The grade's edge test was cut from five depth taps to three (the 2 x 2 quad's
-`dFdx` / `dFdy` is already one neighbour's difference) to keep it there.
+| Section (view) | style | post draws | colour draws | triangles (M) | fragments x screen | frame ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| default (forest z 120) | default | 12 | 174 | 1.318 | 1.61 | 2064, 2534 |
+| | journey | 12 | 177 to 181 | 1.321 to 1.329 | 1.61 to 1.62 | 2505, 2085, 1973 |
+| cartoon (meadow z 496) | cartoon | 12 | 150 to 152 | 0.781 to 0.783 | 1.44 | 769, 701 |
+| | journey | 12 | 152 to 156 | 0.799 to 0.811 | 1.43 | 679, 850, 766 |
+| ink (mountain z 1100) | ink | 1 | 151 to 152 | 0.765 to 0.794 | 1.60 to 1.61 | 564, 579 |
+| | journey | 1 | 151 to 153 | 0.778 to 0.789 | 1.63 | 537, 641 |
+| watercolour (lake z 2063) | watercolour | 1 | 148 | 0.521 to 0.548 | 1.18 | 497, 506 |
+| | journey | 1 | 148 | 0.521 to 0.548 | 1.18 to 1.19 | 491, 488 |
+| mid-fade, default / watercolour half each (z 2063, pinned) | journey | 12 | 148 | 0.521 | 1.18 | 762 |
+
+Sunset, High: journey 1 post draw in the ink and watercolour sections (frame 550 and 529 ms; the single
+styles 609 and 597 in the noisy round). Low, day: 1 post draw everywhere (Low has no shafts or bloom); journey
+290 ms at z 1100 (ink 320) and 375 at z 2063 (watercolour 375).
+
+Read honestly:
+
+- **Draws, triangles and fragments written are the single style's** in every section (the few draws and
+  0.02 M triangles either way are what had streamed in, and the journey's cartoon keeps the default's leaf
+  geometry: about 3% more triangles in a meadow than the cartoon's thinned crowns, more in a forest, where it
+  was not measured).
+- **Time**: within the run-to-run spread of the single style everywhere measured (-5% to +11% in the ink
+  section, -1% to -4% in the watercolour one, the default and cartoon sections inside their own 20% spread).
+  That spread is as large as any margin worth the name, so this says "no dearer here", not "within 5%".
+- **The mid-fade frame** took 762 ms where the watercolour section takes about 495 and the default look, at
+  the same place in the noisy round, 1152: both looks at once, for the two seconds of a fade.
+- Programs: four more than the default (three grades, and the aspens' bark, which has its own colour).
+- **Not measured**: any real GPU, frame rate, memory, and whether the first frame's four grade draws show
+  (they are drawn while the title screen is coming up).
+
+### Screenshots
+
+`tools/shotset.cjs`, software GL, 844 x 390, High unless said, `?frames=3`. Not kept in the repository (the
+helper's scratch folder `style_journey/`). At each gate: `_a_before` (18 m before it, the old look),
+`_b_mid` (6 m past it with the fade pinned half way, `?journey=<style>:0.5`), `_c_after` (24 m past it, the
+new look) and `_d_after_classic` (the same spot with `?style=default`): the meadow's edge (z 389), the
+mountain's crest (1040), the stream (1498), the great lake (3490), the second lake (5103), the cabin (5656).
+Also the middle of each section, the three gates at sunset, Low at the crest and Ultra at the lake, two shots
+taken by really riding over a gate until the fade is half way (`8_ride_over_crest_midfade`: the weights read
+0.50 cartoon / 0.50 ink), the single styles at the same spots, the title screen and the Workshop.
+
+Seen in them:
+
+- Each section reads as its style at a glance, by day and at sunset. Over the crest the ink is the single
+  ink style to the eye; at the lake the watercolour is the single style's paper, washes and marbled water;
+  in the meadow the cartoon's light, sky, ground and plant colours are the single style's.
+- A half-way frame is a plain cross-blend of the two looks (pen lines at half strength over cartoon colour;
+  the paper half in over the default picture). Nothing breaks in it; it is not pretty by itself, and it is on
+  screen for well under two seconds.
+- The tread reads at a glance in every shot (the palest ribbon in each look).
+- The HUD is in pen in the ink sections and white elsewhere.
+- The title screen is the start's own look (the default).
+
+Dev: `?journey=ink` pins one style for the whole ride, `?journey=ink:0.5` a mix with the default;
+`__tf.journey` holds `zone`, `fade` (weights `w`, progress `t`), `look` and `pin`.
+
+### What falls short, and what could not be checked
+
+Falls short:
+
+- **The cartoon sections are not the full cartoon** (no rounded leaf clumps, thinned crowns, trunk flare or
+  day rim light: see "Not in the journey"). In a forest it reads as "brighter, cleaner colours", most plainly
+  on the ground, the grass and the sky. In open ground (a meadow, the climb) it is close to the single style.
+- **The watercolour sections lack the banded light and painted shadow edges** on riders, trunks and rocks.
+  The paper grade hides most of the difference in the shots taken.
+- **The fade is visible where nothing hides it** (a meadow's or a lake's edge): two seconds in which the
+  whole picture turns. Only a crest hides it behind the hill, and even there the near ground turns with it.
+- A section's style covers its place and the forest after it up to the next gate (and a meadow's cartoon runs
+  on up the mountain to the crest), so "forest" is not one look: the forest after a lake is watercolour, after a
+  cabin cartoon. The owner asked for sections, and this is the simplest tiling; `JOURNEY_MAP` and
+  `journeyGate` are where to change it.
+- Memory: the journey holds every style's buffers at once (the shafts' buffer and the bloom's ten, which
+  the ink and watercolour styles alone do not make; the depth texture and the paper texture, which the default
+  does not), and three more grade programs. Not measured in bytes.
+- The Workshop and the title screen do not change style (the title is the start's default look).
+- The burnt forest lies across the first lake's section (z 1932 to 2332): watercolour over charcoal. It reads,
+  but it is nobody's design.
+
+Not verified (no GPU and no phone here):
+
+- **Frame rate, and whether a gate hitches.** What was checked instead: the number of compiled programs
+  before and after riding over each kind of gate is the same as on the same ride with `?style=default`
+  (meadow +1, crest +2, stream +1, lake +1, cabin +1, great lake +2 in both: things streaming in), so no shader is compiled by a change of look; a texture's first use and the depth resolve
+  starting at an ink gate cannot be timed here.
+- **How the two seconds feel in motion**: stills only. Whether the ink's lines and the paper's wash edges
+  swim while they fade in is unknown (the single styles' own docs say the same of their steady state).
+- Whether a uniform branch is free on the owner's phone GPU: it is on most, and the grade does not depend
+  on it (four programs), but the ground, the water and the plants do (a skipped branch each).
+- Colours on a phone's screen.
+
+The three sections below are the single styles' own write-ups, from the branches they were made on
+(each was its branch's default there; their numbers were measured there, before the merge). The merge kept
+each style's knobs behind its own switch.
+
+## Cartoon (Pixar-ish)
+
+Smooth rounded shapes, a saturated palette, a warm key light with teal-blue shade, a rim of light, soft
+clean materials. Every knob is in `CARTOON` in `src/timeofday.js` (read by the renderers as `ART`).
+
+| Knob | What it does | Where it is read |
+| --- | --- | --- |
+| `time.day`, `time.sunset` | An overlay on the time of day's own preset: a warmer sun, a teal-blue `hemiSky` at a higher `hemiIntensity` (what fills the shade), a clean blue `fog` (the sky's horizon is that colour too), pale violet far `ranges`, a deeper `zenith`, whiter `clouds`, a tighter `scatter` (a cleaner sky toward the sun), more light through leaves (`leaf`), a back-light `rim` on riders, boards, trunks and rocks by day too (0.6; sunset 1.1), a softer `glint` on water by day (the water is brighter: its bloom hid a ford's stepping stones), and a `grade`: teal shadows, warm highlights, saturation 1.3. Where the sun stands, the caster set, the haze's density and the crowns' shadow width are the time of day's alone (the test holds that). | `env.js`, `post.js`, `trees.js`, `water.js`, the impostors (they all read `TIME`) |
+| `cloud` | The sky's cloud cover thresholds (0.54 to 0.66; classic 0.5 to 0.78): crisper, rounder clouds | `env.js` sky shader |
+| `vignette` | 0.2 (classic 0.34) | `post.js` |
+| `ground` | The four ground photos are read from a coarser mip (`blur` 4 times the footprint: smooth, and cheaper), their bumps flattened (`normal` 0.4 against 1.25), each layer `flat` 0.55 of the way to its own clean colour (`needles`, `leaves`, `grass`, `trail`), a little more of the forest floor grass (`grassy`). No parallax step (nothing left to give depth to). | `terrain.js` (and the ruts, which share its patch) |
+| `foliage.leaf` | A leaf card is a **drawn rounded clump** instead of a photo of a twig: a puff of round lobes for a broadleaf, tiers of scallops for a conifer; [light, mid, shade, a lobe's edge] per leaf type (oak and ash green, pine a deeper teal green, aspen gold; a bush with aspen leaves wears the ash's green). Drawn once per type on a canvas (`cartoonLeafMap`, 256 px), the colour laid over the whole tile and the cut-out a separate mask, so no dark fringe shows at a mip-mapped edge and nothing is un-premultiplied. The impostor atlas is baked from the same map, so near trees and far ones agree. | `trees.js` |
+| `foliage.thin` | [every n-th card, grown by] for the full mesh, the mid level and the shadow casters: 2 x 1.12, 3 x 1.36, 8 x 2.5 (classic: every card, 2 x 1.38, 6 x 2.35). A clump is solid where a photo was mostly air, so fewer and smaller cards give the same crown. | `trees.js` `thinFoliage` |
+| `foliage.near` | Leaves dither away between 1.8 and 4.5 m from the camera: a solid clump on a bough between the camera and the rider hid the rider (the ruts' hill, z about 2700). A fade by distance in the shader: nothing pops. | `trees.js` leaf material |
+| `bark` | `flat` 0.75 of the way to a red-brown `color` (an aspen to its own pale `aspen`; times the photo's own light and dark), bumps at `normal` 0.6 (1.4), and trunks `flare` out to their roots (half as wide again at the ground, gone a metre or so up; trees only, not bushes). | `trees.js` bark material, `forest.js` (the atlas's bark colour) |
+| `cover.grass`, `cover.flower`, `cover.plant` | [saturation, gain] on the grass cards, the flower cards (the Valley meadow plants) and the scanned ferns and grass, after the instance tint: cleaner, brighter greens, bolder flowers | `groundcover.js` `vivid` |
+| `cover.rock` | Rocks, stumps and logs: the scan read from a coarser mip (`bias`), less colour and a cool `gain` (grey-violet), bumps at `normal` 0.45, and `mossy` 0.7 of the way to `moss` in patches on whatever faces up | `groundcover.js` `propMaterial` |
+| `water` | The shallows, the deep and the dark line of the far bank in the mirror: clean bright blue (the sky it mirrors is the style's own) | `water.js` (streams, rivers, lakes, the great lake's sheet) |
+
+What only the drawn mesh does, never the collider: the trunk flare (`trunkRadius`, the trunk collision, is the
+grown tree's), the leaf levels (`crownRadius` and `lowReach`, which `forest.js` plants and clears the trail by,
+are measured from the grown tree before any thinning) and the rocks' smooth shading (the same scans).
+
+Not changed: the characters and the board (they take the rim light and the grade; the models are the same),
+structures, landmarks, signs, traffic, wildlife (the light and the grade only), the Workshop (its own scene and
+its own light: it looks as it did, but for the rim on the board), the title screen's layout, the HUD.
+
+### Cost (High, 844 x 390, `tools/gpucost.cjs`, software GL)
+
+Classic -> cartoon. Triangles are the colour pass and the shadow pass; `frags` is fragments written per
+screen pixel (all categories); `ms` is SwiftShader's time for the scene render (a CPU rasteriser: a rough
+relative measure of shading work, noisy, and nothing like a phone's frame time).
+
+| View | tris colour (M) | tris shadow (M) | draw calls | frags x screen | leaf frags / px | ms scene |
+| --- | --- | --- | --- | --- | --- | --- |
+| forest z 120, day | 1.318 -> 1.242 | 0.451 -> 0.416 | 264 -> 264 | 1.61 -> 1.62 | 0.69 -> 0.69 | 1647 -> 1180 |
+| meadow z 496, day | 0.776 -> 0.790 | 0.200 -> 0.194 | 223 -> 226 | 1.43 -> 1.44 | 0.07 -> 0.06 | 574 -> 464 |
+| lookout z 1040, day | 0.756 -> 0.758 | 0.172 -> 0.171 | 223 -> 224 | 1.46 -> 1.46 | 0.00 -> 0.00 | 442 -> 583 |
+| vista z 1150, day | 0.709 -> 0.707 | 0.167 -> 0.167 | 207 -> 207 | 1.37 -> 1.37 | 0.01 -> 0.01 | 503 -> 466 |
+| stream z 1558, day | 0.713 -> 0.711 | 0.200 -> 0.199 | 225 -> 225 | 1.58 -> 1.60 | 0.24 -> 0.26 | 509 -> 409 |
+| great lake z 3700, day | 0.791 -> 0.752 | 0.340 -> 0.320 | 253 -> 254 | 1.57 -> 1.58 | 0.30 -> 0.33 | 1242 -> 824 |
+| forest z 120, sunset | 1.318 -> 1.242 | 0.584 -> 0.537 | 265 -> 265 | 1.61 -> 1.62 | 0.69 -> 0.69 | 1680 -> 1138 |
+| meadow z 496, sunset | 0.788 -> 0.783 | 0.345 -> 0.319 | 240 -> 240 | 1.43 -> 1.44 | 0.07 -> 0.07 | 905 -> 734 |
+| lookout z 1040, sunset | 0.756 -> 0.777 | 0.222 -> 0.220 | 228 -> 230 | 1.46 -> 1.45 | 0.00 -> 0.00 | 452 -> 420 |
+| vista z 1150, sunset | 0.709 -> 0.707 | 0.217 -> 0.216 | 208 -> 208 | 1.37 -> 1.36 | 0.01 -> 0.00 | 556 -> 541 |
+| stream z 1558, sunset | 0.712 -> 0.710 | 0.265 -> 0.259 | 230 -> 230 | 1.58 -> 1.60 | 0.24 -> 0.26 | 775 -> 540 |
+| great lake z 3700, sunset | 0.792 -> 0.752 | 0.513 -> 0.473 | 256 -> 256 | 1.56 -> 1.58 | 0.30 -> 0.33 | 1388 -> 943 |
+
+Read honestly:
+
+- **Triangles**: 6% fewer in the colour pass and 8% fewer in the shadow pass where there are trees near
+  (forest, great lake); the same within a ride's noise elsewhere (the open views' triangles are terrain and
+  ground cover, which the style does not touch; the two runs do not stand in exactly the same place, and
+  animals and traffic differ, which is the +-2% on the meadow and the lookout).
+- **Fragments written**: the same to within 1% (forest 1.61 -> 1.62 screens; stream and great lake +0.02 to
+  +0.03 a pixel of leaves, 1%). The tool counts only fragments that pass the cut-out; **discarded ones are
+  shaded too and are not counted**. What is rasterised at all went down: the full mesh draws half the cards
+  at 1.12 times the size (0.63 of the area), the mid level a third at 1.36 (0.62; classic 0.95 of the full
+  mesh's), and a clump fills more of its card than a twig did, which is why the written count is level.
+- **Per fragment** the ground does less (four photos from a coarser mip, no parallax step: up to four
+  texture reads fewer within 16 m of the camera on Medium and up); rocks one coarser read; a plant one saturation mix
+  more; the lit rim is three dot products on everything that is not ground or foliage by day (it was already
+  there at sunset). The post chain is the same passes (the day's grade has two more multiplies).
+- **Draw calls, render targets, shadow map**: unchanged.
+- The numbers were taken before the last palette change (aspens gold with pale trunks, a softer water glint):
+  colours only, the same geometry and cut-outs.
+- The one new texture kind is four 256 px leaf maps (0.35 MB each with mips) in place of four 1024 px
+  photos (the photos are still downloaded: ez-tree fetches them when it is imported).
+
+Not measured: frame rate on any real GPU. There is no GPU here.
 
 ### Pop-in
 
-`tools/popmeter.cjs` (z 660, 4 s, day; px changed per metre ridden; one run each, and one event dominates):
+The style changes what the leaf levels and the shadow casters hold, not when anything enters or leaves a
+set: the LOD distances, the cross-fade dithers, the caster rule and the shadow fade are the classic ones. The
+near-camera leaf fade is by distance in the shader. `tools/popmeter.cjs`, High, dense forest from z 660, 34 m
+ridden (changed pixels per metre, 844 x 390):
 
-| | default | ink |
+| | classic | cartoon |
 | --- | --- | --- |
-| High | 48 (forest 33; worst event 660 px) | 271 with the first line fade, 226 with the second (forest 217; worst 4052 px) |
-| Low | 214 (forest 111, forest shadows 98) | 180 (102, 69) |
+| day: all stages | 78 | 80 |
+| day: forest LOD swaps (brightness / m) | 68 (19) | 65 (25) |
+| day: worst single event | 1534 px | 1434 px |
+| sunset: all stages | 52 | 84 |
+| sunset: forest LOD swaps (brightness / m) | 36 (8) | 70 (23) |
+| sunset: worst single event | 877 px (0.27% of the screen) | 1554 px (0.47%) |
+| shadow casters, day and sunset | 0 | 0 |
 
-**On High the ink look makes the LOD0 to LOD1 crown swap (`pop-in.md`) about six times as visible**: the
-crown's leaves change, and in ink each changed leaf is re-outlined and may cross a hatch threshold. Looked at
-(before / after of the worst event): stipple-like changes over one crown 20 to 30 m off. Fading lines out
-sooner took a sixth off; flattening the bands (0.45) did not help (296, within the run-to-run spread). Not
-fixed. Things fixed to the camera (the hatching and paper are fixed to the screen) are invisible to the
-meter; how the page-fixed hatching looks while riding was not seen (no GPU, stills only).
+By day the same. **At sunset a LOD swap shows about twice as much** in the cartoon look: a crown of solid
+bright clumps against the dark changes more pixels when its level changes than a crown of thin twigs did. It
+is the same order as the day's (and far under the 2000 and more per metre `pop-in.md` set out to fix), but it
+is more than the classic look's. Low and Medium were not measured.
 
-### What it looks like
+### Screenshots
 
-Pairs (`<view>_<day|sunset>_<844|1600>_<default|ink>.png`, 80 shots, High, software GL) were made for the
-start, a meadow (z 496), the dense forest (z 120), the stream (z 1558), the first great lake (z 3640), the
-mountain's lookout (z 1040), a vista (`?start=vista`), a flow section (`?start=flow`), the Workshop and the
-title screen. Seen in them:
-- **Reads as a sketch** in the forest, the start, the meadow, the vista and the flow section: pen outlines
-  on riders, trunks, ferns and fences, hatched shade, pale washes, the far trees fading into paper. Best at
-  a sunset: the long shadow stripes become cross-hatching with paper-orange light between.
-- **The trail reads at a glance** in every view: a pale (paper) ribbon with a pen line along each edge.
-  In deep sunset shade the tread is hatched too, lighter than its banks; the edge lines carry it.
-- **Weak spots**: grass cards and leaf crowns draw scribbly dark tufts (their alpha-tested edges are depth
-  edges); the lake by day is so pale the water barely shows (it is beyond the fade's start); the 1600 x 740
-  lines are one pixel at that size, thinner than on the phone; the title screen's dark glass and gradient
-  sit over the paper (not restyled); speed digits over dark trees lose a little against the paper halo.
-- Six shots (two default, four ink) first came out washed into fog / paper: the haze had not eased in by
-  the third frame on a loaded machine (the default's look the same way: white fog). Retaken, they are normal.
-  Shots live in the helper's scratch folder; the ink half was retaken after the last tuning. The default style's shots match the pre-change ones within the
-  build's own run-to-run noise (`tools/imgdiff.mjs`: 1.0 to 7.1 mean difference against main, 3.1 to 6.5
-  between two runs of this build), and every ink line of code is behind `INK`. Headless tests: 572 passed,
-  0 failed (`tests/timeofday.test.mjs` holds the style parse).
+`tools/shotset.cjs`, software GL, High. Paired before (`?style=default`) and after at 844 x 390 (the owner's
+phone) and 1600 x 740, day and sunset: the start, a meadow (z 496), dense forest (z 120), a stream (z 1558), a
+great lake (z 3700), a mountain lookout (z 1040), a vista (`?start=vista`), a long view (`?start=longview`), a
+flow section (`?start=flow`), the Workshop and the title screen. They are not kept in the repository. "Before" is that build with `?style=default`.
 
-### Not verified
+### What falls short of the references
 
-No GPU or phone here (SwiftShader): frame rate, how the colours look on a phone's screen, and anything
-that moves. Lines and hatching thresholded per pixel can crawl or flicker while riding (the hatching is
-fixed to the page, so the world slides under it: a "shower door" look that is part of the style but may
-read as swimming); alpha-tested leaves and the LOD cross-fade's dither draw scribbly lines in crowns.
-The owner (2026-12-02): "I would like for you to make a branch and try a different art style ... another
-branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just
-different style." The image: a hand-painted storybook scene (a round stone pool with swirling blue-teal
-water, spiky strokes of grass, rounded leafy bushes with painted edges, warm dappled gold light, soft
-purple-blue shadows).
+A game shader is not a film render. Plainly:
 
-Each style lives on its own branch and is that branch's default. This file has one section per style
-(a sibling branch has a cartoon style; the two files are merged by hand).
+- **A solid clump hides more than a twig did.** Where a bough hangs between the camera and the rider (the
+  ruts' hill, `?start=ruts`), the classic look hides the rider too, but its needles are see-through; here
+  the leaves within 4.5 m of the camera dither away (`foliage.near`), which shows the rider and the tread
+  through a speckle, and clumps further off still cover part of the view. The brush run reads well (a hedge of
+  round clumps either side, the tread clear).
+- **No soft bounce light, no ambient occlusion, no subsurface.** The references glow because light bounces
+  and scatters; here shade is one flat teal fill. Under a closed canopy the floor is a fairly even dark green.
+- **The shapes underneath are the same.** Trees are ez-tree's branch skeletons with clumps on them, not
+  sculpted cartoon trees with a few big rounded masses; seen close, a crown is a cluster of round lobes
+  (a bunch of grapes, at worst). Conifers read as tiered and chunky from a distance, less so close.
+- **Rocks are the same scans**, shaded smooth with moss on top: not big rounded boulders.
+- **Grass and flowers are the same cards**, brighter: not the tall smooth blades of the references. Flowers
+  are bolder in colour but no bigger.
+- **The characters and the board are the same models** with a rim light and more colour: not stylised
+  characters with big heads and soft skin.
+- **No outlines** (a pass over the whole screen; not tried).
+- **In deep shade the trail is duller** than its sunlit orange (the fill light is blue). It still reads at a
+  glance in every shot taken, by lightness and hue, at day and sunset.
+- **The burnt forest** keeps its charcoal; a thin green fringe shows where the verge's grass meets the char
+  at the tread's edge.
+- The leaf cut-outs' dithers (LOD cross-fade, near-camera fade) show as speckle in a still; in motion with
+  MSAA they are finer. Not checkable here.
 
-## The switch (shared by every style)
+### Unverified
 
-- `src/timeofday.js`: `pickStyle(params)`, `STYLE_NAME`, `STYLE` (the style's knobs, or `null`), `styled()`.
-  `tests/timeofday.test.mjs` pins it.
-- `?style=default` is the look the game has always had, on the same build, to compare. `?style=watercolor`
-  asks for the painted one; no parameter gives the branch's own style. It is **URL only** (never stored):
-  an experiment must not leak into a save.
-- It is decided once when the module loads and **built into shader text at boot**, exactly like the time of
-  day: every line of style GLSL is left out of the default style's text (`STYLE ? ... : ''`), so the
-  default pays nothing. A change needs a reload.
-- In Node there is no `location`: the style is always `default`, `STYLE` is `null`, `TIME` is the preset
-  object itself. The headless tests and the autopilot see the game as it has always been.
-- It changes pictures only: nothing in `land.js`, `physics.js`, the pickers, the audio or the UI reads it.
-- Checked: `?style=default` against shots taken before the branch (five views): mean difference 1.1 to 5.5
-  of 255, the same as two shots of one build (4.2 to 6.3: the wind and the clouds move).
+No GPU and no phone here: the frame rate, how the colours look on a phone's screen (the palette was judged on
+software-GL screenshots through the same tone mapping), the dithers in motion, and the leaf maps on a real
+GPU's mip filtering.
 
 ## Watercolour
 
@@ -314,175 +563,144 @@ at ratio 1.5 on a 6 inch screen), and motion (whether wash edges and the pooled 
 steps are in screen space) are unverified. The far tread seen down a vista's valley was not shot (the view
 tried did not show the valley). With shafts and bloom gone, two rungs of the `adapt.js` ladder shed nothing
 in this style (as on Low).
-# Art styles
 
-An experiment branch: the same game drawn in another look. Paths are from the repository root.
+## Ink and wash (pen-and-ink sketchbook)
 
-The owner: "After these changes are merged. I would like for you to make a branch and try a different art
-style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just
-different style." Then, with a picture: "for cartoony i an thinking pixarish?" (and "Yes!" to a mock-up of the
-game in that look, with two more references: a stylised adventure game and a cartoon forest).
+The same game drawn like a field sketchbook of a trail: confident dark pen lines on trunks, rocks, riders
+and the trail's edges, hatched shade, soft muted watercolour washes, white paper in the highlights and the
+distance fading into the page. Same game, same layout: a rendering change only (no `land.js`, physics,
+picker or collider was touched).
 
-A style is **a look only**. Nothing in `land.js`, `physics.js`, the pickers, the menus or the sound reads it:
-the world, the colliders, where every tree, rock and flower stands, the controls and the tests are the same.
-It is a set of numbers (`ART` in `src/timeofday.js`) that the renderers turn into shader text at boot, so a
-change is a reload, like the time of day or a detail preset.
+**Switch.** `?style=ink` (`INK` in `src/timeofday.js`; its knobs are constants in `post.js` and
+`terrain.js`). Works with every preset (Low to Ultra) and both times of day. `?nopost` has no ink (the look
+is drawn in the post pass). (On its own branch it was the default, and Node was on it too; here Node is on
+`default` like every other style.)
 
-## The switch
+### How it is drawn
 
-| URL | Look |
-| --- | --- |
-| (nothing), `?style=cartoon`, anything else | **Cartoon** (this branch's default) |
-| `?style=default` | **Classic**: the look the game had |
+1. **`post.js`, the grade** (`INK_GLSL`, the one full-screen pass to the screen that already existed). With
+   ink no sun-shaft or bloom buffers are made at all; the scene target keeps its depth (`DepthTexture`, the
+   same one the sunset's fans use, resolved from the multisampled buffer). Per pixel:
+   - **Lines**: the second difference of 1 / depth one pixel either side, across and down, relative to
+     the pixel's own. 1 / depth is linear across any plane on screen, so ground seen at a grazing angle
+     (most of the frame) gives no line, and silhouettes and creases do (`INK_LINE` 0.15 to 0.5). Three depth
+     taps, not five: in a 2 x 2 quad `dFdx` / `dFdy` already hold one neighbour's difference, so only the
+     neighbour on the other side is read. The line weight fades out from 30 to 100 m (`INK_LINE_FADE`;
+     it was 55 to 160, and every hole through a far crown was a line). A line is about two pixels of the
+     buffer wide at any size (thinner-looking at 1600 x 740 than on the phone).
+   - **Washes**: the colour tone-mapped by the renderer's own ACES (`toneMapping()`), its value lifted and
+     gathered into soft bands (`INK_BANDS` 0.75), its colour muted (`INK_SAT` 0.45) and multiplied onto
+     the paper; the highlights are the paper itself. The paper's noise granulates the pigment.
+   - **Hatching**: diagonal strokes fixed to the page (`INK_HATCH_GAP` 4.5 phone pixels apart, a little
+     wobbly) coming in under 0.4 of the wash's value, crossed under 0.2 (`INK_HATCH`), at half strength.
+   - **Distance**: everything fades into the paper from 40 m, most of the way (85%) by 300 m
+     (`INK_FADE`); the sky is paper with a fifth of its colour.
+   - **Paper**: warm cream (warmer at a sunset), a fibre and blotch noise fixed to the screen, the page's
+     edges a shade darker.
+   - Hatching and paper sizes are in phone pixels: `shared.uInkPx` is the buffer's height / 390 (the same
+     on the phone at ratio 1.5, an iPad or a desktop, and it follows the adapt ladder's resolution).
+2. **`terrain.js`** (ink only): the ground photos read two mips coarser (`INK_TEX_BLUR` 4) so the ground is
+   a wash and not a photo; no normal maps and no parallax (a flat wash has nothing for them to show: that is
+   two to three texture reads a pixel fewer on the ground); a **pen line along both edges of the tread**
+   (`INK_EDGE_PX` 1.3 phone pixels wide on screen, wobbling with the edge's own noise, gone by 110 m), and
+   the tread paler (`INK_TREAD_LIFT`, 0.35 by day, 0.7 at a sunset) so it stays paper in shade where the
+   rest hatches. The trail's edge is not a depth edge, so the post lines could not draw it.
+3. **The Workshop** draws through the same grade (`Post.renderOther`, no fans), so the bench is ink too.
+4. **The HUD** (`index.html`, `<style id="ink">`, colours only): the riding HUD, speed picker, jump and
+   pause buttons in dark pen with a paper halo (white text was lost on the paper). The menus keep their
+   dark glass panels (light text on them reads; restyling every menu colour was not tried).
 
-`pickStyle(params)` in `src/timeofday.js` (pure; `tests/timeofday.test.mjs`). There is no menu pick and
-nothing is stored: it is a URL parameter, for comparing the two on one build. In Node there is no page, so
-the module is on the classic look and `TIME` is the preset object itself (the tests and the headless core see
-exactly what they saw before).
+### Knobs
 
-**The classic look is unchanged.** Every line of GLSL a style stands for is left out of the classic text
-rather than set to nothing. Checked on the final code: the source of every distinct compiled program
-(`gl.getShaderSource`, vertex and fragment, hashed; 31 a view) is identical between the build before this change
-and this build with `?style=default`, at
-forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra. The
-JS side: `TIME` is the same object, the leaf levels are the same geometry (`F` null), the vignette 0.34.
+`post.js`: `INK_PAPER`, `INK_COLOR`, `INK_LINE`, `INK_LINE_FADE`, `INK_BANDS`, `INK_SAT`,
+`INK_HATCH`, `INK_HATCH_GAP`, `INK_FADE`. `terrain.js`: `INK_TEX_BLUR`, `INK_EDGE_PX`, `INK_EDGE_FADE`,
+`INK_TREAD_LIFT`.
 
-## Cartoon (Pixar-ish)
+### Cost
 
-Smooth rounded shapes, a saturated palette, a warm key light with teal-blue shade, a rim of light, soft
-clean materials. Every knob is in `STYLES.cartoon` in `src/timeofday.js`.
+Measured with `tools/gpucost.cjs` (software GL, 844 x 390 at ratio 1, `--extra style=default` against
+`style=ink` on the same build; 3 s of autopilot, two friends). SwiftShader milliseconds are noise here (the
+scene alone moved 30% between runs of identical geometry) and say nothing about a phone.
 
-| Knob | What it does | Where it is read |
+| view | draw calls colour + shadow + post | triangles | fragments / px | post buffers |
+| --- | --- | --- | --- | --- |
+| High day z 120 (forest) | 174 + 78 + **12 -> 1** | 1.318M + 0.451M, same | 1.61, same | scene, shafts, 10 bloom -> scene (+ its depth) |
+| High day z 1040 (mountain, lookout, vista) | 155 -> 154 + 57 + **12 -> 1** | 0.757M, same | 1.45, same | as above |
+| High sunset z 1040 | 155 -> 157 + 61 + **12 -> 1** | 0.756M -> 0.775M (streaming noise) | 1.46, same | the depth was there already (fans) |
+| Low day z 120 | 176 + 77 + 1 -> 1 | 0.649M + 0.233M, same | 1.65, same | scene -> scene + depth |
+
+The scene draws the same geometry with the same overdraw; what changes is per pixel. Texture reads per
+screen pixel, counted from the shaders as `docs/features/graphics-pass.md` does (High on the phone, 1266 x 585):
+
+| | default High | ink High | default Low | ink Low |
+| --- | --- | --- | --- | --- |
+| post: scene resolve | 1 | 1 | 0 (no MSAA) | 0 |
+| post: depth resolve | 0 by day (1 at a sunset) | 1 | 0 | 0 (the depth is the scene's own) |
+| post: shafts | +7 riding into the sun | none | none | none |
+| post: bloom | 2.5 | none | none | none |
+| post: grade | 2 (+6 speed blur) | 4: scene + 3 depth taps (+6 speed blur) | 1 | 4 |
+| terrain (54% of the forest view): normal maps, parallax within 16 m | 2 to 3, +2 to 3 near | 0 | 2 to 3 (no parallax) | 0 |
+| **total a screen pixel, away from the sun** (terrain reads times its 54% share) | **about 6 to 6.5** | **about 6** | **about 2.2** | **about 4** |
+| **into the sun** | **about 14** | **about 6** | | |
+
+So on High the ink look costs about what the default does riding away from the sun (a little less by these
+counts: the bloom and the terrain's normal maps and parallax pay for the depth and its taps) and about half
+the post reads riding into the sun (no shafts). It also does more arithmetic in the grade (four value-noise
+lookups, the tone map, the hatching) at full size; that is ALU, not counted above, and not timed on a GPU.
+**On Low it costs more than default Low** (about +1.8 reads a pixel: Low has no shafts or bloom to give up),
+still well under High. The grade's edge test was cut from five depth taps to three (the 2 x 2 quad's
+`dFdx` / `dFdy` is already one neighbour's difference) to keep it there.
+
+### Pop-in
+
+`tools/popmeter.cjs` (z 660, 4 s, day; px changed per metre ridden; one run each, and one event dominates):
+
+| | default | ink |
 | --- | --- | --- |
-| `time.day`, `time.sunset` | An overlay on the time of day's own preset: a warmer sun, a teal-blue `hemiSky` at a higher `hemiIntensity` (what fills the shade), a clean blue `fog` (the sky's horizon is that colour too), pale violet far `ranges`, a deeper `zenith`, whiter `clouds`, a tighter `scatter` (a cleaner sky toward the sun), more light through leaves (`leaf`), a back-light `rim` on riders, boards, trunks and rocks by day too (0.6; sunset 1.1), a softer `glint` on water by day (the water is brighter: its bloom hid a ford's stepping stones), and a `grade`: teal shadows, warm highlights, saturation 1.3. Where the sun stands, the caster set, the haze's density and the crowns' shadow width are the time of day's alone (the test holds that). | `env.js`, `post.js`, `trees.js`, `water.js`, the impostors (they all read `TIME`) |
-| `cloud` | The sky's cloud cover thresholds (0.54 to 0.66; classic 0.5 to 0.78): crisper, rounder clouds | `env.js` sky shader |
-| `vignette` | 0.2 (classic 0.34) | `post.js` |
-| `ground` | The four ground photos are read from a coarser mip (`blur` 4 times the footprint: smooth, and cheaper), their bumps flattened (`normal` 0.4 against 1.25), each layer `flat` 0.55 of the way to its own clean colour (`needles`, `leaves`, `grass`, `trail`), a little more of the forest floor grass (`grassy`). No parallax step (nothing left to give depth to). | `terrain.js` (and the ruts, which share its patch) |
-| `foliage.leaf` | A leaf card is a **drawn rounded clump** instead of a photo of a twig: a puff of round lobes for a broadleaf, tiers of scallops for a conifer; [light, mid, shade, a lobe's edge] per leaf type (oak and ash green, pine a deeper teal green, aspen gold; a bush with aspen leaves wears the ash's green). Drawn once per type on a canvas (`cartoonLeafMap`, 256 px), the colour laid over the whole tile and the cut-out a separate mask, so no dark fringe shows at a mip-mapped edge and nothing is un-premultiplied. The impostor atlas is baked from the same map, so near trees and far ones agree. | `trees.js` |
-| `foliage.thin` | [every n-th card, grown by] for the full mesh, the mid level and the shadow casters: 2 x 1.12, 3 x 1.36, 8 x 2.5 (classic: every card, 2 x 1.38, 6 x 2.35). A clump is solid where a photo was mostly air, so fewer and smaller cards give the same crown. | `trees.js` `thinFoliage` |
-| `foliage.near` | Leaves dither away between 1.8 and 4.5 m from the camera: a solid clump on a bough between the camera and the rider hid the rider (the ruts' hill, z about 2700). A fade by distance in the shader: nothing pops. | `trees.js` leaf material |
-| `bark` | `flat` 0.75 of the way to a red-brown `color` (an aspen to its own pale `aspen`; times the photo's own light and dark), bumps at `normal` 0.6 (1.4), and trunks `flare` out to their roots (half as wide again at the ground, gone a metre or so up; trees only, not bushes). | `trees.js` bark material, `forest.js` (the atlas's bark colour) |
-| `cover.grass`, `cover.flower`, `cover.plant` | [saturation, gain] on the grass cards, the flower cards (the Valley meadow plants) and the scanned ferns and grass, after the instance tint: cleaner, brighter greens, bolder flowers | `groundcover.js` `vivid` |
-| `cover.rock` | Rocks, stumps and logs: the scan read from a coarser mip (`bias`), less colour and a cool `gain` (grey-violet), bumps at `normal` 0.45, and `mossy` 0.7 of the way to `moss` in patches on whatever faces up | `groundcover.js` `propMaterial` |
-| `water` | The shallows, the deep and the dark line of the far bank in the mirror: clean bright blue (the sky it mirrors is the style's own) | `water.js` (streams, rivers, lakes, the great lake's sheet) |
+| High | 48 (forest 33; worst event 660 px) | 271 with the first line fade, 226 with the second (forest 217; worst 4052 px) |
+| Low | 214 (forest 111, forest shadows 98) | 180 (102, 69) |
 
-What only the drawn mesh does, never the collider: the trunk flare (`trunkRadius`, the trunk collision, is the
-grown tree's), the leaf levels (`crownRadius` and `lowReach`, which `forest.js` plants and clears the trail by,
-are measured from the grown tree before any thinning) and the rocks' smooth shading (the same scans).
+**On High the ink look makes the LOD0 to LOD1 crown swap (`pop-in.md`) about six times as visible**: the
+crown's leaves change, and in ink each changed leaf is re-outlined and may cross a hatch threshold. Looked at
+(before / after of the worst event): stipple-like changes over one crown 20 to 30 m off. Fading lines out
+sooner took a sixth off; flattening the bands (0.45) did not help (296, within the run-to-run spread). Not
+fixed. Things fixed to the camera (the hatching and paper are fixed to the screen) are invisible to the
+meter; how the page-fixed hatching looks while riding was not seen (no GPU, stills only).
 
-Not changed: the characters and the board (they take the rim light and the grade; the models are the same),
-structures, landmarks, signs, traffic, wildlife (the light and the grade only), the Workshop (its own scene and
-its own light: it looks as it did, but for the rim on the board), the title screen's layout, the HUD.
+### What it looks like
 
-## Cost (High, 844 x 390, `tools/gpucost.cjs`, software GL)
+Pairs (`<view>_<day|sunset>_<844|1600>_<default|ink>.png`, 80 shots, High, software GL) were made for the
+start, a meadow (z 496), the dense forest (z 120), the stream (z 1558), the first great lake (z 3640), the
+mountain's lookout (z 1040), a vista (`?start=vista`), a flow section (`?start=flow`), the Workshop and the
+title screen. Seen in them:
+- **Reads as a sketch** in the forest, the start, the meadow, the vista and the flow section: pen outlines
+  on riders, trunks, ferns and fences, hatched shade, pale washes, the far trees fading into paper. Best at
+  a sunset: the long shadow stripes become cross-hatching with paper-orange light between.
+- **The trail reads at a glance** in every view: a pale (paper) ribbon with a pen line along each edge.
+  In deep sunset shade the tread is hatched too, lighter than its banks; the edge lines carry it.
+- **Weak spots**: grass cards and leaf crowns draw scribbly dark tufts (their alpha-tested edges are depth
+  edges); the lake by day is so pale the water barely shows (it is beyond the fade's start); the 1600 x 740
+  lines are one pixel at that size, thinner than on the phone; the title screen's dark glass and gradient
+  sit over the paper (not restyled); speed digits over dark trees lose a little against the paper halo.
+- Six shots (two default, four ink) first came out washed into fog / paper: the haze had not eased in by
+  the third frame on a loaded machine (the default's look the same way: white fog). Retaken, they are normal.
+  Shots live in the helper's scratch folder; the ink half was retaken after the last tuning. The default style's shots match the pre-change ones within the
+  build's own run-to-run noise (`tools/imgdiff.mjs`: 1.0 to 7.1 mean difference against main, 3.1 to 6.5
+  between two runs of this build), and every ink line of code is behind `INK`. Headless tests: 572 passed,
+  0 failed (`tests/timeofday.test.mjs` holds the style parse).
 
-Classic -> cartoon. Triangles are the colour pass and the shadow pass; `frags` is fragments written per
-screen pixel (all categories); `ms` is SwiftShader's time for the scene render (a CPU rasteriser: a rough
-relative measure of shading work, noisy, and nothing like a phone's frame time).
+### Not verified
 
-| View | tris colour (M) | tris shadow (M) | draw calls | frags x screen | leaf frags / px | ms scene |
-| --- | --- | --- | --- | --- | --- | --- |
-| forest z 120, day | 1.318 -> 1.242 | 0.451 -> 0.416 | 264 -> 264 | 1.61 -> 1.62 | 0.69 -> 0.69 | 1647 -> 1180 |
-| meadow z 496, day | 0.776 -> 0.790 | 0.200 -> 0.194 | 223 -> 226 | 1.43 -> 1.44 | 0.07 -> 0.06 | 574 -> 464 |
-| lookout z 1040, day | 0.756 -> 0.758 | 0.172 -> 0.171 | 223 -> 224 | 1.46 -> 1.46 | 0.00 -> 0.00 | 442 -> 583 |
-| vista z 1150, day | 0.709 -> 0.707 | 0.167 -> 0.167 | 207 -> 207 | 1.37 -> 1.37 | 0.01 -> 0.01 | 503 -> 466 |
-| stream z 1558, day | 0.713 -> 0.711 | 0.200 -> 0.199 | 225 -> 225 | 1.58 -> 1.60 | 0.24 -> 0.26 | 509 -> 409 |
-| great lake z 3700, day | 0.791 -> 0.752 | 0.340 -> 0.320 | 253 -> 254 | 1.57 -> 1.58 | 0.30 -> 0.33 | 1242 -> 824 |
-| forest z 120, sunset | 1.318 -> 1.242 | 0.584 -> 0.537 | 265 -> 265 | 1.61 -> 1.62 | 0.69 -> 0.69 | 1680 -> 1138 |
-| meadow z 496, sunset | 0.788 -> 0.783 | 0.345 -> 0.319 | 240 -> 240 | 1.43 -> 1.44 | 0.07 -> 0.07 | 905 -> 734 |
-| lookout z 1040, sunset | 0.756 -> 0.777 | 0.222 -> 0.220 | 228 -> 230 | 1.46 -> 1.45 | 0.00 -> 0.00 | 452 -> 420 |
-| vista z 1150, sunset | 0.709 -> 0.707 | 0.217 -> 0.216 | 208 -> 208 | 1.37 -> 1.36 | 0.01 -> 0.00 | 556 -> 541 |
-| stream z 1558, sunset | 0.712 -> 0.710 | 0.265 -> 0.259 | 230 -> 230 | 1.58 -> 1.60 | 0.24 -> 0.26 | 775 -> 540 |
-| great lake z 3700, sunset | 0.792 -> 0.752 | 0.513 -> 0.473 | 256 -> 256 | 1.56 -> 1.58 | 0.30 -> 0.33 | 1388 -> 943 |
-
-Read honestly:
-
-- **Triangles**: 6% fewer in the colour pass and 8% fewer in the shadow pass where there are trees near
-  (forest, great lake); the same within a ride's noise elsewhere (the open views' triangles are terrain and
-  ground cover, which the style does not touch; the two runs do not stand in exactly the same place, and
-  animals and traffic differ, which is the +-2% on the meadow and the lookout).
-- **Fragments written**: the same to within 1% (forest 1.61 -> 1.62 screens; stream and great lake +0.02 to
-  +0.03 a pixel of leaves, 1%). The tool counts only fragments that pass the cut-out; **discarded ones are
-  shaded too and are not counted**. What is rasterised at all went down: the full mesh draws half the cards
-  at 1.12 times the size (0.63 of the area), the mid level a third at 1.36 (0.62; classic 0.95 of the full
-  mesh's), and a clump fills more of its card than a twig did, which is why the written count is level.
-- **Per fragment** the ground does less (four photos from a coarser mip, no parallax step: up to four
-  texture reads fewer within 16 m of the camera on Medium and up); rocks one coarser read; a plant one saturation mix
-  more; the lit rim is three dot products on everything that is not ground or foliage by day (it was already
-  there at sunset). The post chain is the same passes (the day's grade has two more multiplies).
-- **Draw calls, render targets, shadow map**: unchanged.
-- The numbers were taken before the last palette change (aspens gold with pale trunks, a softer water glint):
-  colours only, the same geometry and cut-outs.
-- The one new texture kind is four 256 px leaf maps (0.35 MB each with mips) in place of four 1024 px
-  photos (the photos are still downloaded: ez-tree fetches them when it is imported).
-
-Not measured: frame rate on any real GPU. There is no GPU here.
-
-## Pop-in
-
-The style changes what the leaf levels and the shadow casters hold, not when anything enters or leaves a
-set: the LOD distances, the cross-fade dithers, the caster rule and the shadow fade are the classic ones. The
-near-camera leaf fade is by distance in the shader. `tools/popmeter.cjs`, High, dense forest from z 660, 34 m
-ridden (changed pixels per metre, 844 x 390):
-
-| | classic | cartoon |
-| --- | --- | --- |
-| day: all stages | 78 | 80 |
-| day: forest LOD swaps (brightness / m) | 68 (19) | 65 (25) |
-| day: worst single event | 1534 px | 1434 px |
-| sunset: all stages | 52 | 84 |
-| sunset: forest LOD swaps (brightness / m) | 36 (8) | 70 (23) |
-| sunset: worst single event | 877 px (0.27% of the screen) | 1554 px (0.47%) |
-| shadow casters, day and sunset | 0 | 0 |
-
-By day the same. **At sunset a LOD swap shows about twice as much** in the cartoon look: a crown of solid
-bright clumps against the dark changes more pixels when its level changes than a crown of thin twigs did. It
-is the same order as the day's (and far under the 2000 and more per metre `pop-in.md` set out to fix), but it
-is more than the classic look's. Low and Medium were not measured.
-
-## Screenshots
-
-`tools/shotset.cjs`, software GL, High. Paired before (`?style=default`) and after at 844 x 390 (the owner's
-phone) and 1600 x 740, day and sunset: the start, a meadow (z 496), dense forest (z 120), a stream (z 1558), a
-great lake (z 3700), a mountain lookout (z 1040), a vista (`?start=vista`), a long view (`?start=longview`), a
-flow section (`?start=flow`), the Workshop and the title screen. They are not kept in the repository. "Before" is this build with `?style=default`.
-
-## What falls short of the references
-
-A game shader is not a film render. Plainly:
-
-- **A solid clump hides more than a twig did.** Where a bough hangs between the camera and the rider (the
-  ruts' hill, `?start=ruts`), the classic look hides the rider too, but its needles are see-through; here
-  the leaves within 4.5 m of the camera dither away (`foliage.near`), which shows the rider and the tread
-  through a speckle, and clumps further off still cover part of the view. The brush run reads well (a hedge of
-  round clumps either side, the tread clear).
-- **No soft bounce light, no ambient occlusion, no subsurface.** The references glow because light bounces
-  and scatters; here shade is one flat teal fill. Under a closed canopy the floor is a fairly even dark green.
-- **The shapes underneath are the same.** Trees are ez-tree's branch skeletons with clumps on them, not
-  sculpted cartoon trees with a few big rounded masses; seen close, a crown is a cluster of round lobes
-  (a bunch of grapes, at worst). Conifers read as tiered and chunky from a distance, less so close.
-- **Rocks are the same scans**, shaded smooth with moss on top: not big rounded boulders.
-- **Grass and flowers are the same cards**, brighter: not the tall smooth blades of the references. Flowers
-  are bolder in colour but no bigger.
-- **The characters and the board are the same models** with a rim light and more colour: not stylised
-  characters with big heads and soft skin.
-- **No outlines** (a pass over the whole screen; not tried).
-- **In deep shade the trail is duller** than its sunlit orange (the fill light is blue). It still reads at a
-  glance in every shot taken, by lightness and hue, at day and sunset.
-- **The burnt forest** keeps its charcoal; a thin green fringe shows where the verge's grass meets the char
-  at the tread's edge.
-- The leaf cut-outs' dithers (LOD cross-fade, near-camera fade) show as speckle in a still; in motion with
-  MSAA they are finer. Not checkable here.
-
-## Unverified
-
-No GPU and no phone here: the frame rate, how the colours look on a phone's screen (the palette was judged on
-software-GL screenshots through the same tone mapping), the dithers in motion, and the leaf maps on a real
-GPU's mip filtering.
+No GPU or phone here (SwiftShader): frame rate, how the colours look on a phone's screen, and anything
+that moves. Lines and hatching thresholded per pixel can crawl or flicker while riding (the hatching is
+fixed to the page, so the world slides under it: a "shower door" look that is part of the style but may
+read as swimming); alpha-tested leaves and the LOD cross-fade's dither draw scribbly lines in crowns.
 
 ## Adding a style
 
-Add an entry to `STYLES` and `STYLE_NAMES` in `src/timeofday.js` (the test wants the same keys in both, a
-`time` overlay for every time of day, and only keys the presets have), teach `pickStyle` its name, and give
-it its own section here. A renderer reads `ART` (null in the classic look) and must leave its GLSL out
-entirely when it is null.
+A single style: add its knobs and name to `STYLES` and `STYLE_NAMES` in `src/timeofday.js` (the test wants
+the same keys in both; a `time` overlay must name every time of day and only keys the presets have), export
+what the renderers read, and give it its own section here. A renderer must leave its GLSL out entirely in
+the default style: check the default's shader text against the build before (`gl.getShaderSource` of every
+program). To put it in the journey as well, give it a column in `JOURNEY_STYLES` and its numbers in
+`journeyStyleLook`, and make each of its parts a uniform that skips its work at 0.

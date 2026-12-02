@@ -407,9 +407,13 @@ const wcPaper = (W, j = false) =>
 const PAINT = JOURNEY ? WATERCOLOR : STYLE;
 const UV = PAINT ? 'uv' : 'vUv'; // (where the grade reads the scene: off its place by the paper's wobble when there is paint)
 const WC_PARS = wcPars(PAINT);
-const WC_UV = wcUv(PAINT, JOURNEY);
-const WC_PAINT = wcPaint(PAINT, JOURNEY);
-const WC_PAPER = wcPaper(PAINT, JOURNEY);
+// (the journey: each part is also behind a define, J_PAINT here and J_INK below. The grade is compiled four times, one
+// per combination, and each frame draws the one that holds only what the section's look uses: a uniform branch
+// not taken is free on most GPUs, but not on all, and not in a software rasteriser)
+const jDef = (def, text) => (JOURNEY && text ? `\n#ifdef ${def}${text}\n#endif` : text);
+const WC_UV = jDef('J_PAINT', wcUv(PAINT, JOURNEY));
+const WC_PAINT = jDef('J_PAINT', wcPaint(PAINT, JOURNEY));
+const WC_PAPER = jDef('J_PAINT', wcPaper(PAINT, JOURNEY));
 
 const INK_MAIN = INK
   ? /* glsl */ `
@@ -429,21 +433,25 @@ const J_PARS = JOURNEY
     uniform vec4 uGradeK; // split from, to; saturation; contrast
     uniform float uPaint; // 0..1 the watercolour's share
     uniform float uInk; // 0..1 the ink's share
+#ifdef J_INK
 #ifndef FANS
     uniform sampler2D tDepth;
 #endif
-    INK_FUNCS`
+    INK_FUNCS
+#endif`
   : '';
 const J_SPLIT_TONE = /* glsl */ `c = mix(c * uGradeLo, c * uGradeHi, smoothstep(uGradeK.x, uGradeK.y, l));
       c = mix(vec3(l), c, uGradeK.z);
       c *= mix(1.0 - uGradeK.w, 1.0 + uGradeK.w, smoothstep(0.0, 0.45, l));`;
 const J_INK = JOURNEY
   ? /* glsl */ `
+#ifdef J_INK
       if (uInk > 0.0) {
         vec3 owK = owInk(owScene);
         owK *= 1.0 - (0.1 + uSpeed * 0.12) * smoothstep(0.16, 0.62, dot(p, p)); // the page's edges, a little aged
         gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(pow(owK, vec3(2.2)), 1.0)).rgb, uInk);
-      }`
+      }
+#endif`
   : '';
 
 // Final pass, drawn to the screen: scene + shafts + bloom, the speed edge blur, vignette and split
@@ -582,6 +590,23 @@ export class Post {
         depthWrite: false,
       }),
     );
+    // the journey: the same grade with and without the paint and the ink (the same uniform objects): [neither, paint, ink, both]
+    this.grades = null;
+    if (JOURNEY) {
+      const base = this.grade.material;
+      this.grades = [0, 1, 2, 3].map((i) => {
+        if (i === 0) return base;
+        // (not base.clone(): that copies the uniforms, and these must be the very same objects)
+        return new THREE.ShaderMaterial({
+          defines: { ...base.defines, ...(i & 1 ? { J_PAINT: 1 } : {}), ...(i & 2 ? { J_INK: 1 } : {}) },
+          uniforms: base.uniforms,
+          vertexShader: base.vertexShader,
+          fragmentShader: base.fragmentShader,
+          depthTest: false,
+          depthWrite: false,
+        });
+      });
+    }
     this.raysOn = true;
     this.bloomOn = true;
     this.blurOn = true;
@@ -694,6 +719,11 @@ export class Post {
       g.uCamFar.value = cam.far;
     }
     renderer.setRenderTarget(null);
+    if (this.grades) {
+      // (the four programs are compiled on the first frame, drawn to the screen as they will be: a render target's would be other programs)
+      if (warm) for (const m of this.grades) ((this.grade.material = m), this.grade.render(renderer));
+      this.grade.material = this.grades[(g.uPaint.value > 0 ? 1 : 0) + (g.uInk.value > 0 ? 2 : 0)];
+    }
     this.grade.render(renderer);
   }
 
