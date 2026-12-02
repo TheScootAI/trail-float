@@ -100,7 +100,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      between them across the trail, leaves glowing gold against the light, a rim of light on
      riders and trunks, dust motes, a pink and violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads
      the page and comes back to this step.
-   - **Art style** (experiment branch, URL only): an ink-and-wash sketch is the default here (pen lines, hatched shade, washes on paper); `?style=default` is the game's own look (`docs/features/art-styles.md`).
+   - **Art style** (experiment branch, URL only): `?style=journey` (the default here) changes the look by section of the trail; `?style=default`, `cartoon`, `watercolor` and `ink` are one look for the whole ride (`docs/features/art-styles.md`).
 4. **Let's ride!**: a summary of the picks (tap one to change it) and the big button. Paused, the
    same screen comes back with **Resume** on every step. **Times** there opens your segment times.
 
@@ -430,8 +430,7 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,
   `?mph=15`, `?course=sidewinder`, `?time=sunset`, `?nopost` bypasses post-processing, `?nosw`
   unregisters the service worker and deletes its cache (built pages only).
-- **Art style (experiment branch)**: this branch paints the same game as a watercolour by default; `?style=default` is the usual look on the same build, `?style=watercolor` asks for the painted one (`docs/features/art-styles.md`).
-- **Art style** (an experiment on this branch): the game is drawn in a cartoon, Pixar-ish look by default (clean saturated colour, rounded leaf clumps, teal-blue shade, a rim of light); `?style=default` is the look it had, on the same build. A look only: the world, the physics and the controls are the same (`docs/features/art-styles.md`).
+- **Art styles (experiment branch, URL only, a look only)**: `?style=journey`, this branch's default, changes the look by section as you ride: the game's own look in the forest at the start, cartoon colours out in a meadow and at a cabin, a pen-and-ink sketch over a mountain's crest and down its far side, a watercolour at a lake. It eases over in two seconds at each place's doorstep, with no shader compiled on the way. `?style=default` is the look the game has always had; `?style=cartoon`, `?style=watercolor` and `?style=ink` are the three single styles in full. The world, the physics and the controls are the same in all of them (`docs/features/art-styles.md`).
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.
 

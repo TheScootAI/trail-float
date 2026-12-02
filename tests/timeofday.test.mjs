@@ -2,8 +2,7 @@
 // pinned to the numbers the game had before there was a choice, so day never changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, STYLE_NAMES, STYLE_NAME, STYLE, WATERCOLOR, pickStyle, styled } from '../src/timeofday.js';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, pickStyle, STYLES, STYLE_NAMES, STYLE_NAME, ART } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, STYLE_NAMES, STYLES, STYLE_NAME, DEFAULT_STYLE, ART, STYLE, INK, JOURNEY, CARTOON, WATERCOLOR, pickStyle, styled } from '../src/timeofday.js';
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -110,58 +109,33 @@ test('the sunset sun is low and ahead of a rider heading +z', () => {
   assert.ok(Math.abs(s.sunAzimuth) > 15 && Math.abs(s.sunAzimuth) < 60, 'ahead and to one side');
 });
 
-// --- The art style switch (an experiment branch: docs/features/art-styles.md) ---
+
+// --- The art styles (docs/features/art-styles.md): a URL switch, a look only ---
 
 test('in Node there is no style: the tests and the autopilot see the game as it has always been', () => {
   assert.equal(pickStyle(null), 'default');
   assert.equal(STYLE_NAME, 'default');
-  assert.equal(STYLE, null);
-  assert.equal(styled(TIME_PRESETS.day, null, 'day'), TIME_PRESETS.day); // the same object, not a copy
-});
-
-test("?style= picks it; with none, or an unknown one, a page gets the branch's own (the watercolour)", () => {
-  assert.equal(pickStyle(P('style=default')), 'default');
-  assert.equal(pickStyle(P('style=watercolor')), 'watercolor');
-  assert.equal(pickStyle(P('')), 'watercolor');
-  for (const bad of ['Watercolor', 'constructor', '__proto__', 'toString', 'oil']) assert.equal(pickStyle(P('style=' + bad)), 'watercolor', bad);
-  assert.equal(pickStyle(P(''), 'default'), 'default');
-  assert.deepEqual(Object.keys(STYLE_NAMES).sort(), ['default', 'watercolor']);
-});
-
-test('a style changes only fields a time of day has, and leaves the preset itself alone', () => {
-  const keys = Object.keys(TIME_PRESETS.day).sort();
-  for (const name of Object.keys(TIME_NAMES)) {
-    const before = JSON.stringify(TIME_PRESETS[name]);
-    const t = styled(TIME_PRESETS[name], WATERCOLOR, name);
-    assert.notEqual(t, TIME_PRESETS[name], name);
-    assert.deepEqual(Object.keys(t).sort(), keys, name);
-    assert.equal(JSON.stringify(TIME_PRESETS[name]), before, name);
-  }
-});
-
-test('the watercolour has no light shafts and no bloom (its grade must cost no more than they did)', () => {
-  assert.equal(WATERCOLOR.rays, false);
-  assert.equal(WATERCOLOR.bloom, false);
-});
-// --- Art style (docs/features/art-styles.md): ?style=default is the look the game had, anything else the cartoon.
-
-test('the art style: the cartoon unless ?style=default asks for the look the game had', () => {
-  assert.equal(pickStyle(P('')), 'cartoon');
-  assert.equal(pickStyle(P('style=cartoon')), 'cartoon');
-  assert.equal(pickStyle(P('style=default')), 'default');
-  for (const odd of ['Default', 'classic', 'constructor', '__proto__', '']) assert.equal(pickStyle(P('style=' + odd)), 'cartoon', odd);
-  assert.deepEqual(Object.keys(STYLES).sort(), Object.keys(STYLE_NAMES).sort());
-});
-
-test('in Node there is no page: the module is on the look the game had, and the light is the preset itself', () => {
-  assert.equal(pickStyle(null), 'default');
-  assert.equal(STYLE_NAME, 'default');
   assert.equal(ART, null);
-  assert.equal(STYLES.default, null);
-  assert.equal(TIME, TIME_PRESETS.day);
+  assert.equal(STYLE, null);
+  assert.equal(INK, false);
+  assert.equal(JOURNEY, false);
+  assert.equal(TIME, TIME_PRESETS.day); // the preset itself, not a copy
+  assert.equal(styled(TIME_PRESETS.day, null, 'day'), TIME_PRESETS.day);
 });
 
-test('a style only overlays light the time of day already has, for every time of day', () => {
+test("?style= picks one of the five; with none, or an unknown one, a page gets the branch's own (the journey)", () => {
+  assert.equal(DEFAULT_STYLE, 'journey');
+  for (const name of ['default', 'cartoon', 'watercolor', 'ink', 'journey']) assert.equal(pickStyle(P('style=' + name)), name);
+  assert.equal(pickStyle(P('')), 'journey');
+  for (const bad of ['Watercolor', 'INK', 'classic', 'constructor', '__proto__', 'toString', 'oil', '']) assert.equal(pickStyle(P('style=' + bad)), 'journey', bad);
+  assert.equal(pickStyle(P(''), 'default'), 'default');
+  assert.deepEqual(Object.keys(STYLE_NAMES).sort(), ['cartoon', 'default', 'ink', 'journey', 'watercolor']);
+  assert.deepEqual(Object.keys(STYLES).sort(), Object.keys(STYLE_NAMES).sort());
+  assert.equal(STYLES.cartoon, CARTOON);
+  assert.equal(STYLES.watercolor, WATERCOLOR);
+});
+
+test('a style only overlays light the time of day already has, for every time of day, and leaves the preset alone', () => {
   const keys = new Set(Object.keys(TIME_PRESETS.day));
   for (const [name, style] of Object.entries(STYLES)) {
     if (!style) continue;
@@ -170,6 +144,16 @@ test('a style only overlays light the time of day already has, for every time of
       for (const k of Object.keys(over)) assert.ok(keys.has(k), `${name}.${time}.${k} is not a light the presets have`);
       // where the sun stands (and with it every shadow, the caster set and the pop-in rules) is the time of day's alone
       for (const k of ['sunElevation', 'sunAzimuth', 'casterCap', 'crownShadow', 'fogScale']) assert.ok(!(k in over), `${name}.${time} moves ${k}`);
+      const before = JSON.stringify(TIME_PRESETS[time]);
+      const t = styled(TIME_PRESETS[time], style, time);
+      assert.notEqual(t, TIME_PRESETS[time]);
+      assert.deepEqual(Object.keys(t).sort(), [...keys].sort());
+      assert.equal(JSON.stringify(TIME_PRESETS[time]), before);
     }
   }
+});
+
+test('the watercolour has no light shafts and no bloom (its grade must cost no more than they did)', () => {
+  assert.equal(WATERCOLOR.rays, false);
+  assert.equal(WATERCOLOR.bloom, false);
 });

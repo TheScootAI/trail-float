@@ -318,6 +318,8 @@
     <style id="ink">
       /* The ink-and-wash style (?style=ink, this branch's default; main.js puts .ink on the body; docs/features/art-styles.md):
          the picture is pale paper, so the riding HUD is written in pen with a paper halo. Colours only: nothing moves. */
+      /* (the journey, ?style=journey: .ink comes and goes by section, so the HUD's colours ease over) */
+      body.journey #hud, body.journey #hud *, body.journey #speedPick button, body.journey #jumpBtn, body.journey #pauseBtn, body.journey #hint kbd { transition: color 1.2s, background-color 1.2s, border-color 1.2s, text-shadow 1.2s; }
       body.ink { background: #f3eee0; }
       body.ink #hud, body.ink #speedPick, body.ink #jumpBtn, body.ink #pauseBtn { --ink: #211c17; --dim: rgba(33, 28, 23, 0.74); color: var(--ink); }
       body.ink #hud *, body.ink #speedPick * { text-shadow: 0 0 3px rgba(248, 243, 231, 0.95), 0 0 9px rgba(248, 243, 231, 0.75) !important; }

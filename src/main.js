@@ -94,6 +94,7 @@ const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt
 
 async function boot() {
   document.body.classList.toggle('ink', INK); // (index.html: the HUD in pen on the paper-pale picture)
+  document.body.classList.toggle('journey', JOURNEY); // (there .ink comes and goes by section: stepJourney)
   // Shader patches must be installed before any material compiles.
   installShaderPatches(quality);
 
@@ -1751,6 +1752,7 @@ async function boot() {
         if (opts.jump != null) inp.jump = typeof opts.jump === 'function' ? !!opts.jump(sim, t) : !!opts.jump;
         tick(step, inp);
       }
+      if (journey && seconds > step) stepJourney(seconds - step); // (the journey's fade keeps the run's time, not one frame of it)
       if (opts.render !== false) {
         present(step, true);
         render(step);

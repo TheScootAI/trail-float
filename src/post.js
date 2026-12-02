@@ -405,6 +405,7 @@ const wcPaper = (W, j = false) =>
     : '';
 // (the journey paints with the watercolour's own knobs)
 const PAINT = JOURNEY ? WATERCOLOR : STYLE;
+const UV = PAINT ? 'uv' : 'vUv'; // (where the grade reads the scene: off its place by the paper's wobble when there is paint)
 const WC_PARS = wcPars(PAINT);
 const WC_UV = wcUv(PAINT, JOURNEY);
 const WC_PAINT = wcPaint(PAINT, JOURNEY);
@@ -463,8 +464,7 @@ const GRADE_FRAG = /* glsl */ `
 #endif${WC_PARS}${INK ? '\n#ifndef FANS\n    uniform sampler2D tDepth;\n#endif\n    INK_FUNCS' : ''}${J_PARS}
     void main() {
       vec2 p = vUv - 0.5;
-      vec2 uv = vUv;${WC_UV}
-      vec3 c = texture2D(tScene, uv).rgb;${PAINT ? '\n      float owCalm = 1.0;' : ''}
+${PAINT ? `      vec2 uv = vUv;${WC_UV}\n` : ''}      vec3 c = texture2D(tScene, ${UV}).rgb;${PAINT ? '\n      float owCalm = 1.0;' : ''}
       if (uSpeedBlur > 0.0) {
         // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
         // (of the scene only: the shafts and the bloom added below are soft already)
@@ -479,7 +479,7 @@ const GRADE_FRAG = /* glsl */ `
           for (int i = 1; i <= 6; i++) {
             float t = (float(i) - j) / 6.0;
             float w = 1.0 - 0.7 * t;
-            acc += texture2D(tScene, uv + stp * t).rgb * w;
+            acc += texture2D(tScene, ${UV} + stp * t).rgb * w;
             wsum += w;
           }
           c = acc / wsum;
@@ -663,11 +663,15 @@ export class Post {
       u.uCam.value.setFromMatrixPosition(cam.matrixWorld);
     }
 
+    // (the journey: a ride that begins in a section without glow draws the shafts' and the bloom's passes once all the
+    // same, so their programs are compiled at the start and not at the first gate into a section that has them)
+    const warm = JOURNEY && !this._warm;
+    this._warm = true;
     let rays = 0;
-    if (this.rays && this.raysOn && this.glow > 0) {
+    if (this.rays && ((this.raysOn && this.glow > 0) || warm)) {
       const facing = cam.getWorldDirection(this._v).dot(sunDir);
       rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays * this.glow : 0;
-      if (rays > 0) {
+      if (rays > 0 || warm) {
         const u = this.rays.material.uniforms;
         this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
         u.uSun.value.set(this._v.x * 0.5 + 0.5, this._v.y * 0.5 + 0.5);
@@ -679,7 +683,7 @@ export class Post {
     const g = this.grade.material.uniforms;
     g.uRays.value = rays;
     g.uBloom.value = 0;
-    if (this.bloom && this.bloomOn && this.glow > 0) {
+    if (this.bloom && ((this.bloomOn && this.glow > 0) || warm)) {
       g.tBloom.value = this.bloom.render(renderer, this.sceneRT.texture, this.raysRT && this.raysRT.texture, rays);
       g.uBloom.value = this.glow;
     }

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Tree, TreePreset } from 'ez-tree';
 import { downloads, fileName } from '../downloads.js';
 import { shared, glcs } from './env.js';
-import { TIME, STYLE, ART } from '../timeofday.js';
+import { TIME, STYLE, ART, JOURNEY, CARTOON } from '../timeofday.js';
 import { smoothstep } from '../util.js';
 
 // Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
@@ -337,11 +337,17 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
   mat.onBeforeCompile = (shader) => {
     patchTree(shader, uniforms, true, true);
     patchLeafLighting(shader);
+    if (JOURNEY) {
+      shader.uniforms.uJGround2 = shared.uJGround2;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uJGround2;');
+    }
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       /* glsl */ `
   #include <map_fragment>
-  ${UNPREMULTIPLY_GLSL}
+  ${UNPREMULTIPLY_GLSL}${JOURNEY ? `
+  // the journey: leaves cleaner and brighter by the section's share of the cartoon (its drawn clumps are a single style's)
+  if ( uJGround2.w > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, ${CARTOON.cover.plant[0].toFixed(2)} ), 0.0 ) * ${glcs(CARTOON.cover.plant[1])}, uJGround2.w );` : ''}
   // keep coverage as cards shrink with distance, then dither out into the impostor
   diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * 0.018;
   { float owH = owHash( gl_FragCoord.xy ); diffuseColor.a *= step( owH, vOwFade * 1.02 ) * step( vOwFadeIn, owH )${NEAR}; }
@@ -374,12 +380,15 @@ function makeBarkMaterial(src, uniforms, kind) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uBurnFrom;\nvarying float vOwBurnt;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_INSTANCING\nvOwBurnt = step( uBurnFrom, float( gl_InstanceID ) );\n#else\nvOwBurnt = 0.0;\n#endif');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOwBurnt;').replace(
+    if (JOURNEY) shader.uniforms.uJGround2 = shared.uJGround2;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vOwBurnt;${JOURNEY ? '\nuniform vec4 uJGround2;' : ''}`).replace(
       '#include <map_fragment>',
       /* glsl */ `
   #include <map_fragment>${B ? `
   // the cartoon look: red-brown bark, the photo only a soft grain in it
-  diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(barkColor)} * ( 0.55 + 1.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) ), ${B.flat.toFixed(2)} );` : ''}
+  diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(barkColor)} * ( 0.55 + 1.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) ), ${B.flat.toFixed(2)} );` : JOURNEY ? `
+  // the journey: the cartoon's red-brown bark by the section's share of it
+  if ( uJGround2.w > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(kind === 'aspen' ? CARTOON.bark.aspen : CARTOON.bark.color)} * ( 0.55 + 1.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) ), ${CARTOON.bark.flat.toFixed(2)} * uJGround2.w );` : ''}
   { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }
   // moss + damp darkening toward the root flare
   {
@@ -394,7 +403,7 @@ function makeBarkMaterial(src, uniforms, kind) {
 `,
     );
   };
-  mat.customProgramCacheKey = () => 'ow-bark' + (B && kind === 'aspen' ? '-aspen' : '');
+  mat.customProgramCacheKey = () => 'ow-bark' + ((B || JOURNEY) && kind === 'aspen' ? '-aspen' : '');
   return mat;
 }
 
