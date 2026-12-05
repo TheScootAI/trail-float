@@ -216,7 +216,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
       rows: [
         ['left stick ↑ ↓', 'speed: lean forward to go, back to brake or ride switch'],
         ['right stick ← →', 'steer'],
-        [`${L('a')} or ${L('rt')}`, 'jump: hold to load, let go as you hit a rock to bonk'],
+        [`${L('a')} or ${L('rt')}`, 'jump: tap to varial (Skyline); hold, let go on a rock to bonk'],
         [`hold ${L('rb')}`, 'look behind'],
         [L('lb'), 'taunt your friends (again: back to friendly)'],
         [L('x'), 'quick stop, step off the board (again or push on: back on)'],
@@ -233,7 +233,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['W S or ↑ ↓', 'lean forward / back: speed, brake, ride switch'],
         ['A D or ← →', 'carve left / right'],
         ['Shift', 'gentle lean'],
-        ['Space', 'jump: hold to load, let go as you hit a rock to bonk'],
+        ['Space', 'jump: tap to varial (Skyline); hold, let go on a rock to bonk'],
         ['hold B', 'look behind'],
         ['G', 'taunt your friends (again: back to friendly)'],
         ['X', 'quick stop, step off the board (again or push on: back on)'],
@@ -250,7 +250,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
       rows: [
         ['left thumb ↑ ↓', 'speed: up to go, down to brake or stick a landing'],
         ['right thumb ← →', 'steer'],
-        ['Jump button', 'hold to load, let go as you hit a rock to bonk'],
+        ['Jump button', 'tap to varial (Skyline); hold, let go on a rock to bonk'],
         ['❚❚ top right', 'pause and menu'],
         ['stand still', 'the rider steps off; push to go'],
         ['hold Look', 'look behind (the small buttons round Jump)'],

@@ -11,6 +11,7 @@ import { trailObstacles, trailDrops } from '../src/world/land.js';
 import { applyControls, varialOn } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { CAUSE_FACTOR, FALL_NAME, damageFor } from '../src/health.js';
+import { controlsHelp } from '../src/padnav.js';
 import { autopilotSteer, cruise, DT, MPH } from './helpers.mjs';
 
 const MPH10 = 10 / MPH;
@@ -285,4 +286,8 @@ test('a respawn stands the rider regular again, and a release during the spin do
   });
   assert.equal(twice.sim.varials, 1, 'one varial');
   assert.equal(twice.sim.stance, -1);
+});
+
+test('the Controls screen says a tap of jump is the varial (Skyline), on every device', () => {
+  for (const g of controlsHelp('ps', 'pad')) assert.ok(g.rows.some(([, what]) => /tap to varial \(Skyline\)/.test(what)), g.id);
 });
