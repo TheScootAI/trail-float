@@ -1087,3 +1087,10 @@ The Side trails entry's words, before two were cut:
 Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`).
 ): five: pond, kids camp, stone circle, Bigfoot's cave, bear; a find each, +200. `destplan.js`, `destinations.js`; `destinations.test`.
 ```
+
+## Moved (spreadmore)
+
+Moved out of CLAUDE.md word for word (Places):
+
+- Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
+- **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.

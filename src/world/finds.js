@@ -10,7 +10,7 @@
 // pickers already make (a cabin, a great lake's dock, a boulder garden, a trail split, a brush run, a ford, a steep drop,
 // a mountain's lookout, a long bridge, the side trail, the start), never by sampling the ground for a spot, so its id and
 // position are fixed: the same every ride, on every device. The owner: "don't put two findables behind the same cabin.
-// Want to spread things out more": one find a cabin, and no two more than a few hundred metres apart (SPOTS below). Nothing of the world moves for them: they are no collider, no ground, no obstacle. Only on the endless
+// Want to spread things out more": one find a cabin, and no two under 400 m apart (SPOTS below); then "The lime bumpers came way to close to the first found item. Need to space these finds out so it takes a while to find them all" (the main trail's are 920 m apart at the least). Nothing of the world moves for them: they are no collider, no ground, no obstacle. Only on the endless
 // trail (none on the Sidewinder course, in the tutorial's field or a trail-editor section, nor in a mushroom trip).
 
 import { baseTrailX, baseTrailDX, trailCabins, trailGreatLakes, trailLongBridges, trailSteepDrops, placeAt, trailObstacles, tutorialSigns, getCourse, tutorialField } from './land.js';
@@ -21,10 +21,11 @@ import { trailTrips } from './tripplan.js';
 import { PALETTE } from '../boardstyle.js';
 
 export const REACH = 1.5; // m (flat) from the board to a find that picks it up
-export const FIND_Z_MAX = 24000; // every find lies before this z (about 31 km of trail)
+export const FIND_Z_MAX = 38000; // every find lies before this z (about 49 km of trail)
 
 const HINTS = {
   start: 'Find it near the start',
+  early: 'Find it on the first stretch of trail',
   side: 'Find it on a side trail',
   cabin: 'Behind a cabin',
   lake: "By a great lake's dock",
@@ -41,47 +42,51 @@ export const findHint = (kind) => HINTS[kind] || 'Out on the trail';
 
 // [kind, which, part, colour name, z]: `which` names the anchor (see anchor() below); z is about where it lies (the find is
 // laid out from its anchor only when the board comes within LAY_AHEAD of that: no picker runs ahead of the ride for it).
-// The two at the start come first, then the side trail's five, then 25 along the main trail, 900 m apart on average and
-// never under 470 m, one per cabin, the kinds mixed (never the same twice running), bumper and guard alternating.
+// The owner (2026-12-12): "The lime bumpers came way to close to the first found item. Need to space these finds out so it
+// takes a while to find them all". Order: the start rail guard (about 200 m in), the first bumper well after it (about 800 m,
+// on the main trail), the side trail's two, then 28 along the main trail, 1.2 km apart on average and never under 920 m
+// (but across a mushroom trip), one per cabin, the kinds mixed (never the same twice running), guard and bumper alternating.
 const SPOTS = [
+  // The five destinations (sidetrailplan.js sideDestFinds) hold a colour each: per destination the same-part row nearest it
+  // is dropped and its colour goes to the row that had the destination's (so the late rows stand: no long gaps).
   ['start', 0, 'rail', 'Orange', 190],
-  ['start', 1, 'bumper', 'Lime', 196],
+  ['early', 0, 'bumper', 'Lime', 805],
   ['side', 0, 'rail', 'Teal', 889],
-  ['side', 1, 'bumper', 'Pink', 919],
-  ['side', 2, 'rail', 'Mint', 947],
-  ['side', 3, 'bumper', 'Sky', 978],
-  ['side', 4, 'rail', 'Purple', 1011],
-  ['steep', 3, 'bumper', 'Coral', 1723],
-  ['lake', 7, 'rail', 'Blue', 3589],
-  ['splitpre', 2, 'bumper', 'Yellow', 4994],
-  ['cabin', '11L', 'rail', 'Red', 5714],
-  ['brush', 1, 'bumper', 'Mint', 6668],
-  ['lookout', 14, 'rail', 'Sky', 7276],
-  ['splitpre', 3, 'bumper', 'Plum', 8088],
-  ['cabin', '17L', 'rail', 'Copper', 8829],
-  ['lake', 19, 'bumper', 'Blue', 9828],
-  ['lookout', 20, 'rail', 'Forest', 10398],
-  ['steep', 21, 'bumper', 'Sand', 11076],
-  ['cabin', '23L', 'rail', 'Pink', 11982],
-  ['steep', 24, 'bumper', 'Orange', 12906],
-  ['lookout', 26, 'rail', 'Yellow', 13523],
-  ['ford', 27, 'bumper', 'Graphite', 14080],
-  ['lake', 31, 'rail', 'Plum', 16074],
-  ['splitpre', 8, 'bumper', 'Teal', 17418],
-  ['cabin', '35L', 'rail', 'Graphite', 18209],
-  ['bridge', '36b', 'bumper', 'Red', 18830],
-  ['lookout', 38, 'rail', 'Lime', 19761],
-  ['gardenpre', 10, 'bumper', 'Copper', 20870],
-  ['cabin', '41L', 'rail', 'Sand', 21347],
-  ['lake', 43, 'bumper', 'Purple', 22310],
-  ['lookout', 44, 'rail', 'Coral', 22877],
-  ['steep', 45, 'bumper', 'Forest', 23540],
+  ['side', 1, 'bumper', 'Pink', 1011],
+  ['steep', 3, 'rail', 'Red', 1723],
+  ['lake', 7, 'bumper', 'Yellow', 3589],
+  ['splitpre', 2, 'rail', 'Blue', 4994],
+  ['steep', 11, 'bumper', 'Graphite', 6123],
+  // ['lookout', 14, 'rail', 'Sky', 7276], (dropped: the nearest guard row to dest:pond (Lime rail))
+  // ['gardenpre', 4, 'bumper', 'Coral', 8408], (dropped: the nearest bumper row to dest:camp (Orange bumper), 94 m from it)
+  ['lake', 19, 'rail', 'Purple', 9828], // (Purple, not Forest: Forest guards are dest:bigfoot's)
+  ['ford', 21, 'bumper', 'Sand', 10941],
+  // ['cabin', '23L', 'rail', 'Copper', 11982], (dropped: the nearest guard row to dest:stones (Graphite rail), 213 m from it)
+  ['steep', 24, 'bumper', 'Teal', 12906],
+  ['ford', 27, 'rail', 'Pink', 14080],
+  ['lake', 31, 'bumper', 'Mint', 16074],
+  // ['splitpre', 8, 'rail', 'Purple', 17418], (dropped: the nearest guard row to dest:bigfoot (Forest rail))
+  ['brush', 4, 'bumper', 'Plum', 18574],
+  ['lookout', 38, 'rail', 'Yellow', 19761],
+  // ['steep', 40, 'bumper', 'Orange', 21163], (dropped: the nearest bumper row to dest:bear (Red bumper))
+  ['lake', 43, 'rail', 'Copper', 22310], // (Copper, not Graphite: Graphite guards are dest:stones')
+  ['ford', 45, 'bumper', 'Blue', 23401],
+  ['cabin', '47L', 'rail', 'Mint', 24443],
+  ['steep', 49, 'bumper', 'Copper', 25567],
+  ['splitpre', 12, 'rail', 'Sand', 26890],
+  ['lake', 55, 'bumper', 'Coral', 28551], // (Coral, not Red: Red bumpers are dest:bear's)
+  ['splitpre', 14, 'rail', 'Plum', 29928],
+  ['bridge', '60b', 'bumper', 'Sky', 31297],
+  ['ford', 63, 'rail', 'Coral', 32780],
+  ['cabin', '65L', 'bumper', 'Forest', 33789],
+  ['lookout', 68, 'rail', 'Sky', 35367], // (Sky, not Lime: Lime guards are dest:pond's)
+  ['steep', 70, 'bumper', 'Purple', 36788],
 ];
 
-const START_AT = [188, 196]; // trail parameter of the two at the start (about 200 m of trail in), slid off rocks and signs
+const START_AT = [188, 800]; // trail parameter of the start rail guard (about 200 m of trail in) and of the first bumper (about 800 m in), slid off rocks and signs
 const START_D = [0.35, -0.35]; // m to the side of the centre line: on the tread, one each side
-const SIDE_U = [17.5, 55.5, 89, 127.5, 165]; // m along the side trail (187.5 m long): the five as far apart as its rocks and ledges allow (33.5 m at the least)
-const SIDE_D = [0.22, -0.22, 0.22, -0.22, 0.22]; // m off its line: on the tread (its half width is 0.45)
+const SIDE_U = [17.5, 165]; // m along the side trail (187.5 m long): its two as far apart as it allows (147.5 m)
+const SIDE_D = [0.22, -0.22]; // m off its line: on the tread (its half width is 0.45)
 const CABIN_BACK = 5.2; // m behind a cabin's middle (its back wall is 2.3 m behind; trees keep 8 m off)
 const CABIN_SIDE = 2.2; // m to either side of its middle
 const DOCK_BACK = 1.6; // m back from a dock's foot toward the trail
@@ -105,10 +110,11 @@ function slide(s, ok) {
 
 function anchor(kind, which, i, zHint) {
   switch (kind) {
-    case 'start': {
-      const obs = trailObstacles(100, 320);
+    case 'start':
+    case 'early': { // (the first bumper: the main trail about 800 m in, in plain sight)
+      const obs = trailObstacles(kind === 'start' ? 100 : 700, kind === 'start' ? 320 : 940);
       const signs = tutorialSigns();
-      const s = slide(START_AT[i], (s) => obs.every((o) => Math.abs(o.z - s) > 3) && signs.every((g) => Math.abs(g.z - s) > 3));
+      const s = slide(START_AT[kind === 'start' ? i : 1], (s) => obs.every((o) => Math.abs(o.z - s) > 3) && signs.every((g) => Math.abs(g.z - s) > 3));
       return { ...onTrail(s, START_D[i]), s };
     }
     case 'side': {

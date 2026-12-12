@@ -309,8 +309,8 @@ Nothing laid out stands on the tread (`q.onTread`) or the dirt path.
 
 **Getting there**: within 0.8 of the clearing's radius (`sceneAt`), not falling: `Stoke.arrived(id)` pays
 `ARRIVE_POINTS` 200 once a ride, toast "Found the pond  +200" (`main.js` `stepStoke`). The side trail's x10 distance is
-paid as on trail 0. **The find** (`sideDestFinds`, `finds.js` `addFinds`): at the end of the dirt path; it replaces the
-SPOTS find of the same colour and part (`stoke.md` "Destinations replace five SPOTS rows").
+paid as on trail 0. **The find** (`sideDestFinds`, `finds.js` `addFinds`): at the end of the dirt path; the same-part
+SPOTS row nearest it is dropped and the colours shuffled so each stays one find (`stoke.md` "Destinations").
 
 **The signs**: each fork's SIDE TRAIL sign names the place and how far along the tread (`face: 'sidetrail:<id>:<km>'`,
 painted lazily in `signs.js`): "SIDE TRAIL / THE POND 0.3 KM / FLOWERS · WILDLIFE".

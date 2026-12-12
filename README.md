@@ -189,10 +189,10 @@ feature end to end. The number pops when it grows and each gain is named beside 
 A fall costs a tenth of this ride's points (at most 250 a fall). The pause screen shows this ride's
 points and miles, the lifetime miles on this device and your best ride.
 
-**Finds**: rail guards and bumpers lying on the trail, each a colour for the Workshop. Two lie about
-200 m in; the rest are spread out along the trail, at least 400 m apart (five down the side trail; one behind
-each cabin; by a great lake's dock, at a mountain lookout, before a boulder garden or a trail split, at the foot of a
-steep drop, past a brush run or a ford, by a long bridge), out to about 31 km. Ride over one to
+**Finds**: rail guards and bumpers lying on the trail, each a colour for the Workshop. A rail guard lies about
+200 m in, a bumper about 800 m in, two more down the first side trail; the rest are spread out along the main trail,
+at least 900 m apart (one behind each cabin; by a great lake's dock, at a mountain lookout, before a boulder garden or a
+trail split, at the foot of a steep drop, past a brush run or a ford, by a long bridge), out to about 48 km. Ride over one to
 pick it up (a faint column of its colour marks it from a distance).
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (full by 30 mph);
