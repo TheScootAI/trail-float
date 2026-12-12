@@ -35,7 +35,7 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
   the ride) and its lines are decoded one at a time into an 8 MB LRU; the service worker stores a file only when the game
   fetches it (no precache), so a sprite costs its own download and those bytes. What the cap still bounds: that download,
   and the whole-decode fallback for a sprite whose cut will not decode (56 kbps: 3,000,000 B is about 430 s, about 82 MB
-  of float32 at 48 kHz). Largest now: Gent 2,104,360, Michelle 2,071,446 (about 130 s of speech each left).
+  of float32 at 48 kHz). Largest now (after the 2026-12-12 re-record, which left the superseded Suno segments in the files unused): Gent 2,459,102, Michelle 2,412,474, Rootbeer 2,247,719 (about 75 s of speech left in Gent's).
 - **The tutorial's lines** are not chatter events: `src/tutorial.js` `TUTORIAL_VOICE` (key, speaker, event, words) is
   the table, `tools/voices.mjs` appends it to Michelle's and Pixie's scripts, `main.js` `tutVoice` says them (a beat's
   line as it begins, a card's over the stopped game, the "again" lines after a miss or a fall; one at a time, cut off
@@ -286,11 +286,11 @@ always kind.
   everyone else gently, always has trail mix ("mostly extra chocolate"), practical advice in few words ("Wiggle your
   toes, my man"). Nothing else about him is ours to make up.
 - **Gent** (visiting from England, shown these trails by Rootbeer and HowLau; "old chap", "old bean", "dear boy").
-  Posh, theatrical, delighted by everything American: gummy bears, cowboys, sunshine. Tea, standards (he irons his
+  Posh, theatrical, delighted by everything American: burritos, cowboys, sunshine. Tea, standards (he irons his
   socks), an old horse at home, letters to England. Translates trail slang into Queen's English ("do proceed with
   vigour"). Polite even when alarmed.
 - **Michelle** (upbeat, quick, competitive). The one who organises the ride and keeps count of everything: bonks,
-  bets, Rootbeer's controlled dismounts. Always has gummy bears. **Pixie's older cousin** ("little cousin"): proud of
+  bets, Rootbeer's controlled dismounts. Always wants burritos after the ride. **Pixie's older cousin** ("little cousin"): proud of
   her, teases her. A standing taco bet with the Mannequin.
 - **Pixie** (the youngest, newest to the board; giggles, "silly", "speedy"). Michelle's little cousin, copies
   everything she does, "especially the falling". Asks a hundred questions and loves every answer. Purple is her
@@ -310,7 +310,7 @@ always kind.
   nobody knows if he is joking (not in any line yet).
 
 Running gags to reuse: Rootbeer's puns and "controlled dismounts"; Gent meeting American things; Trooper giving in;
-Bolt's percentages; Michelle's gummy bears and her count; the Mannequin's empty pockets and his "dude"; Ranger's
+Bolt's percentages; Michelle's burritos after the ride and her count; the Mannequin's empty pockets and his "dude"; Ranger's
 knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
 
 ### The rules, as generalised
@@ -374,7 +374,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   none. The real game loop in a browser was not run for this batch (the path from `chatter.update` to `Sound.say`
   and `hud.say` did not change).
 - **Not verified**: nobody has heard any of it. Not the voices beside each character's older lines (six of the nine
-  speak their first 22 lines in a Suno voice and these in their ElevenLabs one: `docs/voices.md`), not the acting,
+  spoke their first 22 lines in a Suno voice, re-recorded in their ElevenLabs one on 2026-12-12: `docs/voices.md`), not the acting,
   not whether a joke lands, not three lines the transcription heard differently (below). Decoding of the nine
   longer sprites was checked with ffprobe and in headless Chromium, not in Safari.
 
@@ -388,7 +388,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
 14. (Pixie, Michelle) Pixie: Michelle! Am I getting better at this? / Michelle: So much better, little cousin. / Pixie: I copy everything you do! / Michelle: Even the falling? / Pixie: Especially the falling!
 15. (Mannequin, Michelle) Mannequin: Bet you a taco I bonk more than you today. / Michelle: A taco? Make it two, hotshot. / Mannequin: Whoa. High stakes, dude. / Michelle: I am already counting. You are losing.
 16. (Michelle, Trooper) Michelle: Trooper, do you ever smile? / Trooper: Smiling is not in my specifications. / Michelle: Come on. Not even a little? / Trooper: A little. Do not tell the others.
-17. (Michelle, Gent) Michelle: Gent, want a gummy bear? / Gent: A bear? Made of gum? How extraordinary. / Michelle: Just try one. Trust me. / Gent: Good heavens. I shall need the whole bag.
+17. (Michelle, Gent) Michelle: Gent, burrito after the ride? My treat. / Gent: A burrito? Is that a sort of sandwich? / Michelle: Just try one. Trust me. / Gent: Good heavens. I shall need a second one.
 18. (Michelle, Rootbeer) Michelle: I am keeping count of your controlled dismounts. / Rootbeer: Oh yeah? What is the score, buddy? / Michelle: You do not wanna know. / Rootbeer: Then it stays a mystery. Perfect.
 19. (Bolt, Michelle) Bolt: Michelle! Your riding is ninety eight percent awesome! / Michelle: Only ninety eight? What about the other two? / Bolt: Reserved for when you teach me that carve! / Michelle: Deal. Lesson one: bend your knees.
 20. (Michelle, Ranger) Michelle: Ranger, how long have you been riding trails? / Ranger: Since before that board of yours was invented. / Michelle: Any wisdom for me? / Ranger: Look where you wanna go. Works for most things.
@@ -422,7 +422,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
 48. (Mannequin, Gent, HowLau) Mannequin: Gent, dude, teach me some British. / Gent: Very well. Repeat after me. Jolly good. / Mannequin: Jolly good, bro. / HowLau: So close, my man. / Gent: We shall work on it.
 49. (Gent, Ranger, HowLau) Gent: Ranger, what does one do if one meets a bear? / Ranger: Stay calm. Back away slow. / HowLau: Or just ride faster than your friends. / Gent: I do not care for that plan. / Ranger: He is joking, partner. Mostly.
 50. (Pixie, Bolt, Trooper) Pixie: Robot race! Who is faster? / Bolt: Me! Probably! Maybe! / Trooper: I am faster. But this is not a race. / Pixie: That is what a slow robot would say! / Trooper: I heard that.
-51. (Mannequin, Michelle, Pixie) Mannequin: Okay, snack check. What did everybody bring? / Michelle: Gummy bears. Obviously. / Pixie: I brought cookies shaped like stars! / Mannequin: I brought nothing, dudes. Please share. / Michelle: Every single time.
+51. (Mannequin, Michelle, Pixie) Mannequin: Okay, snack check. What did everybody bring? / Michelle: Burritos. Obviously. / Pixie: I brought cookies shaped like stars! / Mannequin: I brought nothing, dudes. Please share. / Michelle: Every single time.
 52. (Rootbeer, Ranger, Trooper) Rootbeer: Nice day for it, huh? / Ranger: Cannot complain, partner. / Trooper: I can complain. I choose not to. / Rootbeer: That is the spirit, buddy.
 53. (Bolt, Michelle, Rootbeer) Bolt: Group status check! Is everyone having fun? / Michelle: So much fun over here! / Rootbeer: Living the dream, buddy. / Bolt: Fun levels confirmed! Carry on!
 
