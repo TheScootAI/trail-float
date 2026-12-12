@@ -303,7 +303,7 @@ Details: `pop-in.md`.
 Details: `menu.md`.
 
 ### Start at (checkpoints)
-(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time."; "I need side trails as selectable starting points to test them.") `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
+(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time."; "I need side trails as selectable starting points to test them."; "if I click on the name it should show me a list of all the short cuts I can just scroll through and select the one I want.") `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
 Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`), never a mushroom field ("you should never start there."). Then "Should picking the mushroom checkpoint by hand stay allowed? - Yes".
 Details: `checkpoints.md`.
 

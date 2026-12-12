@@ -125,6 +125,23 @@ export function startFor(kind, n = 0, home = 0) {
   return { s: Math.max(home, s), at, n };
 }
 
+/**
+ * Every checkpoint the Start at list shows (the owner: "if I click on the name it should show me a list of all the short cuts I can just scroll
+ * through and select the one I want"): [{ id, label, count }] for each kind with a list, `count` the first LIST_MAX beyond `home` (each found
+ * lazily, as Next does). The picks are { kind: id, n: 0 .. count - 1 }.
+ */
+export const LIST_MAX = 12;
+export function startList(home = 0, max = LIST_MAX) {
+  const out = [];
+  for (const k of KINDS) {
+    if (!k.list) continue;
+    let count = 0;
+    while (count < max && startFor(k.id, count, home)) count++;
+    if (count) out.push({ id: k.id, label: k.label, count });
+  }
+  return out;
+}
+
 /** How many of each kind a random start picks among: the first few along the trail (each found lazily, as Next does). */
 export const RANDOM_N = 5;
 /**

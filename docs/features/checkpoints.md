@@ -138,3 +138,7 @@ The owner: "I need side trails as selectable starting points to test them." Two 
 (every side trail, `trailSideTrails`) and **Destination trail** (those with a `dest`, the long ones that end at a clearing with a
 find). Each starts on the main trail `LEAD` (80 m) before the fork (`a`); the SIDE TRAIL sign stands 10 m before the fork, so you
 turn in yourself. Random can draw them too. `sideTrailInfo` gained `dest` (the destination id or null).
+
+## The list (2026-12-12)
+
+The owner: "For selecting a starting point, if I click on the name it should show me a list of all the short cuts I can just scroll through and select the one I want." Tapping the name in Start at opens `#startSheet` (`index.html`, `main.js` `openStartList`): a scrolling sheet, a row per kind with a button per checkpoint (`startList(home)` in `checkpoints.js`, the first `LIST_MAX` 12 of each, found lazily), Start and Random on top; the current pick is highlighted and scrolled to. Esc, the x or a tap outside closes it. The arrows still step through the kinds and the `›|` button the next of a kind. Not checked here: the look on a phone, a controller on the sheet (it has no pad focus yet).

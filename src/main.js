@@ -78,7 +78,7 @@ import { Rescue } from './world/rescue.js';
 import { RideOver } from './rideover.js';
 import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
-import { formatStart, nextOccurrence, parseStart, randomStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
+import { formatStart, nextOccurrence, parseStart, randomStart, startFor, startList, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, parseFriends, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 import { BEATS, HELP, TUT, PLAY, playgroundAt, playgroundSpot, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
 
@@ -2013,7 +2013,43 @@ async function boot() {
   }
   document.getElementById('startPrev').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, -1), n: 0 }));
   document.getElementById('startNext').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
-  document.getElementById('startKind').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
+  // The name opens the whole list (the owner: "if I click on the name it should show me a list of all the short cuts I can just scroll through and select the one I want"): ‹ › still step through the kinds.
+  const startSheet = document.getElementById('startSheet');
+  function closeStartList() { startSheet.hidden = true; }
+  function openStartList() {
+    if (respawning || (state !== 'menu' && state !== 'paused')) return;
+    const body = document.getElementById('startSheetBody');
+    body.textContent = '';
+    const chip = (text, pick, on) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      if (on) b.classList.add('sel');
+      b.addEventListener('click', () => { closeStartList(); pickStart(pick); });
+      return b;
+    };
+    const row = (label, chips) => {
+      const r = document.createElement('div');
+      r.className = 'ss-row';
+      const l = document.createElement('span');
+      l.textContent = label;
+      r.append(l, ...chips);
+      body.append(r);
+    };
+    row('Ride', [chip('Start', { kind: 'start', n: 0 }, startPick.kind === 'start'), chip('Random', { kind: 'random', n: 0 }, startPick.kind === 'random')]);
+    for (const k of startList(homeS)) {
+      const chips = [];
+      for (let n = 0; n < k.count; n++) chips.push(chip(String(n + 1), { kind: k.id, n }, startPick.kind === k.id && startPick.n === n));
+      row(k.label, chips);
+    }
+    startSheet.hidden = false;
+    const cur = body.querySelector('button.sel');
+    if (cur) cur.scrollIntoView({ block: 'center' });
+  }
+  document.getElementById('startKind').addEventListener('click', openStartList);
+  document.getElementById('startSheetClose').addEventListener('click', closeStartList);
+  startSheet.addEventListener('click', (e) => { if (e.target === startSheet) closeStartList(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !startSheet.hidden) { closeStartList(); e.stopPropagation(); } }, true);
   document.getElementById('startMore').addEventListener('click', () => pickStart(startPick.kind === 'random' ? { kind: 'random', n: 0 } : { kind: startPick.kind, n: nextOccurrence(startPick.kind, startPick.n, homeS) }));
   // The time of day: the light is built into the shaders at boot (timeofday.js), so a change reloads.
   for (const b of document.querySelectorAll('#timePick button[data-time]')) {

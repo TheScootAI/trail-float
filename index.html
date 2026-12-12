@@ -327,6 +327,17 @@
       #volume::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); border: 2px solid var(--accent); }
       #volume:focus { outline: none; }
       #volOut { flex: 0 0 3.2em; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+      /* the Start at list: every checkpoint, scrolled (the name opens it) */
+      #startSheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(6, 9, 7, 0.78); }
+      #startSheet[hidden] { display: none; }
+      #startSheet .ss-box { width: min(560px, 100%); max-height: min(520px, 100%); display: flex; flex-direction: column; border-radius: 16px; background: rgba(18, 26, 20, 0.97); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink); text-align: left; }
+      #startSheet .ss-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 16px; font-weight: 700; }
+      #startSheet .ss-head button { min-width: 44px; min-height: 44px; font-size: 22px; background: none; border: 0; color: var(--ink); cursor: pointer; }
+      #startSheetBody { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 12px 12px; }
+      #startSheet .ss-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+      #startSheet .ss-row > span { flex: 0 0 100%; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+      #startSheet .ss-row button { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--glass); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+      #startSheet .ss-row button.sel { background: var(--accent); color: #1a1408; border-color: transparent; }
       #startPick #startKind { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       #startPick #startMore { letter-spacing: 0; font-weight: 700; } /* \u203a| : skip on to the next of this kind (it was a word, Next, that read like the step button) */
       /* a phone held sideways: the settings' labels beside their buttons, not over them (a fifth group, Start at, made a third row) */
@@ -649,7 +660,7 @@
             <div class="grp"><span class="lbl">Controls</span><div class="seg" id="controlsPick"><button data-c="redwood" title="The same controls as Skyline, with a top speed of 25 mph: no nosedive.">Redwood (Easy)</button><button data-c="skyline" title="Full speed: pushback at 22 mph, nosedive from 30.">Skyline (Advanced)</button><button id="controlsInfo" class="aux info" aria-label="Show the controls" title="Every control: controller, keyboard and touch">i</button></div></div>
             <div class="grp"><span class="lbl">Detail</span><div class="seg" id="quality"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div></div>
             <!-- start at a checkpoint (checkpoints.js): the kind with arrows, Next for the next one along the trail -->
-            <div class="grp"><span class="lbl">Start at</span><div class="seg" id="startPick"><button id="startPrev" class="aux arr" aria-label="Previous checkpoint kind">&lsaquo;</button><button id="startKind" title="Start a little before a trail feature, to try that part of the trail">Start</button><button id="startNext" class="aux arr" aria-label="Next checkpoint kind">&rsaquo;</button><button id="startMore" class="aux arr" aria-label="Next one of these along the trail" title="The next one of these along the trail" hidden>&rsaquo;|</button></div></div>
+            <div class="grp"><span class="lbl">Start at</span><div class="seg" id="startPick"><button id="startPrev" class="aux arr" aria-label="Previous checkpoint kind">&lsaquo;</button><button id="startKind" title="Pick a starting point from the list: a little before a trail feature, to try that part of the trail">Start</button><button id="startNext" class="aux arr" aria-label="Next checkpoint kind">&rsaquo;</button><button id="startMore" class="aux arr" aria-label="Next one of these along the trail" title="The next one of these along the trail" hidden>&rsaquo;|</button></div></div>
             <!-- time of day (timeofday.js); FPS and Full screen share its line -->
             <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" data-tag="Easy" title="The forest by day. The easy ride.">Day</button><button data-time="sunset" data-tag="Harder" title="Golden hour: a low sun, long shadows, tougher visibility. The harder ride.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
             <!-- master volume (volume.js, audio.js setVolume; the owner: "Need a volume slider in settings."): drag, arrows, or a controller's left / right on it -->
@@ -718,6 +729,7 @@
         if (skip) document.documentElement.classList.add('tf-go');
       })();
     </script>
+    <div id="startSheet" hidden role="dialog" aria-label="Start at"><div class="ss-box"><div class="ss-head"><span>Start at</span><button type="button" id="startSheetClose" aria-label="Close">&times;</button></div><div id="startSheetBody"></div></div></div>
     <div id="launch" class="overlay">
       <h1>Trail <em>Float</em></h1>
       <div class="turn" role="note"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="ph" x="14" y="5" width="20" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M40 14 a18 18 0 0 1 0 20 M40 34 l-1 -7 M40 34 l-7 -1" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Turn your phone sideways for the best ride</span></div>

@@ -141,3 +141,15 @@ test('Random never starts at a mushroom field (the owner: "you should never star
     assert.ok(d && randomOk(d) && d.kind !== 'trip');
   }
 });
+
+test('the Start at list: every kind with a list, each with its first checkpoints, all startable', async () => {
+  const { startList, LIST_MAX } = await import('../src/checkpoints.js');
+  const list = startList(0);
+  assert.ok(list.length >= 15, 'most kinds have some');
+  for (const k of list) {
+    assert.ok(k.count >= 1 && k.count <= LIST_MAX, k.id);
+    assert.ok(startFor(k.id, k.count - 1, 0), `${k.id} last`);
+  }
+  assert.ok(list.some((k) => k.id === 'side') && list.some((k) => k.id === 'dest'), 'side and destination trails are on it');
+  assert.ok(!list.some((k) => k.id === 'start' || k.id === 'random'));
+});
