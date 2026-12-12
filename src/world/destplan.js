@@ -48,7 +48,7 @@ const seedOf = (id) => [...id].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt
  * Where scene q's find lies, in local (a, b): at the end of the dirt path in from the trail (the path runs from the line,
  * local (0, off), to here).
  */
-const SPOT = { pond: [0, 4.6], camp: [3.2, 4.2], stones: [0.6, 1.4], bigfoot: [0.4, -2.6], bear: [2.2, -0.6] };
+const SPOT = { pond: [0, 6.2], camp: [3.2, 4.2], stones: [0.6, 1.4], bigfoot: [0.4, -2.6], bear: [2.2, -0.6] };
 /** The find's spot of scene q: { x, z } (world). */
 export function sceneSpot(q) {
   const [a, b] = SPOT[q.id] || [0, 0];
