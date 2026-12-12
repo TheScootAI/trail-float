@@ -1046,3 +1046,10 @@ As they were before `memwins.js` joined them (CLAUDE.md now lists it in both):
 Moved out of CLAUDE.md word for word (Quick facts):
 
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
+
+## Moved (spreadmore)
+
+Moved out of CLAUDE.md word for word (Places):
+
+- Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
+- **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.

@@ -3,7 +3,8 @@
 // and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the
 // side trails.  Maybe behind a cabin and what not as well."; then "you can make 2 standard colors available to start for
 // both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so
-// people see you can find them."
+// people see you can find them."; then (2026-12-12) "The lime bumpers came way to close to the first found item. Need to
+// space these finds out so it takes a while to find them all".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -23,7 +24,7 @@ import { autopilotSteer, cruise, DT, MPH } from './helpers.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const finds = layAll();
 
-test('one find for every locked colour of each part (2 starters each), the two at the start first, ids unique', () => {
+test('one find for every locked colour of each part (2 starters each), the start guard then the first bumper first, ids unique', () => {
   assert.deepEqual(STARTERS, ['#141518', '#f2f2ee']);
   assert.ok(STARTERS.includes(DEFAULT_STYLE.bumper), 'the default bumper is a starter');
   assert.equal(PALETTE.length, 18);
@@ -34,55 +35,72 @@ test('one find for every locked colour of each part (2 starters each), the two a
     assert.deepEqual(mine, [...LOCKABLE].sort(), `${part}: one find for each locked colour`);
   }
   assert.equal(new Set(finds.map((f) => f.id)).size, finds.length);
-  assert.deepEqual(finds.slice(0, 2).map((f) => [f.kind, f.part]), [['start', 'rail'], ['start', 'bumper']]);
+  assert.deepEqual(finds.slice(0, 2).map((f) => [f.kind, f.part]), [['start', 'rail'], ['early', 'bumper']]);
   for (const f of finds) assert.equal(f.gone, false, `${f.id}: its anchor is there`);
   const kinds = {};
   for (const f of finds) kinds[f.kind] = (kinds[f.kind] || 0) + 1;
-  assert.deepEqual(kinds, { start: 2, side: 5, steep: 4, lake: 4, splitpre: 3, cabin: 5, brush: 1, lookout: 5, ford: 1, bridge: 1, gardenpre: 1 });
+  assert.deepEqual(kinds, { start: 1, early: 1, side: 2, steep: 6, lake: 5, splitpre: 4, cabin: 3, brush: 1, lookout: 3, ford: 4, bridge: 1, gardenpre: 1 });
 });
 
 test('stable: the same ids, colours and places every time (pinned)', () => {
   const pin = finds.map((f) => `${f.id} ${f.name} ${f.x.toFixed(1)} ${f.z.toFixed(1)}`);
-  assert.deepEqual(pin.slice(0, 4), ['start:0:rail Orange 32.7 188.1', 'start:1:bumper Lime 28.7 195.8', 'side:0:rail Teal 45.5 888.7', 'side:1:bumper Pink 44.1 918.5']);
-  assert.equal(pin[10], 'cabin:11L:rail Red -16.0 5713.5');
+  assert.deepEqual(pin.slice(0, 4), ['start:0:rail Orange 32.7 188.1', 'early:0:bumper Lime -35.2 805.1', 'side:0:rail Teal 45.5 888.7', 'side:1:bumper Pink 41.4 1011.1']);
+  assert.equal(pin[12], 'cabin:23L:rail Copper 6.4 11981.9');
   for (const f of finds) assert.ok(Math.abs(f.z - f.zHint) < 3, `${f.id}: lies ${f.z.toFixed(1)}, its hint says ${f.zHint}`);
   assert.ok(finds.every((f) => f.z < FIND_Z_MAX));
 });
 
-test('spread out (the owner: "don\'t put two findables behind the same cabin. Want to spread things out more"): one find a cabin, 400 m apart but the start pair and the side trail\'s five, a colour once a part', () => {
+test('spread out (the owner: "Need to space these finds out so it takes a while to find them all"; "don\'t put two findables behind the same cabin"): the guard 200 m in, the first bumper far from it, two on the side trail, the main trail\'s 900 m apart', () => {
   const cabins = finds.filter((f) => f.kind === 'cabin').map((f) => f.which.replace(/[LR]$/, ''));
   assert.equal(new Set(cabins).size, cabins.length, `two finds at one cabin: ${cabins}`);
-  assert.equal(cabins.length, 5);
-  const group = (f) => (f.kind === 'start' ? 'start' : f.kind === 'side' ? 'side' : f.id);
+  assert.equal(cabins.length, 3);
+  const group = (f) => (f.kind === 'side' ? 'side' : f.id);
   for (let a = 0; a < finds.length; a++) {
     for (let b = a + 1; b < finds.length; b++) {
       const p = finds[a];
       const q = finds[b];
-      if (group(p) === group(q)) continue; // the start pair; the side trail's five
+      if (group(p) === group(q)) continue; // the side trail's two
+      if ([p, q].some((f) => f.kind === 'side') && [p, q].some((f) => f.kind === 'early')) continue; // the side trail leaves the main trail by the first bumper
       assert.ok(Math.abs(p.z - q.z) >= 400 && Math.hypot(p.x - q.x, p.z - q.z) >= 400, `${p.id} (${p.z.toFixed(0)}) and ${q.id} (${q.z.toFixed(0)}) are under 400 m apart`);
     }
   }
+  // the start pair: the guard 200 m in, the bumper well after it on the main trail (not the side trail)
+  const [guard, bumper] = finds;
+  assert.ok(guard.z > 150 && guard.z < 260, `the start guard at ${guard.z.toFixed(0)}`);
+  assert.equal(bumper.kind, 'early');
+  assert.ok(bumper.z - guard.z >= 500, `the first bumper is ${(bumper.z - guard.z).toFixed(0)} m past the guard`);
+  assert.ok(bumper.z > 600 && bumper.z < 1000, `the first bumper at ${bumper.z.toFixed(0)}`);
+  assert.ok(Math.abs(nearestTrail(bumper.x, bumper.z, {}).d) < TRAIL_HALF_WIDTH, 'on the main trail\'s tread');
+  assert.equal(sideTrailAt(bumper.x, bumper.z, 6, {}), null, 'not on the side trail');
+  // the side trail: two, far apart along it
   const sd = finds.filter((f) => f.kind === 'side');
-  for (let i = 1; i < sd.length; i++) assert.ok(sd[i].u - sd[i - 1].u > 33, 'the side trail\'s five are spaced out along it');
-  const main = finds.filter((f) => f.kind !== 'start' && f.kind !== 'side');
-  assert.equal(main.length, 25);
+  assert.equal(sd.length, 2);
+  assert.ok(sd[1].u - sd[0].u > 140, 'the side trail\'s two are spaced out along it');
+  // the main trail
+  const main = finds.filter((f) => f.kind !== 'start' && f.kind !== 'side' && f.kind !== 'early');
+  assert.equal(main.length, 28);
+  const trips = trailTrips(0, FIND_Z_MAX + 2000);
+  assert.ok(main[0].z - bumper.z >= 900, 'the first main-trail find is 900 m past the first bumper');
   for (let i = 1; i < main.length; i++) {
     assert.notEqual(main[i].kind, main[i - 1].kind, `${main[i].id} follows one of its kind`);
     assert.notEqual(main[i].part, main[i - 1].part, `${main[i].id}: guard and bumper alternate`);
     assert.notEqual(main[i].name, main[i - 1].name, `${main[i].id}: the same colour twice running`);
-    assert.ok(main[i].z - main[i - 1].z < 2200, 'no stretch of trail wider than 2.2 km without one (but the mushroom trip\'s)');
+    const gap = main[i].z - main[i - 1].z;
+    assert.ok(gap >= 900, `${main[i].id} is ${gap.toFixed(0)} m from ${main[i - 1].id}`);
+    const across = trips.some((t) => t.a0 > main[i - 1].z && t.e0 < main[i].z);
+    assert.ok(gap < (across ? 2600 : 1700), `${main[i].id}: ${gap.toFixed(0)} m of trail without one`);
   }
-  assert.ok(main.at(-1).z > 23000 && main[0].z < 2000);
+  assert.ok(main.at(-1).z > 35000 && main.at(-1).z < FIND_Z_MAX && main[0].z < 2000);
   for (const part of ['rail', 'bumper']) {
     const names = finds.filter((f) => f.part === part).map((f) => f.name);
     assert.equal(new Set(names).size, names.length, `${part}: a colour found twice`);
   }
 });
 
-test('the two at the start: about 200 m in, on the tread, in plain sight, clear of the first rocks and the tutorial signs', () => {
+test('the start guard: about 200 m in, on the tread, in plain sight, clear of the first rocks and the tutorial signs', () => {
   const obs = trailObstacles(100, 320);
   const signs = tutorialSigns();
-  for (const f of finds.slice(0, 2)) {
+  for (const f of finds.slice(0, 1)) {
     const nt = nearestTrail(f.x, f.z, {});
     const m = trailLength(0, nt.s);
     assert.ok(m > 150 && m < 260, `${f.id}: ${m.toFixed(0)} m of trail in`);
@@ -103,7 +121,7 @@ test('every find can be reached: on a tread, or on open level ground by one (a c
     if (f.kind === 'side') {
       const a = sideTrailAt(f.x, f.z, 1, {});
       assert.ok(a && Math.abs(a.d) < a.trail.half, `${f.id}: on the side trail's tread`);
-    } else if (['start', 'lookout', 'bridge', 'gardenpre', 'splitpre', 'steep', 'brush', 'ford'].includes(f.kind)) {
+    } else if (['start', 'lookout', 'early', 'bridge', 'gardenpre', 'splitpre', 'steep', 'brush', 'ford'].includes(f.kind)) {
       assert.ok(Math.abs(nt.d) < TRAIL_HALF_WIDTH, `${f.id}: ${nt.d.toFixed(2)} m off the centre line`);
     } else assert.ok(Math.abs(nt.d) < 25, `${f.id}: ${nt.d.toFixed(1)} m from the trail`);
   }
@@ -120,7 +138,7 @@ test('none in a mushroom trip; none on the Sidewinder course or in the tutorial 
   assert.equal(await probe(`import { setTutorialField } from './src/world/land.js'; import { tutorialFieldDef } from './src/tutorial.js'; setTutorialField(tutorialFieldDef()); const F = await import('./src/world/finds.js'); console.log(F.findsOn())`), 'false');
 });
 
-test('picked up within REACH by riding: the autopilot from the trailhead takes both at the start; a rider down the side trail takes its five', () => {
+test('picked up within REACH by riding: the autopilot from the trailhead takes the guard at the start; a rider down the side trail takes its two', () => {
   assert.equal(REACH, 1.5);
   // the trailhead: the game's own backdrop autopilot
   const sim = new BoardSim([], 0);
@@ -130,7 +148,7 @@ test('picked up within REACH by riding: the autopilot from the trailhead takes b
     const f = findAt(sim.x, sim.z, (q) => got.has(q.id));
     if (f) got.add(f.id);
   }
-  assert.deepEqual([...got], ['start:0:rail', 'start:1:bumper']);
+  assert.deepEqual([...got], ['start:0:rail']);
   // the side trail, ridden down its line from the top (as tests/sidetrail.test.mjs's follower, slowly)
   const tr = trailSideTrails(0, 4000)[0];
   const p = {};
@@ -179,7 +197,8 @@ test('unlocks: starters and the Rider colour always open; a saved pick not found
   // hints for the Workshop
   assert.equal(hintFor('rail', '#ff7a1a'), 'Find it near the start');
   assert.equal(hintFor('bumper', '#ff4fa3'), 'Find it on a side trail');
-  assert.equal(findFor('rail', '#d42a2a').hint, 'Behind a cabin');
+  assert.equal(findFor('rail', '#b8693d').hint, 'Behind a cabin');
+  assert.equal(hintFor('bumper', '#8fdc2a'), 'Find it on the first stretch of trail');
 });
 
 test('anything can add a find (a destination scene): at a trail z and offset, or a world point', () => {

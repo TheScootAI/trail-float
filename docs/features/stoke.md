@@ -4,6 +4,7 @@ The owner asked: "How can we add some game elements to this now?  Like points fo
 Then: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."
 Then: "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end".
 Then (spread): "don't put two findables behind the same cabin. Want to spread things out more".
+Then (2026-12-12): "The lime bumpers came way to close to the first found item. Need to space these finds out so it takes a while to find them all".
 
 Code: `src/stoke.js` (pure: the points, the odometer, `readFrame`), `src/world/finds.js` (pure: where each find lies, its id,
 colour and hint), `src/world/findmeshes.js` (draws them), `src/boardstyle.js` (starters, unlocks, the gating), `main.js`
@@ -98,55 +99,61 @@ faint additive column of its colour 2.6 m tall that reads from down the trail. A
 
 **Where**: laid from the place records the pickers already make, never by sampling the ground for a spot; laid out only
 as the board comes within `LAY_AHEAD` 700 m of its z (the boulder gardens' chain costs a second if run ahead of the ride).
-None in a mushroom trip (tested), none on the Sidewinder course, the tutorial field or a section. They run to z 23,540
-(about 31 km of trail). The owner: "don't put two findables behind the same cabin. Want to spread things out more": **one
-find a cabin**, and no two finds within 400 m of each other anywhere (tested; the table's smallest gap is 477 m) except the
-two at the start (196 vs 188) and the side trail's five. After those, 25 along the main trail, 900 m apart on average,
-the kinds mixed (never the same twice running), bumper and guard alternating, no colour twice in a part. Where the world
-has nothing to stand at (the mushroom trip at z 2360 to 3527 and the Sidewinder's downhill at about 4200 to 5200) the gap
-is longer, 2 km at the most.
+None in a mushroom trip (tested), none on the Sidewinder course, the tutorial field or a section. They run to z 36,788
+(about 48 km of trail; `FIND_Z_MAX` 38,000). The owner: "don't put two findables behind the same cabin. Want to spread things
+out more": **one find a cabin**, and no two finds within 400 m of each other anywhere (tested) except the side trail's two
+(and the first bumper against them: the side trail leaves the main trail by it). Then (2026-12-12): "The lime bumpers came
+way to close to the first found item. Need to space these finds out so it takes a while to find them all": the start guard
+(Orange, z 188) is alone at the start; the first bumper (Lime, kind `early`, z 805, 617 m on, on the main trail) is the
+second find in plain sight, the side trail keeps two (Teal and Pink, 147.5 m apart along it), and 28 lie along the main
+trail, **at least 924 m apart** (tested: 900), 1.2 km on average, the kinds mixed (never the same twice running), bumper
+and guard alternating, no colour twice in a part. The first is 918 m past Lime. Where the world has nothing to stand at (the
+mushroom trips at z 2360, 14840, 27320, 39800 and the Sidewinder's downhill) the gap is longer: 2 km at the most. A far find
+costs no more to lay than a near one (steep 60 ms at z 25,000+, cabin 34 ms, ford 6 ms, the rest cached with their place
+records; a split, garden or brush anchor looks 400 m either side of its z).
 
 | # | id | part | colour | kind | z | km of trail | the Workshop's hint |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `start:0:rail` | rail guards | Orange | start | 188 | 0.2 | Find it near the start |
-| 2 | `start:1:bumper` | bumpers | Lime | start | 196 | 0.2 | Find it near the start |
+| 2 | `early:0:bumper` | bumpers | Lime | early | 805 | 0.9 | Find it on the first stretch of trail |
 | 3 | `side:0:rail` | rail guards | Teal | side | 889 | 1.0 | Find it on a side trail |
-| 4 | `side:1:bumper` | bumpers | Pink | side | 919 | 1.1 | Find it on a side trail |
-| 5 | `side:2:rail` | rail guards | Mint | side | 947 | 1.2 | Find it on a side trail |
-| 6 | `side:3:bumper` | bumpers | Sky | side | 978 | 1.2 | Find it on a side trail |
-| 7 | `side:4:rail` | rail guards | Purple | side | 1011 | 1.4 | Find it on a side trail |
-| 8 | `steep:3:bumper` | bumpers | Coral | steep | 1723 | 2.3 | At the foot of a steep drop |
-| 9 | `lake:7:rail` | rail guards | Blue | lake | 3589 | 4.7 | By a great lake's dock |
-| 10 | `splitpre:2:bumper` | bumpers | Yellow | splitpre | 4994 | 6.6 | Before a trail split |
-| 11 | `cabin:11L:rail` | rail guards | Red | cabin | 5714 | 7.8 | Behind a cabin |
-| 12 | `brush:1:bumper` | bumpers | Mint | brush | 6668 | 9.2 | After a run of tall brush |
-| 13 | `lookout:14:rail` | rail guards | Sky | lookout | 7276 | 9.4 | At a mountain lookout |
-| 14 | `splitpre:3:bumper` | bumpers | Plum | splitpre | 8088 | 10.6 | Before a trail split |
-| 15 | `cabin:17L:rail` | rail guards | Copper | cabin | 8829 | 11.5 | Behind a cabin |
-| 16 | `lake:19:bumper` | bumpers | Blue | lake | 9828 | 12.6 | By a great lake's dock |
-| 17 | `lookout:20:rail` | rail guards | Forest | lookout | 10398 | 13.7 | At a mountain lookout |
-| 18 | `steep:21:bumper` | bumpers | Sand | steep | 11076 | 13.5 | At the foot of a steep drop |
-| 19 | `cabin:23L:rail` | rail guards | Pink | cabin | 11982 | 14.9 | Behind a cabin |
-| 20 | `steep:24:bumper` | bumpers | Orange | steep | 12906 | 16.2 | At the foot of a steep drop |
-| 21 | `lookout:26:rail` | rail guards | Yellow | lookout | 13523 | 18.0 | At a mountain lookout |
-| 22 | `ford:27:bumper` | bumpers | Graphite | ford | 14080 | 18.3 | Past a stream ford |
-| 23 | `lake:31:rail` | rail guards | Plum | lake | 16074 | 22.3 | By a great lake's dock |
-| 24 | `splitpre:8:bumper` | bumpers | Teal | splitpre | 17418 | 24.2 | Before a trail split |
-| 25 | `cabin:35L:rail` | rail guards | Graphite | cabin | 18209 | 24.8 | Behind a cabin |
-| 26 | `bridge:36b:bumper` | bumpers | Red | bridge | 18830 | 24.8 | By a long bridge |
-| 27 | `lookout:38:rail` | rail guards | Lime | lookout | 19761 | 27.4 | At a mountain lookout |
-| 28 | `gardenpre:10:bumper` | bumpers | Copper | gardenpre | 20870 | 26.7 | Before a boulder garden |
-| 29 | `cabin:41L:rail` | rail guards | Sand | cabin | 21347 | 29.8 | Behind a cabin |
-| 30 | `lake:43:bumper` | bumpers | Purple | lake | 22310 | 27.8 | By a great lake's dock |
-| 31 | `lookout:44:rail` | rail guards | Coral | lookout | 22877 | 30.2 | At a mountain lookout |
-| 32 | `steep:45:bumper` | bumpers | Forest | steep | 23540 | 32.0 | At the foot of a steep drop |
+| 4 | `side:1:bumper` | bumpers | Pink | side | 1011 | 1.4 | Find it on a side trail |
+| 5 | `steep:3:rail` | rail guards | Red | steep | 1723 | 2.3 | At the foot of a steep drop |
+| 6 | `lake:7:bumper` | bumpers | Yellow | lake | 3589 | 4.6 | By a great lake's dock |
+| 7 | `splitpre:2:rail` | rail guards | Blue | splitpre | 4994 | 6.6 | Before a trail split |
+| 8 | `steep:11:bumper` | bumpers | Graphite | steep | 6123 | 7.9 | At the foot of a steep drop |
+| 9 | `lookout:14:rail` | rail guards | Sky | lookout | 7276 | 9.4 | At a mountain lookout |
+| 10 | `gardenpre:4:bumper` | bumpers | Coral | gardenpre | 8408 | 10.6 | Before a boulder garden |
+| 11 | `lake:19:rail` | rail guards | Forest | lake | 9828 | 12.6 | By a great lake's dock |
+| 12 | `ford:21:bumper` | bumpers | Sand | ford | 10941 | 15.2 | Past a stream ford |
+| 13 | `cabin:23L:rail` | rail guards | Copper | cabin | 11982 | 15.0 | Behind a cabin |
+| 14 | `steep:24:bumper` | bumpers | Teal | steep | 12906 | 16.2 | At the foot of a steep drop |
+| 15 | `ford:27:rail` | rail guards | Pink | ford | 14080 | 18.3 | Past a stream ford |
+| 16 | `lake:31:bumper` | bumpers | Mint | lake | 16074 | 22.3 | By a great lake's dock |
+| 17 | `splitpre:8:rail` | rail guards | Purple | splitpre | 17418 | 23.9 | Before a trail split |
+| 18 | `brush:4:bumper` | bumpers | Plum | brush | 18574 | 25.5 | After a run of tall brush |
+| 19 | `lookout:38:rail` | rail guards | Yellow | lookout | 19761 | 27.5 | At a mountain lookout |
+| 20 | `steep:40:bumper` | bumpers | Orange | steep | 21163 | 28.4 | At the foot of a steep drop |
+| 21 | `lake:43:rail` | rail guards | Graphite | lake | 22310 | 27.6 | By a great lake's dock |
+| 22 | `ford:45:bumper` | bumpers | Blue | ford | 23401 | 30.5 | Past a stream ford |
+| 23 | `cabin:47L:rail` | rail guards | Mint | cabin | 24443 | 32.0 | Behind a cabin |
+| 24 | `steep:49:bumper` | bumpers | Copper | steep | 25567 | 31.5 | At the foot of a steep drop |
+| 25 | `splitpre:12:rail` | rail guards | Sand | splitpre | 26890 | 37.8 | Before a trail split |
+| 26 | `lake:55:bumper` | bumpers | Red | lake | 28551 | 39.2 | By a great lake's dock |
+| 27 | `splitpre:14:rail` | rail guards | Plum | splitpre | 29928 | 42.3 | Before a trail split |
+| 28 | `bridge:60b:bumper` | bumpers | Sky | bridge | 31297 | 41.3 | By a long bridge |
+| 29 | `ford:63:rail` | rail guards | Coral | ford | 32780 | 44.0 | Past a stream ford |
+| 30 | `cabin:65L:bumper` | bumpers | Forest | cabin | 33789 | 42.7 | Behind a cabin |
+| 31 | `lookout:68:rail` | rail guards | Lime | lookout | 35367 | 45.4 | At a mountain lookout |
+| 32 | `steep:70:bumper` | bumpers | Purple | steep | 36788 | 48.1 | At the foot of a steep drop |
 
 - **start**: about 200 m of trail in, on the tread 0.35 m either side of the centre line, slid forward off the first rocks
-  and tutorial signs (never dropped). The autopilot from the trailhead picks both up.
-- **side**: on the side trail's tread (0.22 m off its line; its half width is 0.45) at 17.5 / 55.5 / 89 / 127.5 / 165 m
-  of its 187.5 m (`SIDE_U`: the five as far apart as its rocks and ledges allow, 33.5 m at the least), slid along it off rocks (1.6 m) and ledges (4 m). The edges' boulders and trees start 0.3 m off the tread, so
+  and tutorial signs (never dropped). The autopilot from the trailhead picks the guard up. The first bumper (`early`) is the
+  same at about 800 m of trail (`START_AT`), on the tread 0.35 m to the side.
+- **side**: on the side trail's tread (0.22 m off its line; its half width is 0.45) at 17.5 and 165 m
+  of its 187.5 m (`SIDE_U`: its two as far apart as it allows, 147.5 m), slid along it off rocks (1.6 m) and ledges (4 m). The edges' boulders and trees start 0.3 m off the tread, so
   "1 to 2 m off the line" would have put them in the brush: on the tread, any line down it passes within reach. A
-  follower ridden down it at 4 mph picks all five up.
+  follower ridden down it at 4 mph picks both up.
 - **cabin**: 5.2 m behind its middle (its back wall is 2.3 m), 2.2 m to its left (one find a cabin): in its cleared yard (no tree within 8 m of its middle
   ), about 18 m from the trail, ridden round to.
 - **lake**: a great lake's dock foot, 1.6 m back toward the trail and 1.4 m along the shore.
