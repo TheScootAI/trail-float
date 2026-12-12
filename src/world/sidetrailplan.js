@@ -397,6 +397,12 @@ export function sceneClear(x, z) {
   const q = sceneNear(x, z, 10);
   return q ? Math.hypot(x - q.x, z - q.z) - q.r : Infinity;
 }
+/** True inside a clearing whose ground is a bare yard (the kids camp, Bigfoot's): groundcover.js grows no plants there. */
+export function sceneBare(x, z) {
+  if (away(z)) return false;
+  const q = sceneNear(x, z, 0);
+  return !!q && (q.id === 'camp' || q.id === 'bigfoot');
+}
 /** Every destination clearing with z in [z0, z1) (destplan.js, the tests). */
 export function sideScenes(z0, z1, out = []) {
   if (away(z0, z1)) return out;

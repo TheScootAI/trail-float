@@ -22,7 +22,6 @@ export const DESTS = Object.freeze({
   bigfoot: { name: "Bigfoot's cave", sign: ['BIGFOOT CAVE', 'DO NOT FEED'], find: { kind: 'guard', color: 'Forest', hint: "At Bigfoot's cave, down a side trail" } },
   bear: { name: "the bear's den", sign: ['BEAR DEN', 'GIVE HIM SPACE'], find: { kind: 'bumper', color: 'Red', hint: "At the bear's den, down a side trail" } },
 });
-export const ARRIVE_POINTS = 200; // stoke.js: once a ride, for riding into a destination's clearing
 export const SPUR_HALF = 0.55; // m: half width of the dirt path from the trail into a clearing (to the find)
 export const ARRIVE_IN = 0.8; // share of a clearing's radius from its middle that counts as arrived
 

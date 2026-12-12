@@ -39,6 +39,7 @@ export const SKILL_POINTS = Object.freeze({ log: 250, seesaw: 200, skinny: 200, 
 export const SKILL_DEFAULT = 100; // a kind not in the table (an editor section's)
 export const SKILL_NAMES = Object.freeze({ log: 'log ride', seesaw: 'seesaw', skinny: 'skinny', drop: 'ladder drop', beam: 'beam', beamShort: 'beam', wave: 'wave' });
 export const SKILL_END = 1.2; // m from each end of the timber that the pass must reach (in at one end, out at the other)
+export const ARRIVE_POINTS = 200; // riding into a destination's clearing at the far end of a long side trail, once a ride (world/destplan.js)
 export const SKILL_GAP = 0.4; // s off the timber (a hop over a wave's hump, a wobble) before the pass is over
 
 /** The ground covered on one line, as merged intervals: cover(a, b) says how much of [a, b] is new. */
@@ -96,7 +97,8 @@ export class Stoke {
   /** A fresh ride: points and this ride's distances start again. */
   newRide() {
     this.points = 0;
-    this.byKind = { distance: 0, side: 0, bonk: 0, landing: 0, berm: 0, skill: 0 };
+    this.byKind = { distance: 0, side: 0, bonk: 0, landing: 0, berm: 0, skill: 0, arrive: 0 };
+    this.arrivedAt = new Set(); // the destinations reached this ride (each pays ARRIVE_POINTS once)
     this.frac = 0; // distance points not yet whole
     this.rideM = 0; // m ridden this ride (the odometer's, any direction)
     this.sideM = 0; // ... of it on a side trail
@@ -118,6 +120,17 @@ export class Stoke {
   _add(kind, n) {
     this.points += n;
     this.byKind[kind] += n;
+  }
+
+  /**
+   * The board rode into destination `id`'s clearing (main.js: sidetrailplan.js sceneAt), not falling: ARRIVE_POINTS the
+   * first time this ride, 0 after (back and forth in it, or a fall and a restart there, pays no more).
+   */
+  arrived(id) {
+    if (this.arrivedAt.has(id)) return 0;
+    this.arrivedAt.add(id);
+    this._add('arrive', ARRIVE_POINTS);
+    return ARRIVE_POINTS;
   }
 
   /** A bonk (main.js onPop: quality > 0.3): its points. tier 'bonk' | 'big' | 'max'. */

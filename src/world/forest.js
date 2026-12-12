@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { sideTreesIn, sideBoulders, sideEdgeSolids } from './sidetrailplan.js';
+import { sideTreesIn, sideBoulders, sideEdgeSolids, sceneClear } from './sidetrailplan.js';
 import { tutorialFieldCover, hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, sectionTreesIn, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
@@ -567,6 +567,8 @@ ${UNPREMULTIPLY_GLSL}`);
       if (pi === undefined) continue;
       trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - (this.protos[pi].kind === 'bush' ? 0.08 : 0.12) * tr.scale, z: tr.z, rot: tr.yaw, scale: tr.scale, pi, tint: 0.9 + 0.2 * tr.u, hue: 0.5 });
     }
+    // a destination's clearing (sidetrailplan.js sideScene) is open: a forest tree standing in it goes (dropped, never moved; Infinity away from all)
+    if (sceneClear(x0 + CELL / 2, z0 + CELL / 2) < CELL) trees = trees.filter((t) => sceneClear(t.x, t.z) > 0.5);
     // the trees and bushes lining a side trail (sidetrailplan.js "the edges": none away from one, so every other cell is as it was);
     // a forest tree standing in one of them, or in one of its boulders or logs, goes (dropped, never moved)
     const edge = sideTreesIn(x0 - 4, z0 - 4, x0 + CELL + 4, z0 + CELL + 4);
