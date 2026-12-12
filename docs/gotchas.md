@@ -232,3 +232,12 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
 - **Never put a time limit on a download** (a 30 s give-up killed the page on a phone): `texturesReady()` waits while files arrive and fails only when `downloads.idle` and something is missing. Test loading with a throttled connection (CDP `Network.emulateNetworkConditions`).
 
 4. Frame counts in `__tf` scripts: `docs/threejs.md` ("renderer.info"; `info.reset()` first).
+
+## One NaN blacks out the whole frame (2026-12-12)
+
+The post chain's bloom spreads a single NaN pixel over the screen: the frame goes black, the HUD stays. Two seen
+while adding the destinations: an animal whose `id` was a string (`'pond:0'`: wildlife.js hashes its coat's shade
+and critters.js its pose from `a.id`, so it must be a number), and an instance scaled to 0 (three.js divides an
+instance's normal by its scale: park a hidden instance out of sight instead). To find one, scan every attribute,
+`instanceMatrix` and `instanceColor` in the scene for non-finite numbers from a `shotset.cjs` script; hiding groups
+one at a time (`.visible = false`) narrows it.

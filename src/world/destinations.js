@@ -447,9 +447,8 @@ export class Destinations {
         // now and then a fish jumps: a short arc out of the pool and back in
         const T = 5.5;
         const u = ((t + r.ph * 2) % T) / 0.9;
-        if (u > 1) _s.setScalar(0);
-        else _s.set(0.12, 0.12, 0.34);
-        const y = b.water + 0.5 * Math.sin(Math.min(1, u) * Math.PI) - 0.05;
+        _s.set(0.12, 0.12, 0.34); // (never a zero scale: three.js divides an instance's normal by it, and one NaN pixel blacks out the frame through bloom)
+        const y = u > 1 ? b.water - 3 : b.water + 0.5 * Math.sin(u * Math.PI) - 0.05; // (between jumps it waits under the pond's floor)
         const along = (u - 0.5) * 0.8;
         _q.setFromEuler(_e.set(-Math.cos(Math.min(1, u) * Math.PI) * 0.9, r.yaw, 0, 'YXZ'));
         _m.compose(_p.set(r.x + Math.sin(r.yaw) * along, y, r.z + Math.cos(r.yaw) * along), _q, _s);

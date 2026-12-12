@@ -189,10 +189,12 @@ test('wildlife: the animals that live there stay home and idle, never alert, nev
       const ph = (k / (60 * 40)) * Math.PI * 4;
       const me = { x: q.x + Math.sin(ph) * q.r * 0.7, z: q.z + Math.cos(ph) * 3, v: 8, yaw: 0 };
       f.step(1 / 60, [me]);
-      for (const a of f.residents.values()) {
+      for (const [id, a] of f.residents) {
         seen++;
         assert.equal(a.state, 'idle', `${q.id}: a ${a.species} went ${a.state}`);
-        const h = home.get(a.id);
+        // (a number: wildlife.js hashes its coat's shade and critters.js its pose from it; a name gave NaN, and one NaN pixel blacked out the frame)
+        assert.ok(Number.isFinite(a.id) && [a.x, a.z, a.yaw, a.head, a.look, a.up].every(Number.isFinite), `${q.id}: a ${a.species}'s numbers`);
+        const h = home.get(id);
         assert.ok(Math.hypot(a.x - h.x, a.z - h.z) < h.wander + 1.5, `${q.id}: a ${a.species} ${Math.hypot(a.x - h.x, a.z - h.z).toFixed(1)} m from home`);
       }
     }

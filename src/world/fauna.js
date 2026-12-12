@@ -480,7 +480,7 @@ export class Fauna {
     for (const q of sideScenes(me.z - this.range, me.z + this.range)) {
       for (const s of sceneLayout(q).animals) {
         if (this.residents.has(s.id) || Math.abs(s.z - me.z) > this.range) continue;
-        const a = this._make({ ...s, side: 1, cx: s.x, cz: s.z, r: 16, alt: 14, dir: 1 }, { alarm: -1 });
+        const a = this._make({ ...s, id: 4e9 + (s.seed >>> 0), side: 1, cx: s.x, cz: s.z, r: 16, alt: 14, dir: 1 }, { alarm: -1 }); // (an animal's id is a number: its pose and its coat's shade are hashed from it; the map keeps the name)
         a.resident = true;
         a.wander = s.wander;
         a.rank = 0;
