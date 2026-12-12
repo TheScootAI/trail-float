@@ -76,125 +76,26 @@ pair of the five worst. Software GL: 3 to 25 s a step, so 12 s of riding is 4 to
   thinning (`uEye`): up-sun trees stand high above the trail there, so more of them are in the
   thinning zone. No single event over 3300 px, edges of long shadows narrowing; before, the
   forest's hard pops reached 17,000.
-- **After** (same runs): all changed pixels per metre ridden, before -> after
+- **After** (px per metre ridden, `?popfar=0` -> default on one server, so each pair is a real A/B; the sunset forest
+column's "before" is from the other checkout and only indicative):
 
-  | | before | after | what is left |
-  | --- | --- | --- | --- |
-  | Low, sunset, forest | 4578 | 87 | 65 of it the far casters thinning (`uEye`) |
-  | Low, day, forest | 2576 | 23 | terrain tile swaps, a first-step forest rebuild |
-  | High, sunset, forest | 2567 | 6 | |
-  | High, day, forest | 2839 | 10 | terrain tile swaps |
-  | Low, sunset, meadow | 1101 | 221 | animals 62 (they move: not pop), thinning 58, forest 86 |
-  | Low, day, meadow | 551 | 84 | animals 28, forest 49 |
-  | High, day, meadow | 296 | 50 | animals 33 |
-
-  What is left is spread thin: no event over 2000 px (it was 65,000). Terrain tile swaps
-  (no geomorphing) are now the largest real pop by day, a few hundred pixels at a time.
-- **Cost** (z 680, solo, software GL; draw calls and triangles with the shadow pass): 
-
-  | | before | after |
-  | --- | --- | --- |
-  | Low, day | 187 calls, 1.14M (0.37M shadow) | 189, 1.21M (0.42M) |
-  | Low, sunset | 187, 1.14M | 189, 1.32M (0.53M shadow) |
-  | High, day | 214, 2.94M (1.03M shadow) | 214, 2.78M (0.85M) |
-  | High, sunset | 214, 2.94M | 214, 3.07M (1.14M shadow) |
-
-  Mean over the meter's runs (dense forest): Low sunset 1.08M to 1.29M (+19%), Low day 1.08 to
-  1.16 (+7%), High sunset 2.87 to 3.08 (+7%), High day 2.87 to 2.73 (-5%); draw calls +0 to +4.
-  Casters: Low day 106 to 192, Low sunset 106 to 289, High day 360 to 404, High sunset 360 to
-  646 (`forest.stats.shadow`; `stats.shadowFull` counts casters dropped for a full buffer: 0).
-  The LOD0 to LOD1 band costs about 23k colour triangles on Low (LOD0 is held to the same
-  distance as before; the mid LOD is drawn across the band). The shadow pass is depth only,
-  but phones are vertex-bound there. Lowering `shadowCap` below about 120 m to save it brings
-  the sliding back (see the cap above): thin the caster geometry (`shadowLeaves`) instead.
-  Medium and Ultra were not measured.
-- **Rules**: never hard-cut anything that shows: dither or shrink across a band, and put the
-  CPU's set change outside the band; pick shadow casters by where their shadow falls, not by
-  distance from the camera; casters enter beyond the end of the shadow fade; check day AND
-  sunset, Low AND High; a stage's update must run as often as the game runs it, or streaming
-  looks better than it is (the first version of the meter ran each once a step).
-- Not verified: how it feels on a phone, frame rate on a GPU, how the thinning far shadows read
-  while riding (stills cannot show motion; the meter says each step changes a few pixels).
-
-## Drawing in: the bushes (2026-12-12)
-
-The owner, dictated: "There are a lot of pushes that I can see drawing in and it makes me a bit nautious. they need to
-come in further out". Read as bushes ("pushes"), and as anything appearing or changing as you ride up to it.
-
-**The pop meter could not see it.** By then the set changes it measures were small (High, z 666 to 716: 27 px per
-metre ridden by day). What was left are the fades done in shaders by distance: a plant growing out of the ground at the
-edge of its range, a tree dithering from one level of detail into the next. They are the same in the meter's before
-and after pictures, so they never count there, yet they are what the eye sees drawing in.
-
-**`tools/fademeter.cjs`** measures them: the camera held still, one category's fade distances moved a metre nearer (as
-if each fading thing were a metre closer: an upper bound on what a metre of riding does), and the pixels that change
-(any channel over 10/255) counted, so the numbers are px per metre ridden on the pop meter's scale. Categories: each
-ground-cover kind (`uRange` scaled), the full mesh into the mid LOD and the mid LOD into the billboard, for small plants
-(under 10 m: bushes, the brush, saplings) and trees apart. Note: the first version counted "pixels mid-fade", which
-punishes a wider band; do not go back to it.
-
-**Ranked, before** (High, 844 x 390, px per metre ridden; Original style only, by the owner's word that only the
-default style matters for now):
-
-| fade | where (m) | day, z 380/660/1400 | sunset, same | the brush run, z 6400 + 660, day |
+| fade | forest, day, z 380/660/1400 | forest, sunset (indicative) | brush run, day | brush run, sunset |
 | --- | --- | --- | --- | --- |
-| bushes: full mesh into mid LOD | 6.7 to 11.5 | 616 | 164 | 5257 (13,171 in the brush alone) |
-| trees: mid LOD into billboard | 53 to 72 | 411 | 680 | 843 |
-| bushes: mid LOD into billboard | 22.4 to 36 | 355 | 484 | 931 |
-| grass clumps (scanned, `grass3d`) | 12.8 to 31.4 | 228 | 113 | 66 |
-| grass and flower cards | 25.6 to 62.7 | 150 | 109 | 41 |
-| ferns | 20.5 to 50.2 | 49 | 45 | 111 |
-| trees: full mesh into mid LOD | 15.3 to 24.5 | 47 | 114 | 1606 |
-| rocks, stumps, logs, branches | 32 to 94 | 0 to 6 | 0 | 0 to 3 |
+| bushes: full mesh into mid LOD (now 12.2 to 18 m) | 109 -> 372 | 164 -> 202 | 5257 -> 1219 | 4940 -> 1341 |
+| bushes: mid LOD into billboard (now 44 to 54 m) | 512 -> 180 | 484 -> 164 | 931 -> 340 | 916 -> 312 |
+| trees: mid LOD into billboard (unchanged) | 483 -> 465 | 680 -> 434 | 843 -> 823 | 1611 -> 708 |
+| trees: full mesh into mid LOD (unchanged) | 193 -> 199 | 114 -> 156 | 1606 -> 1677 | 2018 -> 1785 |
+| ground cover (unchanged) | 301 -> 293 | 267 -> 243 | 218 -> 217 | 181 -> 165 |
+| all | 1598 -> 1509 | 1709 -> 1199 | 8855 -> 4276 | 9666 -> 4311 |
 
-So the nearest and biggest fade on screen was the bushes': the small prototypes (`f = clamp(h / 16, 0.45, 1)`) changed
-their leaves from the full mesh to the mid LOD 7 to 11 m away and became billboards from 22 m. Through a brush run
-(chest-high bushes on both sides) that was 13,000 px per metre, 4% of the screen per metre ridden.
-
-**What was tried** (`?popfar=key:n,...`, z 6400 + 660, day; triangles of the colour pass, `tools/gpucost.cjs`, brush
-z 6450 / forest z 120):
-
-| | bushes full into mid | bushes mid into billboard | triangles |
-| --- | --- | --- | --- |
-| before (`?popfar=0`) | 5257 | 931 | 1.284M / 1.352M |
-| small plants' full mesh to 0.75 of lod0 | 1265 | 952 | 1.398M (+9%) / 1.384M (+2%) |
-| small plants' mid LOD to 0.75 of lod1 | 5143 | 343 | 1.410M (+10%) / 1.378M (+2%) |
-| both 0.75 / 1 | 1195 | 115 | 1.638M (+28%) / 1.461M (+8%) |
-| both 1 / 1 (as the trees) | 1403 | 129 | 1.739M (+35%) / 1.491M (+10%) |
-
-**Distance paid; widening was not shown to help.** Widening bands inward (the same meshes, each pixel changing over a
-longer stretch) did not lower the meter: with both bands twice as wide (and small plants at 0.6 / 0.75) the trees' full
-mesh into mid LOD went from 1364 to 3403 px per metre through the brush (z 6400 and 6500; the bushes' 10,335 only to
-6,049), and growing each ground-cover plant over 0.5 to 0.98 of its range instead of 0.8 to 0.98 took the scanned grass
-clumps from 86 to 295. A likely reason: the band then starts nearer, where things are big. But this meter cannot judge
-width: it counts pixels over a threshold, not how gently each changes, and those runs moved five knobs at once over 2 to
-4 samples. So width is untested rather than disproved; moving the handovers further out is what measurably helped.
-
-**Kept** (`quality.js` `FAR`, `treeLod`; `?popfar=0` the old recipe): a small plant keeps its full mesh to 0.75 of
-the preset's `lod0` and its mid LOD to 0.75 of `lod1` (was 0.45 of both): on High full meshes to 19.5 m (dithering
-over 12.2 to 18 m), billboards from 44 to 54 m. Every tree, band width and the ground cover as before (the band
-widths are numbers in `FAR`, so they can be tried from the URL; the ground cover's shader text is untouched, and
-`groundcover.js` `coverFadeBand` gives its band to the meter). `tests/popfar.test.mjs`: no band starts nearer than it did, none is a hard cut, the two never overlap,
-`?popfar=0` is the old recipe exactly.
-
-**After** (same runs, px per metre ridden; before -> after):
-
-| fade | day, z 380/660/1400 | sunset, same | brush run, day | brush run, sunset |
-| --- | --- | --- | --- | --- |
-| bushes: full mesh into mid LOD (now 12.2 to 18 m) | 616 -> 200 | 164 -> 202 | 5257 -> 1219 | 4940 -> 1341 |
-| bushes: mid LOD into billboard (now 44 to 54 m) | 355 -> 176 | 484 -> 164 | 931 -> 340 | 916 -> 312 |
-| trees: mid LOD into billboard (unchanged) | 411 -> 471 | 680 -> 434 | 843 -> 823 | 1611 -> 708 |
-| trees: full mesh into mid LOD (unchanged) | 47 -> 153 | 114 -> 156 | 1606 -> 1677 | 2018 -> 1785 |
-| ground cover (unchanged) | 427 -> 377 | 267 -> 243 | 218 -> 217 | 181 -> 165 |
-| all | 1856 -> 1377 | 1709 -> 1199 | 8855 -> 4276 | 9666 -> 4311 |
-
-The rows not touched move by up to a third from run to run: the meter's spread (it samples 9 frames; which trees
-stand in a band at those moments, and what a nearer bush now hides). The day "before" column is from a separate
-checkout of the build before (same numbers as `?popfar=0` within that spread); the brush columns are `?popfar=0`
-against the default on one server. The bushes' rows in the brush run and by day are well outside the spread (51 to 77% less; at sunset in the
-forest the full-mesh row did not move, 164 -> 202, within it); all of drawing-in by fades is about half in a brush run
-(proven: same server, A/B) and looks a quarter to a third less in the forest (not proven: the forest "before" is from
-the other checkout, and the untouched rows there moved as much as the total).
+Read honestly: **in a brush run** all of drawing-in by fades is half (the bushes' rows 64 to 77% less, well outside the
+meter's spread). **In the ordinary forest by day it is about the same in total (-6%)**: the bushes' billboard handover
+is two thirds less, but their full-mesh handover, now at 12 to 18 m, changes more pixels than it did at 7 to 11 m
+(109 -> 372; at 7 to 11 m most bushes beside a forest trail are below or beside the view, at 12 to 18 m they are in
+it). What did change everywhere is where it happens: nothing small now changes nearer than 12 m, nor turns into a
+billboard nearer than 44 m, which is what the owner asked ("they need to come in further out"). An earlier day column
+here (616 -> 200), taken against the other checkout, was wrong and is replaced by this A/B; the untouched rows move by
+up to a third between runs (9 frames sampled).
 
 **Cost** (`tools/gpucost.cjs`, High, 844 x 390, software GL; colour-pass triangles, `?popfar=0` -> default, the same
 by day and at sunset; the shadow pass is unchanged, the casters do not depend on the LODs):
