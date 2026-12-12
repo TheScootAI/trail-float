@@ -94,7 +94,7 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "I didn't feel like it was a lake. I thought it was just a river for a short stretch. Leave that as it is and add a new large lake to go around with the items" The small `lake` place stays as it was ("Leave that as it is"); the great lake is new, big enough to read as a lake, with things to ride past.
-- **Why the trail rides round its END**: the trail is `x = f(z)` and cannot circle anything, so it does what a shore path does at the end of a lake ("The honest limit", below).
+- **Why the trail rides round its END**: the trail is `x = f(z)` and cannot circle anything, so it does what a shore path does at the end of a lake ("The honest limit" in this doc).
 - **The size** (7.5 to 8 ha, every 6.24 km): reason not recorded (the owner asked for a lake that reads as a lake, not a river).
 
 ## Rules that must not break (moved from CLAUDE.md)

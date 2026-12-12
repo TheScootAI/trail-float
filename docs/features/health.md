@@ -9,7 +9,7 @@ the three rules in it (more falls, more damage; faster falls, more damage; the a
 
 - **The owner's intent**: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out."
 - **Damage scales with the fall's speed**; a 30 mph+ nosedive is never a knockout alone (the ambulance's 2026-12-01 rule).
-- **Healing**: our choice, the owner did not say (below, "Healing"); its rates: reason not recorded beyond that section.
+- **Healing**: our choice, the owner did not say (this doc, "Healing"); its rates: reason not recorded beyond that section.
 
 ## Rules that must not break
 

@@ -5,7 +5,7 @@ The owner, on a TV: "The text in the top left does not scale with screen size.  
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny." (on a TV).
-- **Why a CSS variable** (`--hud-scale`): one number scales everything, and a phone stays at 1x.
+- **`--hud-scale`**: 1x on phones, up to 2.5x at 4K (README); why one CSS variable rather than another way: reason not recorded.
 - **The 1080p pixel cap** for the TV's frame rate is an open question (`docs/next.md`).
 
 ## What it is

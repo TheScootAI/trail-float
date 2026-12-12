@@ -137,7 +137,7 @@ only draws the ones within 170 m.
 
 - **The owner's intent**: warning: "when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk"; the look: "make the trail signs look like hiking trail signs. Brown and white"; solid panels: "And if the rider hits a sign and not just the sign post they should go down."
 - **Tried and changed**: the tutorial signs were 6.5 m apart at first, then "have the signs be much further apart" and "spread out some more"; the first warning signs were yellow diamonds, replaced by brown and white park panels, enlarged from 0.75 x 1.05 m to 1.0 x 1.4 m because brown is hard to see at 28 m (measured).
-- **`SIGN_RADIUS` 16.5 m** follows the physics constants (how far ahead a rider needs to read it at speed); a sign spot slides, never dropped, so every bend that needs a warning keeps one.
+- **`SIGN_RADIUS` 16.5 m follows the physics constants; a sign spot slides, never dropped** (the rules in CLAUDE.md); 16.5 m because a bend the tyre cannot hold at pushback speed (22 mph) on 6 m/s^2 of grip (`A_LAT_TRAIL`) is tighter than a 16.1 m circle ("A sharp bend" in this doc).
 
 ## Rules that must not break (moved from CLAUDE.md)
 

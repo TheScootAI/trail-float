@@ -74,7 +74,9 @@ file and a rule's own home disagree, the rule's home (or `CLAUDE.md`) wins. Writ
 - **Deterministic pickers, place records**: places come from `land.js` `placeAt` / `PLACE_ORDER` (every 520 m) and the
   pickers (`brushplan.js`, `slowplan.js`, `skillplan.js`, `sidetrailplan.js`, `destplan.js`, `finds.js` ...): seeded,
   per cell, endless (`CellCache`), the same on every device and art style. Pickers read place records, never sample the
-  ground for a spot (`groundHeight` reads what they shape). Check every instance (all mountains, lakes, drops), not the
+  ground for a spot (`groundHeight` reads what they shape); the one recorded exception is the skills picker
+  (`skillplan.js`), which may sample the ground because nothing reads a feature back: a feature changes no ground, profile or other
+  record (`skills.md`). Check every instance (all mountains, lakes, drops), not the
   first. "Metres of trail" use `trailLength` / `trailAhead`, never `s + d` or z.
 - **The riding surface never steps** along the trail (`_advance` treats a step over `STEP_MAX` as a wall).
 - **Stream, use, drop** (the owner, 2026-12-03): fetch during the ride, prepare just before use, drop after; preparing

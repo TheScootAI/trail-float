@@ -63,8 +63,8 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
 
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
-- **The owner's intent**: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?" A climb, a reward at the top, a descent: variety of grade in a trail that was otherwise rolling. The legs: "one of those long boring sections is the ones around 1170M mark.  Those long straights down the hill."
-- **Why a ridge across the route**: the trail is `x = f(z)` (it cannot double back), so a mountain is a ridge the trail climbs in switchbacks, not a peak it circles; its slot is exactly `k * 520` because it fills a whole place slot.
+- **The owner's intent**: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?" The legs: "one of those long boring sections is the ones around 1170M mark.  Those long straights down the hill."
+- **A ridge across the route**, climbed in switchbacks (the trail is `x = f(z)` and cannot circle anything: `great-lakes.md` "The honest limit"); `s0 = k * 520` exactly, no jitter: it fills its slot.
 - **Tried and changed**: the long straight legs down were too plain (the owner's "1170M" quote): humps, rocks and roots went onto them ("Mountain legs", `straights.mjs --legs`).
 - **The numbers** (rise 29 to 45 m, two hairpins, one every sixth slot): reason not recorded beyond fitting the slot.
 

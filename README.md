@@ -474,7 +474,7 @@ which doc to read for which job); `docs/features/` has each feature's full write
 `docs/` the long versions, history and measurements; `docs/conventions.md` is how work is done here
 (and why), `docs/next.md` the open questions. `tools/docs_diff.mjs` checks a reshuffle of the
 guide lost nothing. `.claude/skills/` has `playtest`, `publish`, `add-scanned-asset`, `tune-ride`,
-`voices`, `merge-branch` and `brief-helper`. Scripts, each with `--help`:
+`voices`, `merge-branch` and `brief-helper`. Scripts (usage in each file's header; many take `--help`):
 
 | Script | What it does |
 | --- | --- |
@@ -487,6 +487,18 @@ guide lost nothing. `.claude/skills/` has `playtest`, `publish`, `add-scanned-as
 | `tools/wt-setup.sh` | ready a git worktree (node_modules, a free port) |
 | `tools/voice_add.mjs`, `tools/voices.mjs` | record and build voice lines (`append`: more lines for a sprite without rebuilding it) |
 | `tools/voice_levels.mjs` | each voice sprite's loudness into `voices.json` (`level`) |
+| `tools/voicelib.mjs`, `tools/voices_align_el.mjs`, `tools/voices_cut_gaps.mjs` | helpers for recording: an ElevenLabs take's prompt and `voices.json` merge; line timings from the transcript, or cut on the pauses |
+| `tools/destsearch.mjs <z0> <z1>` | where a destination side trail could go: junctions and bulges every rule lets stand |
+| `tools/straights.mjs` | the long straights (`--legs`: the mountains' legs) |
+| `tools/grades.mjs` | the steepest grades along the trail, by kind of feature |
+| `tools/tailride.mjs` | the autopilot down the trail with tail drag on: where it scrapes and falls |
+| `tools/battery_range.mjs <m/s>` | battery drain and range over the real trail |
+| `tools/sidewinder_profile.mjs` | what the Sidewinder GPX says (grades, turns) |
+| `tools/section_check.mjs <file>` | check an editor section without a browser (`--ride` rides it) |
+| `tools/docs_diff.mjs [ref]` | prove a reshuffle of `CLAUDE.md` lost no line or owner quote |
+| `tools/popmeter.cjs`, `tools/fademeter.cjs`, `tools/gpucost.cjs`, `tools/cpuframe.cjs`, `tools/cullcheck.cjs`, `tools/soundlevel.cjs`, `tools/imgdiff.mjs`, `tools/swim.cjs` | measuring (see Working on it, and `docs/measurements.md`) |
+| `tools/make-artifact.mjs`, `tools/sw-manifest.mjs`, `tools/make_icons.mjs` | the artifact build, the service worker's file list, the home-screen icons |
+| `tools/blender_server.py` | run inside Blender by `blender_up.sh`: the MCP add-on's socket server |
 
 `.claude/settings.json` registers two hooks: one installs dependencies when a cloud session starts,
 the other syntax-checks each edited file and runs the tests that cover it.

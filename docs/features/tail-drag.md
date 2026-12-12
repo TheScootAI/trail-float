@@ -17,7 +17,7 @@ on a device: there is no GPU, speaker or controller in the build environment.
 - **Then**: no turning with the tail down: "when your tail is dragging you should not be able to turn.  if you try a little it just won't turn and if you try a little harder then you will bail"; and loosened: "For the gran hill now I am tail dragging and then just falling.  Need to loosen up how long you can tail drag before falling a bit and check to make sure if i am pressing forward I am lifting the tail.  It could also just be a bit to steep, but want to check the first two things first" (`TAIL_RATE` 1 to 0.6, `TAIL_SLOW` 2 to 0.67, `TAIL_TURN_GRACE` 0.15 to 0.3 s, `TAIL_TURN_TIME` 0.25 to 0.4 s, `TAIL_TURN_COMMIT`: pushing forward is committing).
 - **The player only** (`sim.tailDrag`): the friends are bit for bit as before, so the feature cannot make them fall.
 - **The quick stop's slam locks steering too**: the owner's answer, "Should the quick-stop slam lock steering? - Yes" (`decisions.md`).
-- **Why the numbers**: the onset and lock values were tuned by measured rides (below, "Loosened"); the 37% threshold is where the board's tail meets flat ground (`TAIL_TOUCH`, measured from the board model).
+- **Why the numbers**: the onset and lock values were tuned by measured rides (this doc, "Loosened"); the 37% threshold is where the board's tail meets flat ground (`TAIL_TOUCH`, measured from the board model).
 
 ## How it works
 

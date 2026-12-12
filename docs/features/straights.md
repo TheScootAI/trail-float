@@ -11,7 +11,7 @@ Code: `land.js` "Straights" (`straightLake`, `shoreStraight`, `shoreLift`, `shor
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "there are a few long stretches that are straight and kinda boring" then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few"
-- **How the straights were found**: measured, not assumed (below): only the great lakes' shores (and later the mountain legs) are long and straight; the ordinary wander is never straight.
+- **How the straights were found**: measured, not assumed (in this doc): only the great lakes' shores (and later the mountain legs) are long and straight; the ordinary wander is never straight.
 - **The bends waited** on the owner (bending a shore moves a great lake's plan, dock finds and pinned hashes); they were built on 2026-12-12 ("Shore bends").
 
 ## What is straight (measured, not assumed)

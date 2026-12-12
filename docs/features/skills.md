@@ -273,7 +273,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see." (at the side they were hard to see); then "Hitting the skill obstacles from the side should result in a bail."; "If you go off an obstacle without pressing jump you should fall"; "This obstacle should let you go off the end. Right now if you go over it and jump off the end it acts like you went off the side and you bail." (only the sides count as a drop-off).
-- **Why the picker may sample the ground** (unlike the steep drops'): nothing else reads its output while placing.
+- **Why the picker may sample the ground** (unlike the steep drops'): nothing reads a feature back (a feature changes no `groundHeight`, profile, rock or `treeDensity` record).
 - **Why `DROP_FALL_H` 0.25 m**: measured on the split beams: 0.2 m makes everything fall, 0.3 m almost nothing. Redwood keeps the drop-off fall (open question, `docs/next.md`).
 - **Friends ride round** (`SKIRT`): reason not recorded.
 

@@ -84,9 +84,9 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
 
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
-- **The owner's intent**: "Some more things like a tv tower, etc as well": tall built things seen from afar, so the ride has places to recognise.
-- **Why one per free half slot** (`LANDMARK_PERIOD` 260 m): even slots are the places themselves; landmarks take the gaps so they never fight a place for room.
-- **The six kinds and their distances**: reason not recorded beyond the table below (each must be seen from the trail and stay clear of the tread).
+- **The owner's intent**: "Some more things like a tv tower, etc as well": tall built things seen from afar.
+- **One per half slot that has room** (`LANDMARK_PERIOD` 260 m: even slots are the places themselves, odd ones the gap after): why that spacing, reason not recorded.
+- **The six kinds and their distances**: reason not recorded beyond the table in this doc (each must be seen from the trail and stay clear of the tread).
 
 ## Rules that must not break (moved from CLAUDE.md)
 

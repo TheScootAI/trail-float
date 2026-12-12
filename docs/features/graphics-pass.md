@@ -14,6 +14,12 @@ can be had, a playable higher preset. (The boulder gardens were another helper's
 **There is no GPU here.** Everything below is a proxy measured in software GL (SwiftShader). Frame
 rate on the phone is not measured and cannot be; nothing here says "60 fps".
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help."; then "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up" (`quality.js` `TOUCH`: the iPad at Ultra), "I still think you could cut the amount of the number grass objects in half and it would still look good and increase performance?" (`GRASS_THIN`) and "I went off the trail and see all these trees close together and foliage.  This is where i think we could save triangles by thinning these areas out?  Also there are a bit too many branches that grow over the trail and block the vision.  It is good here and there but there are too many." (`CROWD`, `OVERHANG`). Headroom for more detail later.
+- **Rules**: High's look stays; thinning drops a tree, never moves one; sharpness is the last thing given up.
+- **Tried or considered and not done**: parallax only near, fewer far terrain layers, cheaper ground shadow taps, culled or thinned foliage cards and more ("Not done, and why" in this doc); the iPad numbers: "Why these and not others (the iPad)".
+
 ## How it was measured
 
 - **`tools/gpucost.cjs`** (new): for each of the four phone views of `docs/rules.md` (forest z 120,

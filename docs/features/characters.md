@@ -182,7 +182,7 @@ Blender itself in `docs/blender.md`. To drop a base's moustache: `K.nodeOf('Wolf
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: Rootbeer is the owner, HowLau the owner's friend, both from photos; Bolt, Ranger and Pixie added ("Add three more characters"); Pixie her own hair ("Pixie is just a clone of Michelle."). Characters get the budget first ("If there is one thing to up the budget on slightly i would say it is the character models if need be").
-- **Why each look lives in `tools/rider_<name>.mjs`**: the `.glb` is a build output; a look changed by hand would be lost at the next build.
+- **Each look lives in `tools/rider_<name>.mjs`, not in the `.glb`** (the rule in CLAUDE.md; `tools/build_riders.mjs` builds the files): the reason is not written down beyond that.
 - **A character with no `voices.json` entry is silent**: reason not recorded.
 
 ## Origin (moved from CLAUDE.md)

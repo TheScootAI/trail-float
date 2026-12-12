@@ -25,6 +25,12 @@ Code: `src/world/land.js` "Flow sections" (`FLOW_LIST`, `flowLineOf`, `flowTrail
 feature counted, unplaced), `src/world/passersby.js` (`slowAround`: no traffic, nobody standing), `src/checkpoints.js`
 ("Flow section"), `src/segments.js` ("Flow section"), `tools/where.mjs` (`flow`); test `tests/flow.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.": the walls 17 m apart (not 25 to 28), each one's fall running on under the next one's rise.
+- **Why only at z 522 and 44106, and why a list (`FLOW_LIST`)**: the trail is packed; a section needs about 250 m with nothing on the tread, and only a few meadow slots have that ("Why only there, and why a list" in this doc).
+- **Nine walls of 1.4 m**: the owner asked for 8 to 10 high berms; the exact height: reason not recorded beyond the ride measurements in this doc.
+
 ## Where (measured 2026-12-02, `node tools/where.mjs flow --to 66000`)
 
 | | zone (z = trail parameter) | trail | walls | tightest bend | tread, end to end |

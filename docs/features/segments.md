@@ -9,7 +9,7 @@ Code: `src/segments.js` (pure: no three.js, no DOM), `src/times.js` (the Times s
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc." (and remember the best times).
-- **Why game time and the player only**: the speed scale plays the world faster than the wall clock; times must match what the player rode. A fall only costs time.
+- **Game time, the player only; a fall only costs time**: the rules (CLAUDE.md, this doc); the reason for game time over the wall clock is not recorded.
 - **Where the timer sits**: top left, after the owner moved the speed to the top centre (CLAUDE.md).
 
 ## The segments

@@ -110,7 +110,7 @@ switchbacks that only goes down, every one a berm.
 - **The owner's intent**: a real trail the owner loves, "the best onewheel trail", rebuilt from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"
 - **Superseded**: the separate ride is gone from the menu: "Remove the option for endless ride and sidewinder.  It is always endless trail" `?course=sidewinder` stays as a developer switch only.
 - **Why it carries on into the endless trail**: a seamless loop back to the top would be a step in the riding surface, which is never allowed (`docs/rules.md`).
-- **Why the switchbacks use their own numbers (`SW_G`)**: it is a mountain's zigzag reused; the GPX's own grades (`docs/measurements.md`) set them, not the mountains' defaults.
+- **A mountain's zigzag with other numbers (`SW_G`)**: the real grades were kept, not eased (measured: the autopilot and two friends ride all of it with no overload, so nothing needed lengthening; this doc).
 
 ## Rules that must not break (moved from CLAUDE.md)
 

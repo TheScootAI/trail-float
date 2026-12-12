@@ -1106,11 +1106,13 @@ Riding switch rule, tail of the CLAUDE.md line, word for word:
 
 `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).
 
-## Moved (docpass): from CLAUDE.md "Rules that keep it working" (2026-12-12, verbatim, to make room for the `docs/conventions.md` link)
+## Moved (docpass): from CLAUDE.md's Layout tree (2026-12-12, verbatim, to make room for the `docs/conventions.md` link)
 
-**One world function**: `docs/rules.md`.
+```text
+    blank.jpg  ez-tree photo stand-in
+```
 
-(The rule itself: `docs/conventions.md` section 4 and this file.)
+(`src/world/blank.jpg` is still there: a stand-in for the ez-tree photos a style does not use.)
 
 The read-first line as CLAUDE.md had it before the conventions link (verbatim):
 

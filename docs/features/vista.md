@@ -11,7 +11,7 @@ less trees and such to increase the draw distance this far?"
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?" (the trail curving off into the distance); then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent." (long views).
-- **Why every third mountain's way down**: that is where the trail can already be seen far off (measured below); clearing the forest there and thinning the haze opens it without new geometry.
+- **Why every third mountain's way down**: that is where the trail can already be seen far off (measured in this doc); clearing the forest there and thinning the haze opens it without new geometry.
 - **A look only**: tested both ways.
 
 ## The answer: what limits how far the trail can be seen (measured 2026-12-01, High, 844 x 390)

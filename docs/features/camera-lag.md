@@ -10,7 +10,7 @@ Branch `camlag` (an experiment, off `gamefeel`).
 
 - **The owner's intent**: "Right now when you turn the camera turns with the rider. Isn't a technique to have the camera to lag behind a bit? Because for things like going through the boulders it is real herky jerky at low speed" (herky-jerky through boulders at low speed).
 - **Slower when slow**: the owner's complaint was at low speed. `CAMLAG` 1 is the shipped strength; `?camlag=<n>` stays so the owner can try others.
-- **The exact time constants**: reason not recorded beyond the measurements below.
+- **The exact time constants**: reason not recorded beyond the measurements in this doc.
 
 ## What it does
 

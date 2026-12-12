@@ -6,7 +6,7 @@ The owner: "can you give the player a warning that the frame rate is low and the
 
 - **The owner's intent**: "can you give the player a warning that the frame rate is low and they should adjust the settings?"
 - **A notice, not a preset change**: presets need a reload (`quality.js`) and `adapt.js` already sheds load on its own ladder; that this is why a notice was chosen is not written down (reason not recorded).
-- **Its threshold and timing**: as recorded below; the exact values' reason not recorded.
+- **Its threshold and timing**: as recorded in this doc; the exact values' reason not recorded.
 
 ## What it does
 When `adapt.js`'s ladder has nothing left to shed (last rung) and the game is still slow, a note
