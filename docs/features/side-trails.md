@@ -188,8 +188,10 @@ forest, not them), so the colliders are too.
   the side line, facing the way of travel), not on a main leg 50 m away. The restart moves back
   along the line, off a ledge and its landing (`sideRestart`), so a fall on a ledge is not followed by
   another; within 3 m of the main trail (the forks) the restart is the main trail's.
-- **Only on the endless trail**: on the Sidewinder course and in the tutorial's field there are none
-  (`away()` in `sidetrailplan.js`).
+- **Only on the endless trail**: on the Sidewinder course there are none (`away()` in `sidetrailplan.js`). The
+  tutorial's field (x -1429, z 5750) lies 1.3 km off the main trail: no side trail comes within 600 m of it, and they
+  stay while it is laid (the world outside the field is the same with it laid: `tutorial.test`; they were switched
+  off with it until the pond's trail came within that test's 1.5 km).
 - **Friends stay on the main trail.** `buddy.js` rides the main line by `s`; a friend on a 0.9 m tread
   with rocks would need its own line-follower and would block the player. They ride round and the group
   meets again at the far junction (the pump circuit's pattern). While the player is on the side trail,

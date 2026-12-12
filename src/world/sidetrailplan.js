@@ -15,7 +15,7 @@
 // to `b` (the junctions: main trail parameters). At each end it is tangent to the main trail (a Y),
 // bends away at `turn`, then runs straight to the other end's bend with a weave of two sines on it.
 // Metres along it are `u` (from a), read from a table: never z (a metre of z is up to three of path).
-import { baseTrailX, baseTrailDX, baseGroundHeight, baseNearestTrail, baseTrailLength, TRAIL_HALF_WIDTH, baseWaterAt as waterAt, cabinDistance, landmarkDistance, lookoutCollide, trailBerms, signCollide, getCourse, tutorialField } from './land.js'; // (a cycle: land.js reads this file, at call time only)
+import { baseTrailX, baseTrailDX, baseGroundHeight, baseNearestTrail, baseTrailLength, TRAIL_HALF_WIDTH, baseWaterAt as waterAt, cabinDistance, landmarkDistance, lookoutCollide, trailBerms, signCollide, getCourse } from './land.js'; // (a cycle: land.js reads this file, at call time only)
 import { hash2i, makeRng, smoothstep, deepestOverlap } from '../util.js';
 import { sceneLayout, sceneRaise, sceneSpot, sceneSpur, segDist, SPUR_HALF, DESTS } from './destplan.js'; // (pure: what stands at a destination)
 import { cabinCollide } from './land.js';
@@ -96,7 +96,9 @@ setSideTrails();
  * False where no side trail can be: beyond the z any of them reaches, and anywhere in a world that is not the endless
  * trail's (the Sidewinder course, whose z 872 is another place; the tutorial's field). Every hook asks this first.
  */
-const away = (z0, z1 = z0) => z1 < lo || z0 > hi || getCourse() !== 'endless' || tutorialField() !== null;
+// (the tutorial's field, 1.3 km off the main trail, leaves them be: none comes within 600 m of it (tests/destinations.test.mjs),
+// and the world outside the field is the same with it laid, tests/tutorial.test.mjs)
+const away = (z0, z1 = z0) => z1 < lo || z0 > hi || getCourse() !== 'endless';
 /** True where world z is within reach of any side trail (land.js's hooks ask this first). */
 export const sideHas = (z) => !away(z);
 /** Bumped by every setSideTrails (whoever caches what stands near one). */

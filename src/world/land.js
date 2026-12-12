@@ -7329,14 +7329,14 @@ function loopOff(x, z) {
 }
 const _fg = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 function fldGroundHeight(x, z, out) {
-  if (FIELD === null) {
+  const w = FIELD === null ? 1 : fieldW(x, z);
+  if (w === 1) {
     // a side trail's bench (sidetrailplan.js): cut into what the game sees, never into the base world the pickers read
+    // (outside the tutorial's field too: the world there is the same with it laid)
     if (!sideHas(z)) return secGroundHeight(x, z, out);
     const o = out || _fg;
     return sideGround(x, z, secGroundHeight(x, z, o), o);
   }
-  const w = fieldW(x, z);
-  if (w === 1) return secGroundHeight(x, z, out);
   const o = out || _fg;
   const h = FIELD.h + (secGroundHeight(x, z, o) - FIELD.h) * w;
   o.h = h;
@@ -7350,15 +7350,14 @@ function fldGroundHeight(x, z, out) {
 }
 const _fs = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 };
 function fldSurfaceHeight(x, z, out) {
-  if (FIELD === null) {
+  const w = FIELD === null ? 1 : fieldW(x, z);
+  if (w === 1) {
     if (!sideHas(z)) return secSurfaceHeight(x, z, out);
     const o = out || _fs;
     const h0 = secSurfaceHeight(x, z, o);
     if (o.deck !== null) return h0; // (timber on the main tread: never a side trail's)
     return (o.under = sideGround(x, z, h0, o));
   }
-  const w = fieldW(x, z);
-  if (w === 1) return secSurfaceHeight(x, z, out);
   const o = out || _fs;
   const h = FIELD.h + (secSurfaceHeight(x, z, o) - FIELD.h) * w;
   o.h = o.under = h;

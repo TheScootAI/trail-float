@@ -360,10 +360,10 @@ test('keeping up with Skyline: racing friends match a 26.5 mph player and get in
 // a step earlier, so the trace drifts up to 0.65 m and 1 m/s. Before: ba8efbe4d265d56a, 870002b11ce3174c, f5cd6f1a8e47d002)
 const FRIENDLY = [
   [420, 20, 60, '1e10d0c8a3ea4ad7'], // (re-pinned 2026-12-10, meant: this ride climbs the first mountain (s0 1040), whose legs now bend and swell ("Mountain legs", land.js). Before: 4e7d77f89cdc0034)
-  [8200, 20, 130, 'd5a1689373783c23'], // (re-pinned 2026-12-04, meant: in this ride a friend falls and CHASES, and a friendly chase now takes the bends ahead at RACE_GRIP and a short bridge down its middle, and may ride to its board's ceiling: buddy.js _chaseSpeed, topSpeed. The other four have no chase over 27 mph or near a bend's limit and did not move)
+  [8200, 20, 130, '3454c935906e3f20'], // (re-pinned 2026-12-12: this ride passes the camp's side trail's second fork at 8710, its mouth and edge boulders new to the world there; with the destinations' trails taken out it is d5a1689373783c23 as before. Re-pinned 2026-12-04, meant: in this ride a friend falls and CHASES, and a friendly chase now takes the bends ahead at RACE_GRIP and a short bridge down its middle, and may ride to its board's ceiling: buddy.js _chaseSpeed, topSpeed. The other four have no chase over 27 mph or near a bend's limit and did not move)
   [12100, 13, 60, 'a020b30d95dff666'],
   [5200, 25, 45, '064400be2cfe9509'],
-  [21000, 8, 45, '013bbe5563055e24'],
+  [21000, 8, 45, '4a2cfd137e41b6a9'], // (re-pinned 2026-12-12: passes the bear's side trail's second fork at 21050; 013bbe5563055e24 with the destinations' trails taken out)
 ];
 test('friendly mode rides bit for bit as before the racing logic (five hashed rides)', () => {
   for (const [start, mph, secs, want] of FRIENDLY) {

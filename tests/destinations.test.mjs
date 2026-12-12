@@ -25,6 +25,7 @@ import { findAt, allFinds } from '../src/world/finds.js';
 import { BoardSim, steerToward } from '../src/rider/physics.js';
 import { wrapAngle } from '../src/util.js';
 import { cruise, DT, MPH } from './helpers.mjs';
+import { TUT } from '../src/tutorial.js';
 
 const ALL = trailSideTrails(0, 40000);
 const DEST = ALL.filter((t) => t.trail.dest);
@@ -165,6 +166,17 @@ test('colliders: what stands in a clearing stops a board (the stones, the tables
   assert.ok(SCENE_CABINS.collide(cab.cx, cab.cz, 0.5, {}), 'a camp cabin');
   assert.equal(SCENE_SOLIDS.collide(0, 500, 1, {}), null);
   assert.equal(SCENE_CABINS.collide(0, 500, 1, {}), null);
+});
+
+test('the tutorial\'s field is far from every side trail (they stay while it is laid)', () => {
+  const F = TUT.FIELD;
+  for (const t of ALL) {
+    const p = {};
+    for (let u = 0; u <= t.length; u += 5) {
+      sidePoint(t.trail, u, p);
+      assert.ok(Math.hypot(p.x - F.x, p.z - F.z) > F.out + 600, `${t.trail.dest?.id ?? t.a}: ${u} m along is near the field`);
+    }
+  }
 });
 
 test('the boulders lining a destination\'s trail stop a board, even beside a boulder garden\'s or a split\'s z (the camp\'s and the bear\'s run past one)', () => {
