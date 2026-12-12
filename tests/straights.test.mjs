@@ -14,12 +14,28 @@ const LAKES = trailGreatLakes(0, 80000);
 const TRIPS = trailTrips(0, 80000);
 const inTrip = (s, pad = 0) => TRIPS.some((t) => s > t.a0 - pad && s < t.e0 + pad);
 
-test('the long straights are the great lakes, the long bridge and the grand hill: no ordinary trail', () => {
+test('the long straights left are the long bridge and the grand hill: no lake, no ordinary trail', () => {
+  // before the shore bends there were 7: the five great lakes' rides (529 to 801 m of trail) as well
   const list = findStraights(0, 31200);
-  assert.equal(list.length, 7, list.map((s) => s.a).join(', '));
+  assert.equal(list.length, 2, list.map((s) => s.a).join(', '));
   const kinds = list.map((st) => placeAt(Math.round((st.a + st.b) / 2 / PLACE_PERIOD))?.type);
-  assert.deepEqual(kinds.filter((k) => k === 'greatlake').length, 5, kinds.join(', '));
+  assert.ok(!kinds.includes('greatlake'), kinds.join(', '));
   for (const st of list) assert.ok(st.length >= 300 && st.radius >= 30);
+});
+
+test('every great lake\'s ride is bent: no near-straight stretch over 250 m of trail, four bends and more on its shore', () => {
+  // (near-straight: no bend tighter than 30 m, tools/straights.mjs's measure; the runs that reach into the lake's zone)
+  let worst = 0;
+  for (const l of LAKES) {
+    const runs = findStraights(l.s0 - 420, l.s0 + 420, 30, 1).filter((r) => r.b > l.s0 - 250 && r.a < l.s0 + 250);
+    const longest = Math.max(...runs.map((r) => r.length));
+    worst = Math.max(worst, longest);
+    assert.ok(longest < 250, `lake at ${l.s0}: ${longest.toFixed(0)} m of trail with no bend under 30 m`);
+    // the leg's S and the bend back, either side: each at least one stretch under 30 m between the runs
+    const bends = runs.filter((r) => r.a > l.s0 - 170 && r.a < l.s0 + 170).length;
+    assert.ok(bends >= 4, `lake at ${l.s0}: ${bends} bends on its shore`);
+  }
+  assert.ok(worst > 200, `the longest is ${worst.toFixed(0)} m (the middle, round the apex, is meant to stay long: the beach)`);
 });
 
 // the riding surface itself (groundHeight on the centre line: what the wheel rides, after the cabin's pad, the bank and the beach)

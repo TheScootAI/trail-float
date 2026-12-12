@@ -64,7 +64,7 @@ test('the trail leaves the wander and rejoins it without a kink', () => {
   }
 });
 
-test('round the end of the lake in one wide arc: about 120 degrees, never tight, never past 70 degrees off the route', () => {
+test('round the end of the lake in one wide arc: about 120 degrees, bent but never sharp, never past 70 degrees off the route', () => {
   let leastTurn = Infinity;
   let mostTurn = 0;
   let tightestArc = Infinity;
@@ -92,7 +92,9 @@ test('round the end of the lake in one wide arc: about 120 degrees, never tight,
     tightestArc = Math.min(tightestArc, tight);
     // (the legs are 57 to 62 degrees off the z axis by design, and the line they are added to leans a little)
     assert.ok(Math.atan(steepest) * DEG < 70, `lake at ${l.s0}: a leg ${(Math.atan(steepest) * DEG).toFixed(0)} degrees off the route`);
-    assert.ok(tight >= 40, `lake at ${l.s0}: a bend of ${tight.toFixed(0)} m radius on the way round`);
+    // the shore bends (land.js "Shore bends": the leg's S, R 23 to 27, and the bend back, R 23 to 28; the joining line
+    // tightens one a little): tighter than the 30 m that counts as a bend (tools/straights.mjs), never sharp (SIGN_RADIUS)
+    assert.ok(tight >= 20, `lake at ${l.s0}: a bend of ${tight.toFixed(0)} m radius on the way round`);
     assert.ok(tightAll >= 15, `lake at ${l.s0}: a bend of ${tightAll.toFixed(1)} m radius where the wander comes back`);
     // nothing here is sharp enough for a warning sign, and none stands in the zone for a bend beyond it... in the water
     assert.equal(trailBends(l.s0 - 200, l.s0 + 200).length, 0, `lake at ${l.s0}: a signed bend by the lake`);
@@ -100,7 +102,7 @@ test('round the end of the lake in one wide arc: about 120 degrees, never tight,
   }
   // what the documentation says of them
   assert.ok(leastTurn > 108 && mostTurn < 130, `arcs turn ${leastTurn.toFixed(0)} to ${mostTurn.toFixed(0)} degrees`);
-  assert.ok(tightestArc > 42, `tightest ${tightestArc.toFixed(0)} m`);
+  assert.ok(tightestArc > 21 && tightestArc < 30, `tightest ${tightestArc.toFixed(0)} m`);
   assert.ok(shortest > 165, `shortest arc ${shortest.toFixed(0)} m`);
 });
 
@@ -234,6 +236,9 @@ test('nearestTrail holds on the steep legs', () => {
 
 test('the autopilot and the friends ride right round at any speed, on the tread and out of the water', () => {
   const limit = TRAIL_HALF_WIDTH + 0.3;
+  // a friend keeps to its own side of the tread (buddy.js sideAt) and swings a little wider through the shore bends' S
+  // (1.2 to 1.5 m at its widest: on the ordinary trail they ride up to 2.4 m off), still 5 m and more from the water
+  const friendLimit = TRAIL_HALF_WIDTH + 0.8;
   for (const l of NEAR) {
     const start = l.s0 - 290;
     const end = l.s0 + 262;
@@ -276,7 +281,7 @@ test('the autopilot and the friends ride right round at any speed, on the tread 
       // nothing to brake for: the arc is taken at the speed asked
       assert.ok(slowest > speed * 0.8, `${speed} m/s: slowed to ${slowest.toFixed(1)} m/s`);
       buddies.forEach((b, i) => {
-        assert.ok(friendOff[i] < limit, `${speed} m/s: a friend ran ${friendOff[i].toFixed(2)} m off the centre line`);
+        assert.ok(friendOff[i] < friendLimit, `${speed} m/s: a friend ran ${friendOff[i].toFixed(2)} m off the centre line`);
         assert.ok(ahead[i] / n > 0.8, `${speed} m/s: a friend was ahead only ${Math.round((100 * ahead[i]) / n)}% of the way round`);
       });
     }

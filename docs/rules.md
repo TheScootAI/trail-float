@@ -972,3 +972,9 @@ From "Trail skills features", as it stood before the owner's "go off the end" qu
 ```text
 Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 ```
+
+## Moved (shorebends): the Straights entry's second line from CLAUDE.md (2026-12-12, verbatim, before the lake shores were bent)
+
+```text
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
+```

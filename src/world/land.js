@@ -703,44 +703,41 @@ function greatLake(k) {
   g.da = sweepDX(g.za);
   g.xb = sweepX(s0 + GL_HALF);
   g.db = sweepDX(s0 + GL_HALF);
-  // the bulge, apex outward: curvature along the trail, integrated to heading, then to (x, z)
-  const a = g.R * g.theta - GL_RAMP / 2; // the main arc holds its radius this far from the apex
-  const l1 = a + GL_RAMP + g.leg; // the bend back toward the route begins
-  const l2 = l1 + g.R2 * g.theta; // ... and begins to end
-  const le = l2 + GL_RAMP;
-  const H = 0.05;
-  const xs = [0];
-  const ds = [0];
-  let phi = 0;
-  let x = 0;
-  let z = 0;
-  let next = GL_STEP;
-  for (let l = 0; l < le + 1; l += H) {
-    const m = l + H / 2;
-    const kappa = -(1 - sstep((m - a) / GL_RAMP)) / g.R + (sstep((m - l1) / GL_RAMP) * (1 - sstep((m - l2) / GL_RAMP))) / g.R2;
-    const p0 = phi;
-    phi += kappa * H;
-    const x1 = x + Math.sin((p0 + phi) / 2) * H;
-    const z1 = z + Math.cos((p0 + phi) / 2) * H;
-    while (z1 >= next) {
-      const t = (next - z) / (z1 - z);
-      xs.push(x + (x1 - x) * t);
-      ds.push(Math.tan(p0 + (phi - p0) * t));
-      next += GL_STEP;
-    }
-    x = x1;
-    z = z1;
+  // the bulge, apex outward: curvature along the trail, integrated to heading, then to (x, z).
+  // The designed arc sets how far out the apex stands (g.bulge); each side is then built with its
+  // shore bends (see "Shore bends" below) and its leg lengthened until it stands exactly as far out.
+  const plain = bulgeSide(g, g.leg, null);
+  g.bulge = -plain.lat; // how far out the apex stands
+  g.bends = shoreBendPlan(g);
+  // the lateral is linear in the leg's length (the leg runs at theta off the route): two tries and the answer
+  const build = (b) => {
+    const l0 = g.leg + 12;
+    const t0 = bulgeSide(g, l0, b);
+    const t1 = bulgeSide(g, l0 + 10, b);
+    const t = bulgeSide(g, l0 + (10 * (plain.lat - t0.lat)) / (t1.lat - t0.lat), b);
+    return t;
+  };
+  g.xc = 0; // (glTrail needs none of the lake's layout: only the line and the bulge)
+  g.sides = g.bends.map(build);
+  // The line the bulge is added to leans and bends a little (the joining cubic), which tightens or
+  // eases a bend on the way: so each bend is measured on the trail as built and set again until
+  // it comes out at its seeded radius (twice is within a few per cent).
+  for (let it = 0; it < 2; it++) {
+    g.sides = g.bends.map((b, j) => {
+      const sd = g.sides[j];
+      const sg = j === 0 ? -1 : 1;
+      const tight = (z0, z1) => {
+        let k = 0;
+        for (let v = z0; v <= z1; v += 0.25) k = Math.max(k, glCurvature(g, g.s0 + sg * v));
+        return k;
+      };
+      b.k = Math.max(1 / 60, b.k + b.kS - tight(sd.zs[0], sd.zs[1]));
+      b.len = 2 * (b.turn / b.k + SB_EASE);
+      b.R2 = 1 / Math.max(1 / 60, 1 / b.R2 + b.k2 - tight(sd.zs[1], sd.zs[2]));
+      return build(b);
+    });
   }
-  const n = xs.length - 1;
-  g.X = new Float32Array(n + 1);
-  g.D = new Float32Array(n + 1);
-  for (let i = 0; i <= n; i++) {
-    g.X[i] = xs[i] - xs[n];
-    g.D[i] = i === n ? 0 : ds[i];
-  }
-  g.reach = n * GL_STEP; // the bulge is nothing beyond this |z - s0|
-  g.bulge = g.X[0]; // how far out the apex stands
-  straightLake(g); // (the straights: a gentle S on the way in and out of a few, swells and rollers on the shore of all)
+  straightLake(g); // (the straights: swells and rollers on the shore of all)
   g.xc = glTrail(g, s0) - g.side * g.bulge; // the line at s0: the lake is laid out about (xc, s0)
   greatLakes.set(k, g);
   if (greatLakes.size > 4) greatLakes.delete(greatLakes.keys().next().value);
@@ -769,20 +766,111 @@ function glTrail(g, z) {
     x += w * wig;
     _gdx += w * wiggleDX(z) - easeD(GL_LINE[0], GL_LINE[1], v) * (z < g.s0 ? -1 : 1) * wig;
   }
-  // a gentle S on the way in and out (a few lakes: see "Straights")
-  // the bulge (a cubic through the table's values and slopes)
-  if (v < g.reach) {
+  // the bulge (a cubic through the table's values and slopes), each side its own (the shore bends differ)
+  const b = g.sides[z < g.s0 ? 0 : 1];
+  if (v < b.reach) {
+    const X = b.X;
+    const D = b.D;
     const u = v / GL_STEP;
     const i = Math.floor(u);
     const f = u - i;
     const f2 = f * f;
     const f3 = f2 * f;
-    const m0 = g.D[i] * GL_STEP;
-    const m1 = g.D[i + 1] * GL_STEP;
-    x += g.side * ((2 * f3 - 3 * f2 + 1) * g.X[i] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * g.X[i + 1] + (f3 - f2) * m1);
-    _gdx += g.side * (z < g.s0 ? -1 : 1) * (((6 * f2 - 6 * f) * (g.X[i] - g.X[i + 1])) / GL_STEP + (3 * f2 - 4 * f + 1) * g.D[i] + (3 * f2 - 2 * f) * g.D[i + 1]);
+    const m0 = D[i] * GL_STEP;
+    const m1 = D[i + 1] * GL_STEP;
+    x += g.side * ((2 * f3 - 3 * f2 + 1) * X[i] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * X[i + 1] + (f3 - f2) * m1);
+    _gdx += g.side * (z < g.s0 ? -1 : 1) * (((6 * f2 - 6 * f) * (X[i] - X[i + 1])) / GL_STEP + (3 * f2 - 4 * f + 1) * D[i] + (3 * f2 - 2 * f) * D[i + 1]);
   }
   return x;
+}
+
+// --- Shore bends: the great lakes' rides, bent.
+// The owner (2026-12-10), of the long straights: "I like 1 and 2.  Add some of those humps we have
+// here and there, a couple of rocks and roots as well.  and then bend a few". A lake's ride was one
+// wide arc (R 74 to 86 m) between two straight legs and two gentle bends (R 58 to 68), 530 to 800 m
+// of trail with no bend under 30 m. Now each side (its own seeded draws) has, from the apex outward:
+// the main arc as it was; on the leg an S, toward the route and back (a point the shore path rounds:
+// never further off the route than the leg, so never past its 57 to 62 degrees); and the bend back
+// toward the route tightened (R 23 to 28, the old one's angle). The leg is lengthened until the apex
+// stands where it did, so the lake, its beach and island keep their places; the dock, the cabin, the
+// shore and its swells follow the trail (they sample it). Every bend stays wider than SIGN_RADIUS
+// (no sign) and inside the lake's flat (no berm: beside water). docs/features/straights.md.
+const SB_TURN = [24, 32]; // degrees: how far the leg's S swings toward the route (seeded per side)
+const SB_R = [23, 27]; // m: the S's radius (each half held at it, eased in and out over SB_EASE)
+const SB_EASE = 10;
+const SB_GAP = 4; // m of trail between the main arc's ramp and the S, and between the S and the bend back
+const SB_R2 = [23, 28]; // m: the bend back toward the route (was R2, 58 to 68)
+const SB_RAMP2 = 12; // m of trail over which it eases in and out (GL_RAMP is longer than the bend now is)
+/** Each side's shore bends (0: the way in, 1: the way out), from their own rng (the lake's draws are untouched). */
+function shoreBendPlan(g) {
+  const rng = makeRng(hash2i(g.k, 7717, SEED));
+  return [0, 1].map(() => {
+    const turn = ((SB_TURN[0] + rng() * (SB_TURN[1] - SB_TURN[0])) * Math.PI) / 180;
+    const k = 1 / (SB_R[0] + rng() * (SB_R[1] - SB_R[0]));
+    const R2 = SB_R2[0] + rng() * (SB_R2[1] - SB_R2[0]);
+    return { turn, k, len: 2 * (turn / k + SB_EASE), R2, kS: k, k2: 1 / R2 }; // (kS, k2: the curvature each is to come out at on the trail)
+  });
+}
+/** A held curvature k from l0, `len` long, eased in and out over SB_EASE m each (it turns k * (len - SB_EASE)). */
+const sbPulse = (m, l0, len, k) => (m <= l0 || m >= l0 + len ? 0 : k * sstep((m - l0) / SB_EASE) * (1 - sstep((m - l0 - len + SB_EASE) / SB_EASE)));
+/**
+ * One side of a great lake's bulge, apex outward, with a leg `leg` m long and the shore bends `b`
+ * (null: the designed arc alone). Returns { X, D, reach, lat }: x off the line every GL_STEP of z
+ * (0 at the far end), dx/dz, the |z - s0| beyond which it is nothing, and the apex's x before the shift.
+ */
+function bulgeSide(g, leg, b) {
+  const a = g.R * g.theta - GL_RAMP / 2; // the main arc holds its radius this far from the apex
+  const l1 = a + GL_RAMP + leg; // the bend back toward the route begins
+  const R2 = b ? b.R2 : g.R2;
+  const ramp2 = b ? SB_RAMP2 : GL_RAMP;
+  const l2 = l1 + R2 * g.theta; // ... and begins to end
+  const le = l2 + ramp2;
+  const p0l = a + GL_RAMP + SB_GAP; // the leg's S: toward the route ...
+  const p1l = p0l + (b ? b.len / 2 : 0); // ... and back
+  const H = 0.05;
+  const xs = [0];
+  const ds = [0];
+  let phi = 0;
+  let x = 0;
+  let z = 0;
+  let next = GL_STEP;
+  const zs = [0, 0, 0]; // |z - s0| where the S begins, where the bend back begins, where it ends
+  const marks = [p0l - SB_GAP, l1 - SB_GAP, le];
+  for (let l = 0; l < le + 1; l += H) {
+    const m = l + H / 2;
+    for (let j = 0; j < 3; j++) if (l <= marks[j]) zs[j] = z;
+    let kappa = -(1 - sstep((m - a) / GL_RAMP)) / g.R + (sstep((m - l1) / ramp2) * (1 - sstep((m - l2) / ramp2))) / R2;
+    if (b) kappa += sbPulse(m, p0l, b.len / 2, b.k) - sbPulse(m, p1l, b.len / 2, b.k);
+    const q0 = phi;
+    phi += kappa * H;
+    const x1 = x + Math.sin((q0 + phi) / 2) * H;
+    const z1 = z + Math.cos((q0 + phi) / 2) * H;
+    while (z1 >= next) {
+      const t = (next - z) / (z1 - z);
+      xs.push(x + (x1 - x) * t);
+      ds.push(Math.tan(q0 + (phi - q0) * t));
+      next += GL_STEP;
+    }
+    x = x1;
+    z = z1;
+  }
+  const n = xs.length - 1;
+  const X = new Float32Array(n + 1);
+  const D = new Float32Array(n + 1);
+  for (let i = 0; i <= n; i++) {
+    X[i] = xs[i] - xs[n];
+    D[i] = i === n ? 0 : ds[i];
+  }
+  return { X, D, reach: n * GL_STEP, lat: xs[n], zs };
+}
+/** The curvature of a great lake's trail at z (glTrail's own, before the lake is cached). */
+function glCurvature(g, z) {
+  glTrail(g, z - 0.1);
+  const d0 = _gdx;
+  glTrail(g, z + 0.1);
+  const d1 = _gdx;
+  glTrail(g, z);
+  return Math.abs((d1 - d0) / 0.2) / Math.pow(1 + _gdx * _gdx, 1.5);
 }
 
 // --- Straights: the great lakes' rides, livened up.
@@ -795,9 +883,7 @@ function glTrail(g, z) {
 // So on every great lake's shore: the land swells under the tread (up only, so it never nears the
 // water), a set or two of the trail's own rollers (rawProfile's shape and size), and a few rocks and
 // roots (makeObstacle's), all kept off the beach, the dock's foot and a mushroom trip's last metres.
-// Not bent: a lake's ride is one designed arc (tests/greatlake.test.mjs: it turns one way, never under
-// 40 m) and its approaches already turn 85 to 120 degrees as the wiggles come back; an S there that
-// stays clear of berms and signs added under 20 degrees. Bending the shore is the owner's call.
+// And bent: see "Shore bends" above (an S on each leg, the bend back tightened).
 // Details: docs/features/straights.md.
 const ST_TRIP = 100; // m of z before s0: the most a lake's straights reach back on the way in where a mushroom trip ends before it (its e0 is 114 m before)
 const ST_SHORE = [130, 30]; // the shore's features are whole within [0] m of z of s0, gone over the next [1]
@@ -955,6 +1041,7 @@ function shoreLift(s) {
 // they meet. The distance to it is worked out once per lake on a 2 m grid (the distance to the
 // trail is a search along it: far too slow for every terrain vertex) and read off bilinearly.
 const GL_GAP = 7; // trail centre to the water's edge at the nearest
+const GL_BENDW = 14; // m the banks either side stand further out than they did before the shore bends (so the water follows the trail round its S on the legs)
 const rmax = (a, b, r) => Math.min(Math.max(a + r, b + r), 0) + Math.hypot(Math.max(a + r, 0), Math.max(b + r, 0)) - r; // max(a, b) with the corner rounded to radius r
 /** How far (u, v) is inside the island's shore (negative: outside it). */
 function glIsle(g, u, v) {
@@ -988,7 +1075,7 @@ function glGrid(g) {
       const u = GL_U[0] + i * GL_CELL;
       // the banks either side and the far end
       const vc = 8 * nD(u / 110, g.seed + 3);
-      const wide = g.w0 + 22 * smoothstep(-20, 60, -u);
+      const wide = g.w0 + GL_BENDW + 22 * smoothstep(-20, 60, -u);
       const wp = wide + 13 * nC(u / 48, g.seed + 11) + 5 * nC(u / 17, g.seed + 5);
       const wm = wide + 13 * nC(u / 48, g.seed + 37) + 5 * nC(u / 17, g.seed + 23);
       const body = rmax(Math.max(v - vc - wp, vc - v - wm) * 0.93, -(u + g.len), 70);
@@ -5616,6 +5703,8 @@ function bermAllowed(s) {
   if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
   const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
   if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
+  const gl = greatLakeAt(s); // (a great lake's shore bends are beside the water, the bend back included: none to the bulge's end and 5 m on, whole 20 m further)
+  if (gl) a *= smoothstep(5, 25, Math.abs(s - gl.s0) - gl.sides[s < gl.s0 ? 0 : 1].reach);
   a *= 1 - Math.max(steepZone(s), longZone(s), rutZone(s), hillZone(s), brushHold(s), slowCore(s)); // a steep drop, a long steep, a rut section, a grand hill, a brush run, a boulder garden or a split has the tread to itself
   const p = placeNear(s);
   return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
