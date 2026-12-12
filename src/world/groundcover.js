@@ -20,7 +20,6 @@ import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap, deepestOverlapAbove } from '../util.js';
 import { shared, shadowPlan, glcs } from './env.js';
 import { ART } from '../timeofday.js';
-import { coverFade } from '../quality.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 import { KIT } from '../styles.js';
@@ -209,7 +208,6 @@ function rootMaterial(bark, range) {
   const mat = new THREE.MeshStandardMaterial({ map: bark?.map || null, normalMap: bark?.normalMap || null, roughnessMap: bark?.roughnessMap || null, roughness: 1, metalness: 0, vertexColors: true, color: bark?.map ? 0xffffff : 0x6b5a45 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRange = range;
-    shader.uniforms.uCoverFade = shared.uCoverFade;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SHRINK_PARS}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed *= owShrink(instanceMatrix[3].xyz);');
@@ -226,19 +224,15 @@ function rootMaterial(bark, range) {
 // far away only a few stand, small on screen, and the ground fills in as you approach.
 // The CPU drops the plants a cell cannot show yet (GroundCover.update), so the long range
 // costs little.
-// Each plant then grows from COVER_FADE_END of its range and is whole by uCoverFade.x of it (a rock, stump or log by .y):
-// quality.js coverFade (0.8 and 0.72 to 0.98; a wider band, 0.5, was measured and changed MORE per metre ridden: the
-// near plants then grow where they are big). The CPU's set depends only on where a plant is gone, not on this.
 const RANK_NEAR = 0.5;
-/** [start, end] of a ranked plant's (rank 0..1) or, with rank < 0, a solid's shrink band (m), for a layer's range R. */
-export function coverFadeBand(R, rank, fade = shared.uCoverFade.value) {
-  if (rank < 0) return [R * fade.y, R * fade.z];
+/** [start, end] of a ranked plant's (rank 0..1) or, with rank < 0, a solid's shrink band (m) for a layer's range R: owShrink's smoothstep (tools/fademeter.cjs). */
+export function coverFadeBand(R, rank) {
+  if (rank < 0) return [R * 0.72, R * 0.98];
   const r = R * (RANK_NEAR + (1 - RANK_NEAR) * rank);
-  return [r * fade.x, r * fade.z];
+  return [r * 0.8, r * 0.98];
 }
 export const SHRINK_PARS = /* glsl */ `
 uniform float uRange;
-uniform vec3 uCoverFade; // whole by (plants, solids), gone by: shares of a range
 #ifdef OW_RANKED
 attribute float aRank;
 #endif
@@ -246,9 +240,9 @@ attribute float aRank;
 float owShrink(vec3 origin) {
 #ifdef OW_RANKED
   float r = uRange * mix(${RANK_NEAR.toFixed(2)}, 1.0, aRank);
-  return 1.0 - smoothstep(r * uCoverFade.x, r * uCoverFade.z, distance(origin.xz, cameraPosition.xz));
+  return 1.0 - smoothstep(r * 0.8, r * 0.98, distance(origin.xz, cameraPosition.xz));
 #else
-  return 1.0 - smoothstep(uRange * uCoverFade.y, uRange * uCoverFade.z, distance(origin.xz, cameraPosition.xz));
+  return 1.0 - smoothstep(uRange * 0.72, uRange * 0.98, distance(origin.xz, cameraPosition.xz));
 #endif
 }
 `;
@@ -282,7 +276,7 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uCoverFade: shared.uCoverFade, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     if (tiles) shader.uniforms.uTiles = tiles;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;${tiles ? `\nattribute float aTile;\nuniform vec4 uTiles[${MAX_TILES}];` : ''}`)
@@ -320,7 +314,7 @@ function propMaterial({ col, nrm }, range, plant) {
   const params = { map: col, normalMap: nrm, side: plant ? THREE.DoubleSide : THREE.FrontSide };
   const mat = plant ? new THREE.MeshLambertMaterial(params) : new THREE.MeshStandardMaterial({ ...params, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uCoverFade: shared.uCoverFade, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}`)
       .replace(
@@ -369,7 +363,7 @@ function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: solid ? THREE.FrontSide : THREE.DoubleSide });
   const up = kind === 'card' ? 'clamp(position.y, 0.0, 1.0)' : 'clamp(position.y * 3.0, 0.0, 1.0)';
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uCoverFade: shared.uCoverFade, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${solid ? '' : WIND_PARS + PUSH_GLSL}${tinted ? '\nattribute float aTint;' : ''}`)
       .replace('#include <color_vertex>', tinted ? '#include <color_vertex>\n  vColor.rgb = mix(color.rgb, vColor.rgb * 1.15, aTint); // only the petals take the instance colour' : '#include <color_vertex>')
@@ -403,7 +397,7 @@ function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5, 
   const stem = `vec3(${hex(PAPER.fern[1]).map((n) => n.toFixed(4)).join(', ')})`;
   const eye = `vec3(${hex(PAPER.flower[1]).map((n) => n.toFixed(4)).join(', ')})`;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uCoverFade: shared.uCoverFade, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}varying vec2 vOwUv;`)
       .replace('#include <beginnormal_vertex>', blade ? 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);' : '#include <beginnormal_vertex>')
@@ -659,7 +653,6 @@ function fieldMarkers() {
 export class GroundCover {
   constructor(scene, textures, quality) {
     this.q = quality;
-    shared.uCoverFade.value.fromArray(coverFade(quality)); // (quality.js: how far in a plant grows)
     this.keep = clamp(quality.grassKeep ?? 1, 0.05, 1); // share of the grass objects kept away from the trail (GRASS_THIN)
     this.kind = 'rock'; // crash cause reported by the physics (rocks, stumps and logs)
     this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 1400, 350);

@@ -162,18 +162,19 @@ z 6450 / forest z 120):
 | both 0.75 / 1 | 1195 | 115 | 1.638M (+28%) / 1.461M (+8%) |
 | both 1 / 1 (as the trees) | 1403 | 129 | 1.739M (+35%) / 1.491M (+10%) |
 
-**Distance pays, width does not.** Widening a band inward (the same meshes, each pixel changing over a longer
-stretch) made it worse: with both bands twice as wide (and small plants at 0.6 / 0.75) the trees' full mesh into mid LOD went from 1364 to 3403 px per metre through the brush (z 6400 and 6500; the bushes' 10,335 only to 6,049), because
-the band then starts nearer, where a tree is big. The same for the ground cover: growing each plant over 0.5 to 0.98 of
-its range instead of 0.8 to 0.98 took the scanned grass clumps from 86 to 295 (the near plants grow where they are big).
-A dithered cross-fade flips each pixel once whatever the band's width; what lowers the change per metre is the
-things in the band being smaller on screen (further) or fogged.
+**Distance paid; widening was not shown to help.** Widening bands inward (the same meshes, each pixel changing over a
+longer stretch) did not lower the meter: with both bands twice as wide (and small plants at 0.6 / 0.75) the trees' full
+mesh into mid LOD went from 1364 to 3403 px per metre through the brush (z 6400 and 6500; the bushes' 10,335 only to
+6,049), and growing each ground-cover plant over 0.5 to 0.98 of its range instead of 0.8 to 0.98 took the scanned grass
+clumps from 86 to 295. A likely reason: the band then starts nearer, where things are big. But this meter cannot judge
+width: it counts pixels over a threshold, not how gently each changes, and those runs moved five knobs at once over 2 to
+4 samples. So width is untested rather than disproved; moving the handovers further out is what measurably helped.
 
 **Kept** (`quality.js` `FAR`, `treeLod`; `?popfar=0` the old recipe): a small plant keeps its full mesh to 0.75 of
 the preset's `lod0` and its mid LOD to 0.75 of `lod1` (was 0.45 of both): on High full meshes to 19.5 m (dithering
-over 12.2 to 18 m), billboards from 44 to 54 m. Every tree, band width and the ground cover as before (the bands
-became numbers in `FAR` with the ground cover's shrink band a shared uniform, `shared.uCoverFade`, so they can be tried
-from the URL). `tests/popfar.test.mjs`: no band starts nearer than it did, none is a hard cut, the two never overlap,
+over 12.2 to 18 m), billboards from 44 to 54 m. Every tree, band width and the ground cover as before (the band
+widths are numbers in `FAR`, so they can be tried from the URL; the ground cover's shader text is untouched, and
+`groundcover.js` `coverFadeBand` gives its band to the meter). `tests/popfar.test.mjs`: no band starts nearer than it did, none is a hard cut, the two never overlap,
 `?popfar=0` is the old recipe exactly.
 
 **After** (same runs, px per metre ridden; before -> after):
@@ -191,8 +192,9 @@ The rows not touched move by up to a third from run to run: the meter's spread (
 stand in a band at those moments, and what a nearer bush now hides). The day "before" column is from a separate
 checkout of the build before (same numbers as `?popfar=0` within that spread); the brush columns are `?popfar=0`
 against the default on one server. The bushes' rows in the brush run and by day are well outside the spread (51 to 77% less; at sunset in the
-forest the full-mesh row did not move, 164 -> 202, within it); all of drawing-in by fades is a quarter to
-a third less in the forest and half in a brush run.
+forest the full-mesh row did not move, 164 -> 202, within it); all of drawing-in by fades is about half in a brush run
+(proven: same server, A/B) and looks a quarter to a third less in the forest (not proven: the forest "before" is from
+the other checkout, and the untouched rows there moved as much as the total).
 
 **Cost** (`tools/gpucost.cjs`, High, 844 x 390, software GL; colour-pass triangles, `?popfar=0` -> default, the same
 by day and at sunset; the shadow pass is unchanged, the casters do not depend on the LODs):
@@ -204,6 +206,13 @@ by day and at sunset; the shadow pass is unchanged, the casters do not depend on
 | mountain z 1040 | 0.787M -> 0.789M | 149 -> 153 |
 | stream z 1558 | 0.720M -> 0.721M | 156 -> 154 |
 | brush run z 6450 | 1.292M -> 1.519M (+17.6%; +13%) | 174 -> 174 |
+
+**Instance buffers** (a full one drops trees: a hard cut). Riding each of the four brush runs (z 6370, 9060, 18260,
+21460) on High and Low, `forest.update` from the rider every 0.5 s (at the first, from 12 headings at each step): the
+brush's full-mesh buffer peaks at 136 to 138 of 160 on High (85 to 86%; 87 with `?popfar=0`), 60 to 64 of 80 on Low
+(75 to 80%), 175 of 240 on Ultra; its mid LOD 42 to 44% of cap1; every other prototype under 6%. Never full, but the
+brush's `cap0` has 14 to 20% headroom left: a denser brush run needs `quality.js` `cap0` raised. The pop meter
+there (High, day, z 6404 to 6420, set changes): 30 px per metre against 32 with `?popfar=0`, forest 2 against 4.
 
 The brush run is the one place it costs much (four of them in 43 km), and it is where the worst of it was;
 `adapt.js` sheds load there if a phone cannot hold it. Medium, Low and Ultra take the same shares of their own

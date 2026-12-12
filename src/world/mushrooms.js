@@ -157,7 +157,6 @@ export function mushroomMaterial(range, shrinkPars, { flat = false } = {}) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRange = range;
-    shader.uniforms.uCoverFade = shared.uCoverFade; // (groundcover.js SHRINK_PARS)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${shrinkPars}\nattribute vec3 aMush;\nvarying vec2 vOwMush;\nvarying vec3 vOwCap;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed *= owShrink(instanceMatrix[3].xyz);\n  vOwMush = aMush.xy;\n  vOwCap = position;')
