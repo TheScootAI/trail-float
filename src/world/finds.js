@@ -207,8 +207,8 @@ function dedupe(list) {
  *   { id (unique, stable: say 'pond:1'), kind: 'guard' | 'bumper' (or part: 'rail' | 'bumper'), color (a PALETTE name or
  *     hex), z (main trail parameter), across (m to the side of the main trail's centre line, + toward +x; default 0)
  *     or x (a world x: then (x, z) is the point itself), hint (the Workshop's line: where to look) }.
- * The colour must be a locked one (boardstyle.js LOCKABLE); a colour may have more than one find (any of them unlocks
- * it). Call before the ride reaches it (at import time is best); a duplicate id is ignored. Returns the records added.
+ * The colour must be a locked one (boardstyle.js LOCKABLE); one find per colour per part stands (dedupe: an added one
+ * replaces the SPOTS one). Call before the ride reaches it (at import time is best); a duplicate id is ignored. Returns the records added.
  */
 export function addFinds(specs) {
   const list = allFinds();

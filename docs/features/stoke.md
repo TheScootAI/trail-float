@@ -99,27 +99,50 @@ each cabin.
 | 9 | `cabin:11L:rail` | rail guards | Red | cabin | 5714 | 7.8 | Behind a cabin |
 | 10 | `cabin:11R:bumper` | bumpers | Coral | cabin | 5718 | 7.8 | Behind a cabin |
 | 11 | `lookout:14:rail` | rail guards | Yellow | lookout | 7276 | 9.4 | At a mountain lookout |
-| 12 | `boulders:4:bumper` | bumpers | Orange | boulders | 8546 | 11.3 | After a boulder garden |
+| 12 | ~~`boulders:4:bumper`~~ | bumpers | Orange | boulders | 8546 | 11.3 | After a boulder garden (replaced by `dest:camp`) |
 | 13 | `cabin:17L:rail` | rail guards | Copper | cabin | 8829 | 11.5 | Behind a cabin |
 | 14 | `cabin:17R:bumper` | bumpers | Teal | cabin | 8832 | 11.5 | Behind a cabin |
 | 15 | `lake:19:rail` | rail guards | Blue | lake | 9828 | 12.6 | By a great lake's dock |
 | 16 | `lookout:20:bumper` | bumpers | Yellow | lookout | 10398 | 13.7 | At a mountain lookout |
-| 17 | `boulders:5:rail` | rail guards | Lime | boulders | 11816 | 15.7 | After a boulder garden |
+| 17 | ~~`boulders:5:rail`~~ | rail guards | Lime | boulders | 11816 | 15.7 | After a boulder garden (replaced by `dest:pond`) |
 | 18 | `cabin:23L:bumper` | bumpers | Purple | cabin | 11982 | 14.9 | Behind a cabin |
 | 19 | `cabin:23R:rail` | rail guards | Sky | cabin | 11977 | 14.9 | Behind a cabin |
-| 20 | `lookout:26:bumper` | bumpers | Red | lookout | 13523 | 18.0 | At a mountain lookout |
+| 20 | ~~`lookout:26:bumper`~~ | bumpers | Red | lookout | 13523 | 18.0 | At a mountain lookout (replaced by `dest:bear`) |
 | 21 | `lake:31:bumper` | bumpers | Plum | lake | 16074 | 22.3 | By a great lake's dock |
-| 22 | `boulders:8:rail` | rail guards | Forest | boulders | 17950 | 24.1 | After a boulder garden |
+| 22 | ~~`boulders:8:rail`~~ | rail guards | Forest | boulders | 17950 | 24.1 | After a boulder garden (replaced by `dest:bigfoot`) |
 | 23 | `cabin:35L:bumper` | bumpers | Mint | cabin | 18209 | 24.8 | Behind a cabin |
 | 24 | `cabin:35R:rail` | rail guards | Pink | cabin | 18213 | 24.8 | Behind a cabin |
 | 25 | `bridge:36a:bumper` | bumpers | Copper | bridge | 18610 | 26.0 | By a long bridge |
 | 26 | `bridge:36b:rail` | rail guards | Coral | bridge | 18830 | 24.8 | By a long bridge |
 | 27 | `lookout:38:bumper` | bumpers | Forest | lookout | 19761 | 27.4 | At a mountain lookout |
-| 28 | `boulders:10:rail` | rail guards | Graphite | boulders | 21024 | 27.8 | After a boulder garden |
+| 28 | ~~`boulders:10:rail`~~ | rail guards | Graphite | boulders | 21024 | 27.8 | After a boulder garden (replaced by `dest:stones`) |
 | 29 | `cabin:41L:bumper` | bumpers | Sand | cabin | 21347 | 29.8 | Behind a cabin |
 | 30 | `cabin:41R:rail` | rail guards | Plum | cabin | 21343 | 29.8 | Behind a cabin |
 | 31 | `lake:43:bumper` | bumpers | Graphite | lake | 22310 | 27.8 | By a great lake's dock |
 | 32 | `lookout:44:rail` | rail guards | Sand | lookout | 22877 | 30.2 | At a mountain lookout |
+| 33 | `dest:pond` | rail guards | Lime | at | 5945 | | At the pond, down a side trail |
+| 34 | `dest:camp` | bumpers | Orange | at | 8346 | | At the kids camp, down a side trail |
+| 35 | `dest:stones` | rail guards | Graphite | at | 12131 | | In the stone circle, down a side trail |
+| 36 | `dest:bigfoot` | rail guards | Forest | at | 18289 | | At Bigfoot's cave, down a side trail |
+| 37 | `dest:bear` | bumpers | Red | at | 20716 | | At the bear's den, down a side trail |
+
+**Destinations replace five SPOTS rows (2026-12-12).** The five destination side trails (`side-trails.md`
+"Destinations") each hold a find of a colour SPOTS already gave a find; `finds.js` `dedupe` keeps one find per colour
+per part, deterministically: an added (`at`) find stands, the SPOTS one of the same part and colour is dropped (its
+`replaced` names the destination's id; it is `gone` and never laid). The rows struck through above stand down; the SPOTS
+table itself is untouched, so a branch re-spreading SPOTS merges without counting colours by hand (if it moves those
+colours elsewhere, the destinations replace those instead). The dropped rows, as they stand in `SPOTS`:
+
+```js
+['boulders', 4, 'bumper', 'Orange', 8546],  // -> dest:camp
+['boulders', 5, 'rail', 'Lime', 11816],     // -> dest:pond
+['lookout', 26, 'bumper', 'Red', 13523],    // -> dest:bear
+['boulders', 8, 'rail', 'Forest', 17950],   // -> dest:bigfoot
+['boulders', 10, 'rail', 'Graphite', 21024], // -> dest:stones
+```
+
+Arriving in a destination's clearing (within 0.8 of its radius, `sceneAt`) also pays `ARRIVE_POINTS` 200 once a ride
+(`Stoke.arrived(id)`), toast "Found the pond  +200".
 
 - **start**: about 200 m of trail in, on the tread 0.35 m either side of the centre line, slid forward off the first rocks
   and tutorial signs (never dropped). The autopilot from the trailhead picks both up.
@@ -146,7 +169,7 @@ addFinds([{ id: 'pond:1', kind: 'guard', color: 'Teal', z: 12480, across: 18, hi
 // side of its centre line (+ toward +x), or x for a world point (x, z); hint the Workshop's line
 ```
 
-A colour may have more than one find (any of them unlocks it); the Workshop's hint is the first one's. Add the new one to
+One find per colour per part stands: an added find replaces a SPOTS find of the same part and colour (`dedupe`, above); between two added ones the first stands. Add the new one to
 `tests/finds.test.mjs`'s counts and reachability checks.
 
 ## The Workshop

@@ -15,13 +15,14 @@ import {
 } from '../src/boardstyle.js';
 import { nearestTrail, surfaceHeight, groundHeight, waterAt, trailLength, trailObstacles, tutorialSigns, trailCabins, cabinCollide, lookoutCollide, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { trailTrips } from '../src/world/tripplan.js';
-import { sideTrailAt, trailSideTrails, sidePoint } from '../src/world/sidetrailplan.js';
+import { sideTrailAt, trailSideTrails, sidePoint, sceneAt } from '../src/world/sidetrailplan.js';
 import { BoardSim, steerToward } from '../src/rider/physics.js';
 import { wrapAngle } from '../src/util.js';
 import { autopilotSteer, cruise, DT, MPH } from './helpers.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const finds = layAll();
+const every = layAll();
+const finds = every.filter((f) => !f.replaced); // (the ones that stand: a destination's find takes a SPOTS colour's place, finds.js dedupe)
 
 test('one find for every locked colour of each part (2 starters each), the two at the start first, ids unique', () => {
   assert.deepEqual(STARTERS, ['#141518', '#f2f2ee']);
@@ -29,6 +30,7 @@ test('one find for every locked colour of each part (2 starters each), the two a
   assert.equal(PALETTE.length, 18);
   assert.equal(LOCKABLE.length, 16);
   assert.equal(finds.length, 32);
+  assert.equal(every.length, 37, 'five SPOTS rows stand down for the five destinations');
   for (const part of ['rail', 'bumper']) {
     const mine = finds.filter((f) => f.part === part).map((f) => f.hex).sort();
     assert.deepEqual(mine, [...LOCKABLE].sort(), `${part}: one find for each locked colour`);
@@ -38,14 +40,14 @@ test('one find for every locked colour of each part (2 starters each), the two a
   for (const f of finds) assert.equal(f.gone, false, `${f.id}: its anchor is there`);
   const kinds = {};
   for (const f of finds) kinds[f.kind] = (kinds[f.kind] || 0) + 1;
-  assert.deepEqual(kinds, { start: 2, side: 5, lake: 4, cabin: 10, lookout: 5, boulders: 4, bridge: 2 });
+  assert.deepEqual(kinds, { start: 2, side: 5, lake: 4, cabin: 10, lookout: 4, at: 5, bridge: 2 });
 });
 
 test('stable: the same ids, colours and places every time (pinned)', () => {
   const pin = finds.map((f) => `${f.id} ${f.name} ${f.x.toFixed(1)} ${f.z.toFixed(1)}`);
   assert.deepEqual(pin.slice(0, 4), ['start:0:rail Orange 32.7 188.1', 'start:1:bumper Lime 28.7 195.8', 'side:0:rail Teal 40.3 914.2', 'side:1:bumper Pink 35.6 941.2']);
   assert.equal(pin[8], 'cabin:11L:rail Red -16.0 5713.5');
-  for (const f of finds) assert.ok(Math.abs(f.z - f.zHint) < 3, `${f.id}: lies ${f.z.toFixed(1)}, its hint says ${f.zHint}`);
+  for (const f of finds) assert.ok(Math.abs(f.z - f.zHint) < (f.id.startsWith('dest:') ? 60 : 3), `${f.id}: lies ${f.z.toFixed(1)}, its hint says ${f.zHint}`); // (a destination's hint: its side trail's middle)
   assert.ok(finds.every((f) => f.z < FIND_Z_MAX));
 });
 
@@ -70,7 +72,10 @@ test('every find can be reached: on a tread, or on open level ground by one (a c
     assert.equal(lookoutCollide(f.x, f.z, 0.4, {}), null, `${f.id}: in a lookout's furniture`);
     const h = groundHeight(f.x, f.z);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) assert.ok(Math.abs(groundHeight(f.x + dx, f.z + dz) - h) < 0.45, `${f.id}: ground too steep about it`);
-    if (f.kind === 'side') {
+    if (f.id.startsWith('dest:')) {
+      const q = sceneAt(f.x, f.z);
+      assert.ok(q && `dest:${q.id}` === f.id, `${f.id}: in its own clearing`);
+    } else if (f.kind === 'side') {
       const a = sideTrailAt(f.x, f.z, 1, {});
       assert.ok(a && Math.abs(a.d) < a.trail.half, `${f.id}: on the side trail's tread`);
     } else if (['start', 'boulders', 'lookout', 'bridge'].includes(f.kind)) {

@@ -323,7 +323,10 @@ export function sideScene(t) {
     const po = d.off + (d.pondOff ?? d.r * 0.3);
     pond = { x: p.x + c * side * po, z: p.z - sn * side * po, r: d.pond, level: p.y - POND_SINK, depth: d.depth ?? 0.9, seed: t.seed };
   }
-  t.scene = { id: d.id, trail: t.i, x, z, y: p.y, r: d.r, u: p.u, side, yaw: p.yaw, lx: p.x, lz: p.z, pond };
+  const at = {};
+  // (what destplan.js lays out keeps off the trail's tread where it bends by the clearing: within r + 0.6 m of the tread's edge)
+  const onTread = (ox, oz, r) => !!sideTrailAt(ox, oz, t.half + r + 0.6, at) && at.trail === t && Math.abs(at.d) < t.half + r + 0.6;
+  t.scene = { id: d.id, trail: t.i, x, z, y: p.y, r: d.r, u: p.u, side, yaw: p.yaw, lx: p.x, lz: p.z, pond, onTread };
   return t.scene;
 }
 /** Signed distance (m) from (x, z) to scene q's pond shore (negative in the water); Infinity with none. */
@@ -955,7 +958,14 @@ function signsOf(t) {
       baseNearestTrail(x, z, nt);
       if (Math.abs(Math.abs(nt.d) - SIGN_OFF) > 0.2 || Math.abs(nt.s - s) > 1.5) continue; // (really beside this stretch: not where another leg comes by)
       if (signCollide(x, z, 1.2, {})) continue; // (not on top of another post)
-      tb.signs.push({ s, x, z, yaw: Math.atan(dx) + (end ? 0 : Math.PI) + 0.2 * side * (end ? -1 : 1), kind: 'sidetrail', side, end, trail: t.i });
+      const g = { s, x, z, yaw: Math.atan(dx) + (end ? 0 : Math.PI) + 0.2 * side * (end ? -1 : 1), kind: 'sidetrail', side, end, trail: t.i };
+      if (t.dest) {
+        // a destination's fork names the place and how far: its own face, 'sidetrail:<id>:<km>' (signs.js paints it when near)
+        const q = sideScene(t);
+        const km = Math.max(0.1, Math.round((end ? tb.L - q.u : q.u) / 100) / 10);
+        g.face = `sidetrail:${t.dest.id}:${km.toFixed(1)}`;
+      }
+      tb.signs.push(g);
       break;
     }
   }

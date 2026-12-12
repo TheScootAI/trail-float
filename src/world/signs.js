@@ -30,6 +30,7 @@
 import * as THREE from 'three';
 import { chunk } from '../toon/kit.js';
 import { sideSigns } from './sidetrailplan.js';
+import { DESTS } from './destplan.js';
 import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns, tutorialField, trailFlowSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
 import { KIT } from '../styles.js';
@@ -133,6 +134,14 @@ function arrowHead(g, x, y, ang, sz) {
 
 /** One tutorial panel, in design units (256 x 358), never mirrored. */
 function paintTutorial(g, kind) {
+  let text = TUT_TEXT[kind];
+  if (kind.startsWith(SIDE + ':')) {
+    // a destination's fork ('sidetrail:<id>:<km>', sidetrailplan.js signsOf): the SIDE TRAIL picture, the place and how far
+    const [, id, km] = kind.split(':');
+    const d = DESTS[id];
+    text = ['SIDE TRAIL', `${d.sign[0]} ${km} KM`, d.sign[1]];
+    kind = SIDE;
+  }
   g.fillStyle = BROWN;
   g.fillRect(0, 0, 256, 358);
   g.strokeStyle = WHITE;
@@ -506,7 +515,7 @@ function paintTutorial(g, kind) {
   }
   g.restore();
   // the words: a bold title nearly the width of the panel, then the lines under it
-  let [title, ...lines] = TUT_TEXT[kind];
+  let [title, ...lines] = text;
   if (kind === 'pump' || kind === LONG || kind === BRIDGE || kind === HILL || kind === FLOW || kind === SIDE) {
     // two words of title: PUMP over TRACK, LONG over STEEP, LONG over BRIDGE, GRAND over HILL, FLOW over SECTION
     g.textAlign = 'center';
@@ -815,11 +824,13 @@ export class Signs {
     trailFlowSigns(z - AHEAD, z + AHEAD, this.near); // FLOW SECTION, where each begins
     const n = this.near.length;
     sideSigns(z - AHEAD, z + AHEAD, this.near); // SIDE TRAIL, before each fork of a side trail (world/sidetrailplan.js)
-    if (this.near.length > n && !this.faces[SIDE]) {
-      // (its face: an atlas of its own, as the playground's, painted now that one is near)
-      const a = paintFieldAtlas([SIDE]);
+    for (let i = n; i < this.near.length; i++) {
+      const kind = signFace(this.near[i]);
+      if (this.faces[kind]) continue;
+      // (its face: an atlas of its own, as the playground's, painted now that one is near; a destination's fork has words of its own)
+      const a = paintFieldAtlas([kind]);
       const mat = new THREE.MeshLambertMaterial({ map: a.map, emissive: 0xffffff, emissiveMap: a.map, emissiveIntensity: 0.45 });
-      this.faces[SIDE] = this.instanced(faceGeometry(SIDE, { w: a.w, h: a.h, tx: 0, back: [[10, CELL_H + 12], [60, CELL_H + 12], [60, CELL_H + 36], [10, CELL_H + 36]] }), mat, false);
+      this.faces[kind] = this.instanced(faceGeometry(SIDE, { w: a.w, h: a.h, tx: 0, back: [[10, CELL_H + 12], [60, CELL_H + 12], [60, CELL_H + 36], [10, CELL_H + 36]] }), mat, false);
     }
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;

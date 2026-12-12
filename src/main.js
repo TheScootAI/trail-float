@@ -1,4 +1,6 @@
-import { sideTrailAt } from './world/sidetrailplan.js';
+import { sideTrailAt, sceneAt, sideWarm, SCENE_SOLIDS, SCENE_CABINS } from './world/sidetrailplan.js';
+import { DESTS } from './world/destplan.js';
+import { Destinations } from './world/destinations.js';
 import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
@@ -455,6 +457,15 @@ async function boot() {
     }
     if (stokeToast && (hud.toast(stokeToast.text, 3000) || (stokeToast.left -= dt) <= 0)) stokeToast = null;
     if (f.side >= 0 && !stoke.wasSide) hud.toast(`Side trail ×${SIDE_MULT}`, 1600);
+    // the end of a destination side trail: once a ride, ARRIVE_POINTS (stoke.js), "Found the pond +200"
+    const there = f.crashed ? null : sceneAt(sim.x, sim.z);
+    const pts = there ? stoke.arrived(there.id) : 0;
+    if (pts) {
+      const name = DESTS[there.id].name;
+      const text = `Found ${name}  +${pts}`;
+      if (stokeToast) hud.toast(text, 2600);
+      else stokeToast = { text, left: 4 };
+    }
     stoke.wasSide = f.side >= 0;
     if ((stokeSave -= dt) <= 0) {
       stokeSave = 20;
@@ -487,10 +498,11 @@ async function boot() {
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
   const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
+  const destinations = new Destinations(scene, structures.material); // what stands at the end of each destination side trail (world/destplan.js): the pond, the kids camp, the stone circle, Bigfoot's cave, the bear
   const findMeshes = new FindMeshes(scene); // the finds lying on the trail (world/finds.js): unlock Workshop colours
   findMeshes.enabled = !TUTORIAL && !section;
   addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveStoke()); // (a phone put away mid-ride keeps its miles)
-  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills, LOOKOUTS], startS); // (LOOKOUTS: a mountain lookout's bench, rail fence, signpost and cairn, land.js lookoutPlan)
+  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills, LOOKOUTS, SCENE_SOLIDS, SCENE_CABINS], startS); // (LOOKOUTS: a mountain lookout's bench, rail fence, signpost and cairn, land.js lookoutPlan; SCENE_*: what stands at a side trail's destination, sidetrailplan.js)
   if (startAt) sim.reset(startS, startAt);
   sim.lowTurn = true; // under 10 mph full stick turns less sharply (physics.js lowTurn; the player only)
   const board = makeBoard();
@@ -2403,6 +2415,8 @@ async function boot() {
     cover.update(camera, sync);
     water.update(camera, sync);
     structures.update(camera);
+    sideWarm(camera.position.z); // (a destination side trail's tables and edges, a step a frame, before it is near: sidetrailplan.js)
+    destinations.update(camera, dt);
     greatLakes.update(camera, shared.uTime.value, sim);
     signs.update(camera);
     ruts.update(camera);
@@ -2794,7 +2808,7 @@ async function boot() {
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
     stoke, odometer: () => odometer, findMeshes, unlocks: () => unlocks, // (stoke.js, world/finds.js: points, odometer, finds)
-    section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
+    section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, destinations, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,
     /** the mushroom trip's kit (tripKit): built, warming, buildMs, warmMs, programs compiled by its warm-up */

@@ -74,7 +74,7 @@ function rideSide(info, dir, mph, set = {}, cols = edgeColliders()) {
   const at = {};
   const aim = {};
   const r = { sim, done: false, off: 0, onTrail: 1, top: 0, air: 0, u: 0, time: 0 };
-  for (; r.time < 300 && !sim.crashed; r.time += DT) {
+  for (; r.time < 700 && !sim.crashed; r.time += DT) { // (a destination's trail is 900 m: over 5 minutes at 6 mph)
     const s = sideTrailAt(sim.x, sim.z, 10, at);
     if (!s) break;
     r.u = s.u;
@@ -306,7 +306,7 @@ test('ledges: several, each a real fall within a board length and a half, none b
     for (const d of drops) {
       assert.ok(d.u > 13.9 && d.u < t.length - 13.9);
       const top = sidePoint(t.trail, d.u, {}).y;
-      const foot = sidePoint(t.trail, d.u - 1.2, {}).y;
+      const foot = sidePoint(t.trail, d.u + 1.2 * d.fall, {}).y; // (fall: which way it drops, the trail's `down`)
       assert.ok(top - foot >= d.h * 0.95 && d.h >= 0.3, `the ledge at ${d.u.toFixed(0)} m falls ${(top - foot).toFixed(2)} m in 1.2 m`);
     }
   }
@@ -314,15 +314,16 @@ test('ledges: several, each a real fall within a board length and a half, none b
 
 test('ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall', () => {
   for (const t of trails) {
+    const down = t.trail.down; // (-1: down from b to a, as trail 0; +1: a destination's, down from a to b)
     for (const mph of [6, 8, 10]) {
-      const r = rideSide(t, -1, mph);
+      const r = rideSide(t, down, mph);
       assert.ok(!r.sim.crashed, `down at ${mph} mph: fell (${r.sim.crashCause}) ${r.u.toFixed(0)} m from the bottom`);
       assert.ok(r.done, `down at ${mph} mph: stopped ${r.u.toFixed(0)} m from the bottom`);
       assert.ok(r.off <= t.half && r.onTrail > 0.9, `down at ${mph} mph: ${r.off.toFixed(2)} m off the line at the most, grip ${r.onTrail.toFixed(2)}`);
       assert.ok(r.top < 14, `down at ${mph} mph: committed on the faces, ${r.top.toFixed(1)} mph at the most`);
     }
     // ... and it is technical: carrying speed it cannot be held (off the tread, or a fall)
-    const fast = rideSide(t, -1, 17);
+    const fast = rideSide(t, down, 17);
     assert.ok(fast.sim.crashed || !fast.done || fast.off > t.half + 0.3, 'at 17 mph the line is lost');
   }
 });

@@ -4378,7 +4378,7 @@ const WARN_PANEL = { w: 1.0, h: 1.4, centre: 2.0 }; // a warning sign's portrait
 const TUT_PANEL = { w: 1.2, h: 1.68, centre: 1.84 }; // every other kind's (1.2 times, a little lower: 1.0 to 2.68 m up) so lettering reads
 for (const P of [WARN_PANEL, TUT_PANEL]) Object.assign(P, { bottom: P.centre - P.h / 2, top: P.centre + P.h / 2 });
 /** The face a sign record shows: its `kind`, or a warning sign's severity and way ('hairpin-left'). */
-export const signFace = (g) => g.kind ?? g.severity + '-' + g.dir;
+export const signFace = (g) => g.face ?? g.kind ?? g.severity + '-' + g.dir; // (face: a sign with words of its own, as a destination's fork)
 /** A face's panel: { w, h (m), centre, bottom, top (m above the foot of the post) }. Warning faces are the small one. */
 export function signPanel(face) {
   return face.startsWith('sharp-') || face.startsWith('hairpin-') ? WARN_PANEL : TUT_PANEL;

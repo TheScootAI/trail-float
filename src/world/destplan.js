@@ -106,7 +106,7 @@ export function sceneLayout(q) {
   const L = { props: [], rocks: [], bushes: [], trees: [], cabins: [], solids: [], animals: [], spot: sceneSpot(q), spur: sceneSpur(q) };
   const spur = L.spur;
   // nothing solid within this of the dirt path (or the find): it is the way in
-  const clearOf = (x, z, r) => segDist(spur, x, z) > r + SPUR_HALF + 0.5 && Math.hypot(x - L.spot.x, z - L.spot.z) > r + 1.6;
+  const clearOf = (x, z, r) => segDist(spur, x, z) > r + SPUR_HALF + 0.5 && Math.hypot(x - L.spot.x, z - L.spot.z) > r + 1.6 && !(q.onTread && q.onTread(x, z, r)); // (q.onTread: sidetrailplan.js, the trail's own tread past the clearing)
   const prop = (type, a, b, yaw = 0, more = {}) => {
     const p = F.at(a, b);
     const rec = { type, x: p.x, z: p.z, yaw: F.yaw(yaw), s: 1, ...more };
@@ -146,7 +146,7 @@ export function sceneLayout(q) {
     const COLS = [0xf2d03b, 0xf5f2ea, 0xd9468f, 0x9b6ad8, 0xf08a3c, 0x5aa0e6];
     ring(110, pr + 1.2, R - 0.5, (a, b) => {
       const p = F.at(a, b);
-      if (segDist(spur, p.x, p.z) < SPUR_HALF + 0.3) return;
+      if (segDist(spur, p.x, p.z) < SPUR_HALF + 0.3 || Math.hypot(a, b) > R - 0.5 || (q.onTread && q.onTread(p.x, p.z, 0.2))) return; // (round the pond, inside the clearing)
       L.props.push({ type: 'flower', x: p.x, z: p.z, yaw: rng() * 6.283, s: 0.7 + 0.6 * rng(), c: COLS[Math.floor(rng() * COLS.length)] });
     }, 0, pb);
     for (let i = 0; i < 26; i++) {
@@ -248,7 +248,7 @@ export function sceneLayout(q) {
     }
   } else if (q.id === 'bigfoot') {
     // the cave: a dark mouth in the knoll's face, boulders heaped round it; his footprints coming out of it and back in;
-    // a warning sign by the path, and the big fellow himself standing just inside, in the shade
+    // a warning sign by the path, and the big fellow himself standing at the mouth, minding his own business
     const fb = KNOLL.face - 0.6;
     prop('cave', 0, fb, 0, { w: 3.2, h: 2.7, deep: 3.4 });
     for (const [a, b, r] of [[-2.6, fb - 0.6, 1.25], [2.7, fb - 0.5, 1.35], [-4.4, fb - 1.6, 1.5], [4.6, fb - 1.4, 1.4], [-1.2, fb - 2.4, 1.3], [1.6, fb - 2.3, 1.2], [0, fb - 3.6, 1.5], [-6.2, fb - 3.4, 1.4], [6.4, fb - 3.2, 1.3]]) {
@@ -266,7 +266,7 @@ export function sceneLayout(q) {
       const g = Math.PI * (0.2 + 1.6 * (i / 9));
       tree(i % 3 ? 'pineC' : 'pineD', Math.sin(g) * (R + 1.5), Math.cos(g) * (R + 1.5), 1 + 0.3 * rng());
     }
-    animal('bigfoot', 0, fb - 0.9, 0.5);
+    animal('bigfoot', -1.7, fb + 0.9, 0.5); // (on the yard, at the mouth's edge: beside the find, never on it)
   } else if (q.id === 'bear') {
     // a clearing of berry bushes by a little pool where the fish jump; the bear ambles among the bushes, never at you
     for (let i = 0; i < 12; i++) {
