@@ -335,6 +335,26 @@ test('the slam locks steering: a little stick turns nothing, a hard one bails (t
   for (let t = 0; t < 2; t += DT) stop.sim.step(DT, { thr: 0, steer: 1, jump: false });
   assert.ok(!stop.sim.crashed && !stop.sim.slamLive, 'stopped in a quick stop: steering hard is no fall');
   assert.ok(QS_LOCK > 0 && QS_LOCK < 1 && TAIL_TURN_GRACE > 0);
+  // through the game's own path (main.js: sim.quickStop = so.braking each frame): steering does not call the stop off,
+  // so the lock holds and a hard stick bails; a fall there starts again where it happened (no face's restart)
+  const sim = new BoardSim([], 0);
+  sim.obstacles = false;
+  sim.tailDrag = true;
+  for (let t = 0; sim.v < 18 / MPH && t < 60; t += DT) sim.step(DT, { thr: 1, steer: autopilotSteer(sim), jump: false });
+  const so = new StepOff();
+  so.press();
+  let stoppingSteered = false;
+  for (let t = 0; t < 1.2 && !sim.crashed; t += DT) {
+    const input = { thr: 0, steer: 0.9, jump: false };
+    so.step(DT, { v: sim.v, grounded: sim.grounded, busy: false, thr: input.thr, steer: input.steer, jump: false, decel: -(sim.accel || 0) * Math.sign(sim.v) });
+    sim.quickStop = so.braking;
+    if (so.braking) stoppingSteered = true;
+    sim.step(DT, input);
+  }
+  assert.ok(stoppingSteered && sim.crashed && sim.crashCause === 'tail' && sim.tailTurnSlam, `the StepOff path: ${so.state}, ${sim.crashCause}`);
+  const at = sim.z;
+  sim.respawn();
+  assert.ok(Math.abs(sim.z - at) < 30, 'started again by the spot, not sent back up a face');
 });
 
 test('the slam: never in the air; a crash clears it; with quickStop false nothing changes', () => {

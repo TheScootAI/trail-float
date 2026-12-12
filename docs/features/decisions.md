@@ -19,7 +19,8 @@ rocks, stumps, logs, sky, haze and light; the trip's own things still come (the 
 tread, the mushrooms with their rainbow caps, the spores, the giants in their 'vivid' look, the animals, the talk).
 Nothing of Low-poly's is built for them: no paper trees (`tripProtos`), no paper twins (`cover.buildTripTwins`), no
 paper sky (`env.tripSky`), so `warmPrograms` compiles none of them and the kit is smaller. Original turns as before;
-Low-poly as before (paper already). `tests/trip.test.mjs` "the live look" pins it. `mushroom-trip.md` section 5.
+Low-poly as before (paper already). `tests/trip.test.mjs` "the live look" pins the source and "the grove turns to
+Low-poly in Original only" loads each of the four styles (Original, Low-poly, Pixar, Cartoon) and checks the turn. `mushroom-trip.md` section 5.
 
 ### 2. The quick stop's slam and steering
 
@@ -32,7 +33,11 @@ and throws the rider (cause 'tail', `tailTurnFall`, `tailTurnSlam`; the HUD: "Ta
 "Turned in a quick stop — the slam locks it"). The quick stop still never falls by itself: with the stick still it brakes
 to a stop as before; held at a standstill it locks nothing. Mirrored by `travelSign`; only with `tailDrag` (the player's
 board), so the friends are bit for bit as before. Hill 13 (the quick stop stops on the face and the tail throws later) is
-still pinned. `tests/stepoff.test.mjs` "the slam locks steering". `step-off.md`, `tail-drag.md`.
+still pinned. A fall from turning in the slam is a 'tail' fall for health (the tail-turn bail's damage) but not a
+face's: it starts again where it happened (no `faceTop` restart) and the friends say the ordinary line, not
+`steepFall` (`chatter.js`: the crash event's `slam`). The game's own path (main.js `sim.quickStop = so.braking`):
+steering never calls a quick stop off (only the button or a push forward does), so the lock holds. `tests/stepoff.test.mjs`
+"the slam locks steering", `tests/chatter.test.mjs`. `step-off.md`, `tail-drag.md`.
 
 ### 3. A fall's cost in points
 

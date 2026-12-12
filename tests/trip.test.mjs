@@ -496,3 +496,12 @@ test('the live look (Low-poly in the grove): per object by where it stands, the 
   // tf-style is never touched by the trip
   for (const f of ['world/env.js', 'world/groundcover.js', 'world/tripplan.js']) assert.ok(!/tf-style|ART_KEY|saveStyle/.test(src(f)), f);
 });
+
+// The owner, 2026-12-12: "Should Cartoon and Pixar also turn Low-poly in the mushroom grove? - No". The look turns in
+// Original only: main.js's `KIT !== 'lowpoly' && !ART`, evaluated per style in a page-like module load (styles.js reads
+// location.search once at load, so each style gets a process of its own).
+test('the grove turns to Low-poly in Original only: not in Low-poly (paper already), Cartoon or Pixar', async () => {
+  const turns = (style) =>
+    execFileSync(process.execPath, ['--input-type=module', '-e', `globalThis.location = { search: '?style=${style}' }; const { KIT, STYLE_NAME } = await import('./src/styles.js'); const { ART } = await import('./src/timeofday.js'); process.stdout.write(JSON.stringify([STYLE_NAME, KIT !== 'lowpoly' && !ART]));`], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  for (const [style, want] of [['default', true], ['lowpoly', false], ['pixar', false], ['cartoon', false]]) assert.deepEqual(JSON.parse(turns(style)), [style, want], style);
+});

@@ -959,7 +959,7 @@ async function boot() {
     if (cause === 'pileup') hud.toast(sim.pileStruck ? `Knocked down by ${riderLabel(friends.slots[sim.pileInto]?.name || '')}` : `${sim.pileBump ? 'Collision!' : 'Pile-up!'} Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
-    chatter.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? sim.pileInto : undefined, bump: cause === 'pileup' && sim.pileBump, struck: cause === 'pileup' && sim.pileStruck });
+    chatter.event({ type: 'crash', who: 'player', cause, slam: cause === 'tail' && sim.tailTurnSlam, into: cause === 'pileup' ? sim.pileInto : undefined, bump: cause === 'pileup' && sim.pileBump, struck: cause === 'pileup' && sim.pileStruck });
     cutLine();
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance

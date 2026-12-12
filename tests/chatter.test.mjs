@@ -1457,6 +1457,12 @@ test('steep faces with the recorded lines: a friend calls the scrape and cheers 
   const fall = run(ch, 6, state).filter((l) => l.character !== 'rootbeer');
   assert.equal(fall[0].event, 'steepFall', 'a tail fall: the steep line, not the ordinary one');
   assert.ok(['howlau', 'gent'].includes(fall[0].character));
+  // turned in a quick stop's slam (cause 'tail', physics.js QS_LOCK): no steep face, so the ordinary line, not steepFall
+  const slamCh = new Chatter(lines(), 5);
+  run(slamCh, 1, state);
+  slamCh.event({ type: 'crash', who: 'player', cause: 'tail', slam: true });
+  assert.ok(!slamCh.steepAfter, 'a slam fall waits for no steep line');
+  assert.ok(!run(slamCh, 12, state).some((l) => l.event === 'steepFall'), 'never steepFall');
 
   // solo: nobody to call the scrape or cheer, only the player's own drop-in shout
   const solo = riding({ player: 'rootbeer', friends: [], dist: [], down: [] });

@@ -408,6 +408,10 @@ trees ahead, the painted ground and the rainbow still there), out (760: plain di
 (-40: the band's far side paper, the near side as launched); sunset in the grove (the low sun through the giants, the
 bands and the bridge read); Pixar at the gate and in the grove and Cartoon in the grove (each turns: paper giants and
 mushrooms over its own ground and riders); Low-poly in the grove (unchanged: nothing to turn, no twins built).
+2026-12-12, after the owner's answer (Cartoon and Pixar keep their own look, section 5), 844 x 390: Pixar at the gate
+(`?tripgo=0`) and in the grove (230), Cartoon in the grove (230): each its own trees, bushes, sky and light, the
+giants 'vivid' (white stalks, smooth pastel caps), the small mushrooms smooth, over the trip's painted ground and the
+rainbow tread; nothing faceted, nothing of Low-poly's sky. Coherent: the trip reads as the style's own trip.
 
 2026-12-08, a third as long with the rainbow tread (sections 2, 4b; headless SwiftShader, High, 844 x 390, the chase
 camera's own view through `t.view` so the trip's kit is shown; scratch screenshots, not kept): the entry (z 2420: the

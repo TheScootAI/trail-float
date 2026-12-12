@@ -934,7 +934,7 @@ export class Chatter {
         const bart = ev.cause === 'nosedive' && this._bart(BART.p);
         // (a tail drag's fall on a steep face: steepFall, or the ordinary line for a friend who has not recorded it)
         // (said once the fall is over, below in update(): STEEP_AFTER; a friend who has not recorded it: the ordinary line now)
-        const steep = ev.cause === 'tail' && ev.who === 'player' && this._has('friend', 'steepFall');
+        const steep = ev.cause === 'tail' && !ev.slam && ev.who === 'player' && this._has('friend', 'steepFall'); // (ev.slam: turned in a quick stop's slam, not a steep face: the ordinary line)
         const other = (about) => ({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : bart ? 'bartFall' : 'otherFall', alt: bart ? 'otherFall' : undefined, about });
         if (steep) this.steepAfter = { upAt: null };
         else if (ev.who === 'player') this._add(other('player'));

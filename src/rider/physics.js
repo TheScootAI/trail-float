@@ -1127,7 +1127,8 @@ export class BoardSim {
     const z = slowAhead(_g.s, 0);
     let s = z && _g.s > z.a - SLOW_BACK && _g.s < z.b ? trailAhead(z.a, -SLOW_BACK) : _g.s;
     // (a tail drag's fall starts again above the face, not on it: stood still on the face the tail drags at once)
-    if (this.crashed && this.crashCause === 'tail') s = faceTop(s, Math.cos(this.yaw - trailHeading(s)) * this.travelSign >= 0 ? 1 : -1);
+    if (this.crashed && this.crashCause === 'tail' && !this.tailTurnSlam) s = faceTop( // (a quick stop's slam turned against is no face's fall: where it happened)
+      s, Math.cos(this.yaw - trailHeading(s)) * this.travelSign >= 0 ? 1 : -1);
     this.reset(s);
   }
 
