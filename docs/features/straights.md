@@ -141,7 +141,13 @@ By the shore bends (2026-12-12):
   four bends and more on its shore.
 - `tests/greatlake.test.mjs`: the bend on the way round `>= 40` m is now `>= 20` (the shore bends), the tightest of all
   lakes `> 42` now 21 to 30; a friend's off-line bound `TRAIL_HALF_WIDTH + 0.3` now `+ 0.8` (the player's is unchanged).
-- The world hashes that cover a great lake (see the report and the commit).
+- `tests/speedscale.test.mjs`: the autopilot ride from 3600 at 25 mph runs the first lake's shore; re-taken (no fall,
+  17 jumps as before, 6 bonks for 5).
+- `tests/sections.test.mjs`: an editor curve is laid by the first lake from 3820, not 3800 (the way out's bend back is
+  tighter and the banks wider: the water is 26 to 54 m from the trail at 3780 to 3800, inside a curve's band).
+- `tools/where.mjs`: every kind identical but `obstacle` (the shore's rocks and roots follow the trail; 470 either way)
+  and `trip` (a mushroom trip's field ends `FIELD` m of trail on, so 4 to 10 m of z earlier where the lake after it now
+  has more trail on its way in; tripplan.js untouched).
 
 By the swells, rollers, rocks and roots (2026-12-10):
 
