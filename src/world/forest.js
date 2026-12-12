@@ -17,6 +17,7 @@ import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInt
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
 import { ART } from '../timeofday.js';
+import { treeLod } from '../quality.js';
 
 const CELL = 32;
 const TILE_W = 256;
@@ -163,19 +164,16 @@ export class Forest {
   /** A prototype's instanced meshes: two levels of detail and the shadow casters (in `group`). */
   _setup(p) {
     const quality = this.q;
-    const band = quality.lodBand;
-    const f = clamp(p.height / 16, 0.45, 1); // small plants hand over to impostors sooner
-    p.lod0 = quality.lod0 * f; // (the brush prototype's too: handing it over sooner, 0.75 of this, quadrupled the pop-in through a brush run on Low)
-    p.lod1 = quality.lod1 * f; // impostor fully in by here
-    // the full mesh dithers into the mid LOD across band0 (a hard swap of a near tree's
-    // leaves was the biggest single pop the meter found), the mid LOD into the impostor across band
-    // It ends CULL_MOVE inside lod0, so the full meshes (13k to 22k triangles each) are held
-    // no further out than before the fade: the cost is the mid LOD drawn across the band.
-    p.band0 = Math.min(band * 0.6, p.lod0 * 0.3);
-    p.fade0 = p.lod0 - CULL_MOVE; // LOD0 fully gone by here
+    // levels of detail (quality.js treeLod: small plants hand over sooner, but since the owner's "they need to come
+    // in further out" no nearer than FAR's floors; docs/features/pop-in.md "Drawing in"). The full mesh dithers into
+    // the mid LOD across band0 (a hard swap of a near tree's leaves was the biggest single pop the meter found), the
+    // mid LOD into the impostor across bandImp. band0 ends CULL_MOVE inside lod0, so the full meshes (13k to 22k
+    // triangles each) are held no further out than lod0: the cost is the mid LOD drawn across the band.
+    // (the brush prototype's too: handing it over sooner, 0.75 of this, quadrupled the pop-in through a brush run on Low)
+    Object.assign(p, treeLod(quality, p.height, CULL_MOVE)); // lod0, fade0, band0, lod1 (impostor fully in by here), bandImp
     p.uniforms0.uFade.value.set(p.fade0 - p.band0, p.fade0);
     p.uniforms.uFadeIn.value.set(p.fade0 - p.band0, p.fade0);
-    p.uniforms.uFade.value.set(p.lod1 - band, p.lod1);
+    p.uniforms.uFade.value.set(p.lod1 - p.bandImp, p.lod1);
     p.uniforms.uShadowCap.value.set(this.sun.cap * 0.7, this.sun.cap);
     const instanced = (geometry, material, cap) => {
       const m = new THREE.InstancedMesh(geometry, material, cap);
@@ -356,7 +354,7 @@ ${UNPREMULTIPLY_GLSL}`);
     tileInfo.forEach((t, i) => {
       const p = protos[i % protos.length];
       tiles.push(new THREE.Vector4(t.u0, t.v0, t.du, t.dv));
-      sizes.push(new THREE.Vector4(t.w, t.h, p.lod1 - this.q.lodBand, p.kind === 'conifer' ? 0.3 : 0.5));
+      sizes.push(new THREE.Vector4(t.w, t.h, p.lod1 - p.bandImp, p.kind === 'conifer' ? 0.3 : 0.5));
     });
     // The impostor is lit, shaded and fogged with the same shared GLSL as the meshes it
     // replaces (fog chunks from env.js, leaf lighting / sway / LOD fade from trees.js).
@@ -369,7 +367,7 @@ ${UNPREMULTIPLY_GLSL}`);
         uSizes: { value: sizes },
         uTime: shared.uTime,
         uWind: shared.uWind,
-        uBand: { value: this.q.lodBand },
+        uBand: { value: treeLod(this.q, 1, CULL_MOVE).bandImp }, // (one width for every prototype)
         uSunColor: { value: COLORS.sun.clone().multiplyScalar(SUN_INTENSITY) },
         uSkyColor: { value: COLORS.hemiSky.clone().multiplyScalar(HEMI_INTENSITY) },
         uGroundColor: { value: COLORS.hemiGround.clone().multiplyScalar(HEMI_INTENSITY) },
@@ -777,7 +775,6 @@ ${UNPREMULTIPLY_GLSL}`);
     };
     const protoOf = (cell, i) => (alt && cell.alt && cell.alt[i] ? alt.protos[cell.alt[i] - 1] : protos[cell.pi[i]]);
     const nearLimit = q.lod1 + CULL_MOVE + CELL * 0.75;
-    const band = q.lodBand;
     const sphere = this._sphere;
     const near = this._near;
     near.length = 0;
@@ -857,7 +854,7 @@ ${UNPREMULTIPLY_GLSL}`);
           if (d > p.fade0 - p.band0 - CULL_MOVE) this._instance(p.meshes[1], cell, i);
         }
         caster(cell, i, p, d);
-        if (visible && d > p.lod1 - band - CULL_MOVE) impOne(cell, i);
+        if (visible && d > p.lod1 - p.bandImp - CULL_MOVE) impOne(cell, i);
       }
     }
 

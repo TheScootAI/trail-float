@@ -1027,6 +1027,7 @@ Then "If you go off an obstacle without pressing jump you should fall": `DROP_FA
 ```text
 (the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
 ## Moved (memwins): from CLAUDE.md "Rules that keep it working" (2026-12-12, verbatim, to keep it under 61,440 bytes)
+## Two rules moved from CLAUDE.md (2026-12-12, verbatim, to make room for the "drawing in" quote under Pop-in)
 
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 
@@ -1053,3 +1054,13 @@ Moved out of CLAUDE.md word for word (Places):
 
 - Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
 - **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.
+The Pop-in rule line before `fademeter.cjs` was added to it:
+
+**Pop-in: never hard-cut what shows** (`pop-in.md`; `tools/popmeter.cjs`).
+
+
+## Moved (merge popfar)
+
+Riding switch rule, tail of the CLAUDE.md line, word for word:
+
+`BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).

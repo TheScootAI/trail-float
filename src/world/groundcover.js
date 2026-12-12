@@ -225,6 +225,12 @@ function rootMaterial(bark, range) {
 // The CPU drops the plants a cell cannot show yet (GroundCover.update), so the long range
 // costs little.
 const RANK_NEAR = 0.5;
+/** [start, end] of a ranked plant's (rank 0..1) or, with rank < 0, a solid's shrink band (m) for a layer's range R: owShrink's smoothstep (tools/fademeter.cjs). */
+export function coverFadeBand(R, rank) {
+  if (rank < 0) return [R * 0.72, R * 0.98];
+  const r = R * (RANK_NEAR + (1 - RANK_NEAR) * rank);
+  return [r * 0.8, r * 0.98];
+}
 export const SHRINK_PARS = /* glsl */ `
 uniform float uRange;
 #ifdef OW_RANKED

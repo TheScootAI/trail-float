@@ -152,7 +152,7 @@ src/
 
 **Places** (`placeAt`, `PLACE_ORDER`) every 520 m: numbers everything reads (past `WADE_DEPTH`: a wipe-out, `water`). Rules (`docs/rules.md` "Moved (spreadmore)").
 
-**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).
+**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `physics.js` `travelSign`; `physics.test`.
 
 **Jumping**: `physics.js`'s header, `jump.test`. The owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
 release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
@@ -163,7 +163,7 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Shaders, LOD, foliage; game vs wall time** (`simDt`, `tick()` / `present()`): `docs/rules.md`.
 
-**Pop-in: never hard-cut what shows** (`pop-in.md`; `tools/popmeter.cjs`).
+**Pop-in: never hard-cut what shows** (`pop-in.md`).
 
 **Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): fetch during the ride, prepare just before use, drop after; preparing never blocks a frame. `memory-budget.md`, `docs/rules.md`.
 
@@ -292,6 +292,7 @@ Details: `wildlife.md`.
 
 ### Pop-in
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `forest.js`, `trees.js`, `env.js` `shadowPlan`; `shadowcast.test`.
+Then (dictated): "There are a lot of pushes that I can see drawing in and it makes me a bit nautious. they need to come in further out": `quality.js` `FAR`; `popfar.test`.
 Details: `pop-in.md`.
 
 ### Title screen steps
