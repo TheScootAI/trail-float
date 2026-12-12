@@ -145,6 +145,9 @@ By the shore bends (2026-12-12):
   17 jumps as before, 6 bonks for 5).
 - `tests/sections.test.mjs`: an editor curve is laid by the first lake from 3820, not 3800 (the way out's bend back is
   tighter and the banks wider: the water is 26 to 54 m from the trail at 3780 to 3800, inside a curve's band).
+- `tests/bigfoot.test.mjs` (the animals' hash: 382 either way; four turkeys, a hawk, a fox and three deer by the lakes
+  follow the shore, one bear's cell picks z 3749 for 28700) and `tests/fauna.test.mjs` (bears per km in the first 34 km
+  under 0.7, was 0.65, and under a 3.8th of the deer, was a 4th: that bear makes 23 for 22, beside 89 deer).
 - `tools/where.mjs`: every kind identical but `obstacle` (the shore's rocks and roots follow the trail; 470 either way)
   and `trip` (a mushroom trip's field ends `FIELD` m of trail on, so 4 to 10 m of z earlier where the lake after it now
   has more trail on its way in; tripplan.js untouched).
