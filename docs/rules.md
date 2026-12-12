@@ -1007,7 +1007,7 @@ CLAUDE.md's HUD-scale entry as it stood before the menu scale was added (verbati
 
 The rule stays in CLAUDE.md ("Rules that keep it working"); its list of files is here, as it stood:
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,memwins,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
 
 Lines of an older CLAUDE.md (016e1e6) that later merges had reworded, kept here word for word for `tools/docs_diff.mjs`:
 
@@ -1026,4 +1026,23 @@ Then "If you go off an obstacle without pressing jump you should fall": `DROP_FA
 
 ```text
 (the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
+## Moved (memwins): from CLAUDE.md "Rules that keep it working" (2026-12-12, verbatim, to keep it under 61,440 bytes)
+
+**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+
+**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
+
+As they were before `memwins.js` joined them (CLAUDE.md now lists it in both):
+
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+
 ```
+  downloads.js adapt.js  loading; load shedding
+```
+
+
+## Moved (merge memwins)
+
+Moved out of CLAUDE.md word for word (Quick facts):
+
+- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).

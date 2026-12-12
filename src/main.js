@@ -22,7 +22,7 @@ import { toonProps } from './toon/props.js';
 import { toonSkin } from './toon/character.js';
 // (the low-poly papercraft's own objects, docs/features/style-lowpoly.md; static for the same reason)
 import { lowPolyProps } from './world/lowpoly.js';
-import { buildPrototypes, texturesReady, buildPaperPrototype, TREE_DEFS } from './world/trees.js';
+import { buildPrototypes, texturesReady, buildPaperPrototype, TREE_DEFS, regrowTreeArrays } from './world/trees.js';
 import { TREE_METRICS } from './world/treemetrics.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -48,7 +48,8 @@ import { skillLocal } from './world/skillplan.js';
 import { Workshop, restAngle } from './workshop.js';
 import { musicTarget } from './menumusic.js';
 import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
-import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
+import { disposeSkin, fetchSkinFile, parseSkin, rehydrateSkin, skinClosed } from './rider/skin.js';
+import { memwins, memwinsOn } from './memwins.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
 import { boardRest } from './rider/stepoff.js';
@@ -80,6 +81,9 @@ import { STEPS, nextStep, backStep, firstStep, toggleFriend, parseFriends, frien
 import { BEATS, HELP, TUT, PLAY, playgroundAt, playgroundSpot, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
+// Memory wins (memwins.js; docs/features/memory-budget.md): CPU copies freed after their GPU upload, and a lost WebGL
+// context refilled (restoreGraphics). ?memwins=0 turns the lot off for an A/B; the build line says "memwins" when on.
+memwins.on = memwinsOn(params);
 // How fast the world plays against the wall clock (physics.js SPEED_SCALE, 1.5: a shown 20 mph covers the ground a shown 30
 // did; ?speedscale=1 is the old pace). tick() gives the board, the friends and pile-ups
 // worldDt(dt); everything a person reads or times (HUD, segment timer, toasts, voices, the reset after a fall, the
@@ -161,7 +165,7 @@ try {
   /* storage may be unavailable */
 }
 const hud = new Hud();
-const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : '') + (CAM_LAG !== CAMLAG ? ' · camlag ' + CAM_LAG : '') + (airStretch(params) !== AIR_STRETCH ? ' · airstretch ' + airStretch(params) : '') + (section && !section.error ? ' · ' + section.summary : '');
+const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : '') + (CAM_LAG !== CAMLAG ? ' · camlag ' + CAM_LAG : '') + (airStretch(params) !== AIR_STRETCH ? ' · airstretch ' + airStretch(params) : '') + (section && !section.error ? ' · ' + section.summary : '') + (memwins.on ? ' · memwins' : '');
 document.getElementById('build').textContent = BUILD_TEXT;
 if (section) {
   // what was laid and what was left out, each with its reason: in the console, and a line on the page (tap it away)
@@ -208,6 +212,23 @@ async function boot() {
   const canvas = document.getElementById('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   renderer.info.autoReset = false; // reset once per frame in frame()
+  // A lost WebGL context (a phone or an iPad short of memory, a backgrounded tab). three's own listeners (added first, so
+  // they run first) stop drawing and, on a restore, make a new context that re-uploads from the CPU copies; what was freed
+  // after its upload (memwins, terrain.js) or lives only on the GPU (render targets) is refilled by restoreGraphics,
+  // below. Lost while loading: the page loads again. ?memwins=0: no handler (the build as it was).
+  const gl = { down: false, restoring: false, again: false, restore: null }; // down: lost, or restored and not refilled yet (no frame is drawn)
+  if (memwins.on) {
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      memwins.lost++;
+      gl.down = true;
+      if (gl.restore) gl.restore('lost');
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (!gl.restore) return location.reload(); // (lost while loading: start again)
+      gl.restore('restored');
+    });
+  }
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1525,6 +1546,7 @@ async function boot() {
     const step = () => {
       if (workshop.rest) workshopPrebuild = 'done'; // (open() may have built it)
       else if (state !== 'menu' && state !== 'paused') workshopPrebuild = 'held';
+      else if (gl.down) later(step); // (no building against a lost context: restoreGraphics first)
       else if (workshop.prebuildStep()) workshopPrebuild = 'done';
       else later(step);
     };
@@ -2400,6 +2422,68 @@ async function boot() {
       warmPrograms(warm.list, false).then(() => trip.warming && forest.altReady && done());
     }
   }
+  // After a lost WebGL context (gl, above; memwins on): three has made a new context and re-uploads every texture and
+  // buffer from its CPU copy on first use. What has none is refilled first, in this order: the terrain tiles (their
+  // arrays went on upload: built again), the grown trees' arrays (grown again, bit for bit) and the impostor atlas (a
+  // render target: baked again), the sign atlas (painted again), the sky's environment map and the Workshop's (render
+  // targets), a mushroom trip's set (dropped: built again by the sync frame), and last the characters whose pictures
+  // were closed (decoded again from the kept file bytes, or fetched again: riderFile). No frame is drawn until all of
+  // it is back (a closed picture cannot be uploaded). A step that fails reloads the page: never a blank screen.
+  async function restoreGraphics(phase) {
+    if (phase === 'lost') {
+      if (state === 'riding') pause();
+      hud.toast('Graphics lost: restoring…', 4000);
+      if (state === 'paused' || state === 'menu') hud.showMenu(true, 'The device reset the graphics: restoring…'); // (the toast is under the menu)
+      return;
+    }
+    if (gl.restoring) return void (gl.again = true); // (lost and restored again while refilling: run again after)
+    gl.restoring = true;
+    const lostAt = memwins.lost;
+    const t0 = performance.now();
+    const ms = (memwins.restoreSteps = {});
+    const step = (name, fn) => {
+      const t = performance.now();
+      const r = fn();
+      ms[name] = Math.round(performance.now() - t);
+      return r;
+    };
+    try {
+      step('terrain', () => terrain.restore());
+      ms.forest = step('trees', () => forest.restore(renderer)); // (the arrays grown again, then the impostor atlas baked)
+      step('signs', () => signs.restore());
+      step('environment', () => env.bakeEnvironment(renderer));
+      if (workshop) step('workshop', () => workshop.restore());
+      trip.build = null;
+      trip.warming = false;
+      cover.dropTripTwins();
+      env.dropTripSky();
+      // the characters: the worn ones decoded again, one at a time (a second decode of everything just after a memory
+      // squeeze would be the worst moment for it); the others with a closed picture are let go (a pick builds them again)
+      const worn = [];
+      for (const b of Object.values(built)) for (const [name, skin] of [...b.map]) if (skinClosed(skin)) name === b.worn ? worn.push([name, skin]) : b.drop(name);
+      const tr = performance.now();
+      for (const [name, skin] of worn) await rehydrateSkin(skin, await riderFile(name).p);
+      ms.riders = Math.round(performance.now() - tr);
+      if (memwins.lost !== lostAt) {
+        // lost again while the characters decoded: what was refilled died with that context; the next restore does it all again
+        gl.restoring = false;
+        if (gl.again) (gl.again = false), restoreGraphics('restored');
+        return;
+      }
+      step('present', () => present(0, true));
+    } catch (err) {
+      console.error('could not restore the graphics, loading again:', err);
+      location.reload();
+      return;
+    }
+    memwins.restores++;
+    memwins.restoreMs = Math.round(performance.now() - t0);
+    gl.down = gl.restoring = gl.again = false;
+    hud.toast('Graphics restored', 2000);
+    if (state === 'paused' || state === 'menu') hud.showMenu(true, state === 'paused' ? 'Graphics restored · Resume when ready' : MENU_SUB);
+  }
+  gl.restore = restoreGraphics;
+
   function present(dt, sync = false) {
     tripKit(camera.position.z, sync);
     env.tripLook(forest.alt && cover.tripTurn ? tripAt(camera.position.z) : 0); // (the sky, haze and light: by where the camera is, once the kit is shown)
@@ -2759,6 +2843,11 @@ async function boot() {
     hud.fpsMeter.frame(time); // (the readout counts raw rAF timestamps, not the clamped dt below)
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
+    if (gl.down) {
+      // a lost context, or one not refilled yet (restoreGraphics): the ride is paused, nothing streams, compiles or draws
+      requestAnimationFrame(frame);
+      return;
+    }
     if (state === 'workshop') {
       input.poll();
       handleActions(); // Esc / P / gamepad B or Start: back
@@ -2774,7 +2863,9 @@ async function boot() {
     }
     padFrame(dt);
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
-    if (state === 'workshop') workshop.render();
+    if (gl.down) {
+      // (a lost context, or one not refilled yet: restoreGraphics draws nothing until it is)
+    } else if (state === 'workshop') workshop.render();
     else render(dt);
     if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
     if (!maxFrames && state === 'riding') {
@@ -3042,6 +3133,29 @@ async function boot() {
   Object.assign(window.__tf, { env, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
   window.__tf.riders = { built, picks, files: riderFiles }; // rider loading (riderload.js): built characters per body, current picks, fetched files
+  // memory wins (memwins.js): .state (on, bytes freed so far, lost / restores), .gl (down, restoring), .restore(phase) as the
+  // context events call it, .regrowCheck() grows the trees again and throws unless every array still held is equal
+  // (run with ?memwins=0), .held() the CPU bytes the three kinds hold now (open character bitmaps, the sign canvas, tree arrays)
+  window.__tf.memwins = {
+    state: memwins,
+    gl,
+    restore: restoreGraphics,
+    regrowCheck: () => regrowTreeArrays(protos, true),
+    held: () => {
+      let bitmaps = 0, trees = 0;
+      const seen = new Set();
+      for (const b of Object.values(built)) for (const skin of b.map.values()) skin?.object?.traverse((o) => {
+        if (!o.isMesh) return;
+        for (const m of [].concat(o.material)) for (const v of Object.values(m)) {
+          const img = v && v.isTexture ? v.source.data : null;
+          if (img && typeof img.close === 'function' && !seen.has(img)) (seen.add(img), (bitmaps += img.width * img.height * 4));
+        }
+      });
+      for (const p of protos) for (const g of new Set([...p.bark, ...p.leaves, p.shadowBark, p.shadowLeaves])) for (const a of [...Object.values(g.attributes), g.index]) if (a && a.array && !seen.has(a.array)) (seen.add(a.array), (trees += a.array.byteLength));
+      const cv = signs.atlas.image;
+      return { bitmaps, signCanvas: cv.width * cv.height * 4, trees };
+    },
+  };
   Object.assign(window.__tf, { course, placeAt, time: TIME_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play') || TUTORIAL || AUTORIDE) start(); // (the tutorial starts riding: no title screen first; its Ride the trail too)

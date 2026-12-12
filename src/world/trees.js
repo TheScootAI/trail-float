@@ -11,6 +11,7 @@ import { TIME, ART } from '../timeofday.js';
 import { smoothstep } from '../util.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { lowPolyTree, TREE_METRICS } from './lowpoly.js';
+import { memwins } from '../memwins.js';
 
 // Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
 const bushTweak = (o) => {
@@ -657,6 +658,7 @@ function buildPrototype(def) {
   const trunkRadius = (opts.branch.radius[0] || 1) * s * (def.kind === 'bush' ? 0.3 : 0.92);
   return {
     name: def.name,
+    regrow: def, // (grown, so it can be grown again bit for bit: regrowTreeArrays)
     kind: def.kind,
     height: def.height,
     crownRadius: crownR,
@@ -695,6 +697,87 @@ export async function buildPrototypes(onProgress) {
     if (onProgress) await onProgress(out.length / TREE_DEFS.length);
   }
   return out;
+}
+
+// --- memory wins (memwins.js; docs/features/memory-budget.md, D) ----------------------------------------------------
+// A grown prototype's geometry (14.7 MB of typed arrays for the fifteen) is only read by the GPU once uploaded: each
+// array is let go on its first upload, as terrain.js does for its tiles. After a lost WebGL context three would
+// upload from those arrays again, so regrowTreeArrays grows the same trees again (seeded: the same arrays) and puts
+// the arrays back into the same attribute objects. Only grown prototypes (`regrow`): the Pixar and Low-poly trees,
+// and a mushroom trip's (rebuilt from scratch each trip), keep theirs.
+
+/** The geometries a prototype draws with, each once (LOD1's trunk shares LOD0's attributes, the shadow trunk is LOD1's). */
+const grown = (p) => !!p.regrow && !p.toon && !p.paper; // (toon/trees.js spreads a grown prototype into its own)
+
+function protoGeometries(p) {
+  return [...new Set([...p.bark, ...p.leaves, p.shadowBark, p.shadowLeaves])];
+}
+
+function treeAttributes(p) {
+  const out = new Set();
+  for (const g of protoGeometries(p)) {
+    for (const a of Object.values(g.attributes)) out.add(a);
+    if (g.index) out.add(g.index);
+  }
+  return out;
+}
+
+function freeTreeArray() {
+  if (!this.array) return;
+  memwins.freed.treeArrays += this.array.byteLength;
+  this.array = null;
+}
+
+/** Let each grown prototype's arrays go on their first upload (memwins on). Bounding volumes are made first: three would compute them from the arrays. */
+export function armTreeArrays(protos) {
+  if (!memwins.on) return 0;
+  let n = 0;
+  for (const p of protos) {
+    if (!grown(p)) continue;
+    for (const g of protoGeometries(p)) if (!g.boundingSphere) g.computeBoundingSphere();
+    for (const a of treeAttributes(p)) {
+      a.onUpload(freeTreeArray);
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Whether any prototype has let an array go. */
+export function treeArraysFreed(protos) {
+  return protos.some((p) => grown(p) && [...treeAttributes(p)].some((a) => !a.array));
+}
+
+/**
+ * Grow the grown prototypes again and put each missing array back into its attribute (after a lost context). Returns
+ * how many arrays came back; throws if a regrown tree does not match (then the page reloads: main.js). With
+ * `check`, compares every array that is still there instead (a test: two growths must be equal).
+ */
+export function regrowTreeArrays(protos, check = false) {
+  let n = 0;
+  for (const p of protos) {
+    if (!grown(p)) continue;
+    if (!check && ![...treeAttributes(p)].some((a) => !a.array)) continue;
+    const f = buildPrototype(p.regrow);
+    const pairs = [...p.bark.map((g, i) => [g, f.bark[i]]), ...p.leaves.map((g, i) => [g, f.leaves[i]]), [p.shadowLeaves, f.shadowLeaves]];
+    for (const [g, h] of pairs) {
+      const list = Object.keys(g.attributes).map((k) => [g.attributes[k], h.attributes[k], k]);
+      if (g.index) list.push([g.index, h.index, 'index']);
+      for (const [a, b, k] of list) {
+        if (!b || b.count !== a.count || b.itemSize !== a.itemSize) throw new Error(`regrown ${p.name}: ${k} does not match`);
+        if (check) {
+          if (a.array && (a.array.length !== b.array.length || a.array.some((v, i) => v !== b.array[i]))) throw new Error(`regrown ${p.name}: ${k} differs`);
+          continue;
+        }
+        if (a.array) continue;
+        a.array = b.array;
+        a.needsUpdate = true;
+        n++;
+      }
+    }
+    for (const m of [f.barkMat, f.leafMat, f.barkMat0, f.leafMat0, f.barkDepth, f.leafDepth]) m.dispose();
+  }
+  return n;
 }
 
 /**

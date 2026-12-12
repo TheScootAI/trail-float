@@ -78,7 +78,6 @@ The owner's rule for every session and repo: use subagents as much as possible, 
 - **Control modes** ("add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood ("Default a new game to Redwood controls"), a saved pick wins. The **speed picker** ("For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood: `REDWOOD_MAX` 25 mph (`vCap`). Gentler steering ("Also maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree."): reverted ("That steering change to redwood makes it to hard to turn.  Revert it"): `REDWOOD_STEER` 1. Slow turns ("When under 10mph it turns way to sharply"): `lowTurn`, player only, `physics.js`. Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `redwood.test`; `controls.md`.
 - **Pause / back to the menu** ("how can I get back to home screen/settings?"). P, Esc, gamepad Start, `#pauseBtn`.
 - **Goofy riders** ("have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js`; `goofy.md`.
-- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
 - "Much better graphics" is a standing goal. Scanned assets beat procedural ones (`add-scanned-asset`). Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
 ## Verifying changes
@@ -114,7 +113,7 @@ src/
   styles.js  art styles registry
   toon/
     kit.js trees.js props.js character.js  Cartoon, Pixar
-  downloads.js adapt.js  loading; load shedding
+  downloads.js adapt.js memwins.js  loading; load shedding; memory wins
   util.js  math, noise, CellCache
   world/
     land.js  THE world (pure)
@@ -154,8 +153,6 @@ src/
 **Places** (`placeAt`, `PLACE_ORDER`) every 520 m: numbers everything reads (past `WADE_DEPTH`: a wipe-out, `water`). Rules (`docs/rules.md`):
 - Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
 - **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.
-
-**Things on the tread have two halves that must agree**: `docs/rules.md`.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).
 
@@ -447,4 +444,5 @@ Details: `stoke.md`.
 - **Load order is a feature.** Tree photos, ground textures and **the characters** block the title screen (the owner: "the characters need to all
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `rider-loading.md`, `docs/gotchas.md`.
+- **Memory wins** (the owner: "Let's wait to do the memory wins as a seperate build so we can test it and know if it is causing issues. But I do want to do them eventually."): CPU copies freed after upload, a lost WebGL context refilled. `memory-budget.md`.
 - **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.

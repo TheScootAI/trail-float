@@ -803,6 +803,14 @@ export class Workshop {
   }
 
   /** Draw one frame of the workshop to the canvas. */
+  /** After a lost WebGL context: the room's reflections (a PMREM render target three cannot refill) made again. */
+  restore() {
+    if (!this.scene) return;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; // (the old one died with the old context)
+    pmrem.dispose();
+  }
+
   render() {
     if (!this.scene) return;
     const r = this.renderer;
