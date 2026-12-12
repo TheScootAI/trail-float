@@ -29,7 +29,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | speed, pushback, TOP / BEST / sound / controls, camera views / camera lag / goofy / step off, quick stop / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `camera-lag.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | characters / motion on a straight / controller, rumble / GPU cost, thinning | `characters.md` / `rider-motion.md` / `controller.md` / `graphics-pass.md` |
 | the trail editor, `?section=` / Learn to ride (`tutorial.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` / `tutorial.md` |
-| side trails / Stoke: points, odometer, finds | `side-trails.md` / `stoke.md` |
+| side trails / Stoke: points, odometer, finds / owner answers | `side-trails.md` / `stoke.md` / `decisions.md` |
 
 **Open to-do from the owner: `docs/next.md`**. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
 
@@ -58,7 +58,7 @@ The owner's rule for every session and repo: use subagents as much as possible, 
   - **Bolt, Ranger and Pixie** ("Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs`. Pixie has her own hair ("Pixie is just a clone of Michelle. She needs a different hair style": a spiky violet pixie cut). A character with no `voices.json` entry is silent. `characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's, from a photo ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`; plate "59", left thigh).  `characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** ("When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).
-  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). Trick (the body varial): B / Circle, V, touch (Features). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
   - **Rail guards are coloured per character** ("have the different riders have different coloured rail guards"): `GUARD_COLORS` (`boardstyle.js`).
   - **The Workshop** ("Add a workshop from main menu where you can customize your board by picking the color of your railguards and bumpers for now. It should be it's own screen with the board up on a workbench in the resting position"): `workshop.md`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
@@ -146,7 +146,7 @@ src/
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: the list is in `docs/rules.md` ("Moved (decisions)").
 
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 
@@ -241,7 +241,6 @@ Details: `skills.md`.
 (the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `passersby.test`, `chatter.test`.
 Then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (`PASSER_SPEAK_CHANCE`, `FIRST_KINDS`). Rangers, Karens always ("The rangers should always speak"; `SHOUT_WAIT`).
 Then (2026-12-05): "Make sure karins are not to close together.  Had two within 100m of each other": `KAREN_GAP`.
-Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
 Details: `traffic.md`.
 
 ### Friends
@@ -305,7 +304,7 @@ Details: `menu.md`.
 
 ### Start at (checkpoints)
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
-Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`), never a mushroom field ("you should never start there.").
+Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`), never a mushroom field ("you should never start there."). Then (2026-12-12) "Should picking the mushroom checkpoint by hand stay allowed? - Yes": kept.
 Details: `checkpoints.md`.
 
 ### Brush runs
@@ -352,7 +351,7 @@ Details: `headlight.md`.
 
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.
-Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.". Then "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making the front food slam down.": the trailing end and foot (`StepOff.end`).
+Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.". Then "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making the front food slam down.": the trailing end and foot (`StepOff.end`). Then (2026-12-12) "Should the quick-stop slam lock steering? - Yes": as a dragging tail (`QS_LOCK`).
 Details: `step-off.md`.
 
 ### Time of day
@@ -424,6 +423,7 @@ Then "When I said Mushroom fild I meant ALL Mushrooms.  Like a field of mushroom
 Then "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful and trippy.": `terrain.js`, `tripFlowers`.
 Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`; then "And it needs like 10x the animals running along with us.": a herd (`tripfauna.test`).
 Then "Now that is trippy!  Ok, 1. It was too long.  It should be about 1/3 the length.  2. The ground should be those trippy colors through the whole thing until you get through it.  I like how the trees came back to \"normal\" first and then the ground gradually did.  The giant mushroom areas are fantastic.   What if the trail was a rainbow?": `treadRainbow`.
+Then (2026-12-12) "Should Cartoon and Pixar also turn Low-poly in the mushroom grove? - No": own look (`!ART`).
 Details: `mushroom-trip.md`.
 
 ### Body varial
@@ -437,7 +437,7 @@ Details: `side-trails.md`.
 
 ### Stoke: points, odometer, finds
 (the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end") Points, odometer, finds that unlock Workshop colours. `src/stoke.js`, `world/finds.js` (the table, `addFinds`), `findmeshes.js`; `stoke.test`, `finds.test`.
-See `stoke.md`.
+Then (2026-12-12) "Should a fall ever cost points? - Yes": `FALL_SHARE` 10%, at most `FALL_CAP` 250 a fall. "The points should be up under the mph so you know they are happening.": under the speed (`hud.points`).
 Details: `stoke.md`.
 
 ## Gotchas learned the hard way

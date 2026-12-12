@@ -134,7 +134,7 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 
   of the water by `clear`). The exit band and the field after it mirror the entry: smaller and fewer to e0. (Before
   the trip was cut to a third, a `TRACE` scatter of 0.12 ran over the 3.2 km between the two groves.)
 - **Per style**: the same rainbow caps everywhere (section 4a); Original, Cartoon and Pixar smooth; Low-poly 5-sided
-  caps, 4-sided stalks, flat-shaded ('paper'). The giants keep the per-look reds, tans and violets (`LOOKS`); since the live look (section 5) they are 'paper' in every style (they stand where the look has turned). In the grove the small ones of every style but Low-poly are drawn in paper too (section 5). All are new programs: Original's shader text is
+  caps, 4-sided stalks, flat-shaded ('paper'). The giants keep the per-look reds, tans and violets (`LOOKS`); since the live look (section 5) they are 'paper' in every style that turns (they stand where the look has turned), and in Low-poly; in Cartoon and Pixar, which keep their own look (2026-12-12), 'vivid'. In the grove the small ones of Original are drawn in paper too (section 5). All are new programs: Original's shader text is
   not touched (`tests/original-shader.test.mjs`).
 - **Spores** (the owner: "I like the floating things coming from the mushrooms."): `Spores`, one `Points` draw of
   720 motes that rise from the caps themselves. `groundcover.js` keeps each cell's cap tops (`cell.mush`) and hands
@@ -214,9 +214,14 @@ style changes to the low poly one as they ride through"; "You were doing it with
 after playing the giants, "The giant mushroom areas are fantastic." Nothing here changes the style: `tf-style` is never
 read or written (`tests/trip.test.mjs` "the live look"), `__tf.style` stays the launch pick.
 
-**Which styles**: every style but Low-poly (`forest.tripTurn` = `cover.tripTurn` = `KIT !== 'lowpoly'`, never the
-tutorial): Original, Cartoon and Pixar turn; Low-poly is paper already and gets the field, giants and colour only. (The
-design's version 1 left Cartoon and Pixar alone; the brief for this phase asked for every style that is not Low-poly.)
+**Which styles**: Original only (`forest.tripTurn` = `cover.tripTurn` = `KIT !== 'lowpoly' && !ART`, never the
+tutorial). Low-poly is paper already and gets the field, giants and colour only. Cartoon and Pixar (`timeofday.js`
+`ART`) keep their own look as Low-poly does: the field, its ground and flowers, the rainbow tread, the rainbow-capped
+mushrooms and spores, the giants ('vivid'), the animals and the talk, but no paper trees, twins or paper sky are built
+or compiled for them (the owner, 2026-12-12: "Should Cartoon and Pixar also turn Low-poly in the mushroom grove? -
+No"; `decisions.md`). (The design's version 1 left Cartoon and Pixar alone; the brief for the live-look phase asked for
+every style that is not Low-poly; the owner's answer put it back. Looked at, 2026-12-12, 844 x 390 headless: Pixar at
+the gate and in the grove, its round trees and bushes under the vivid giants; Cartoon in the grove.)
 
 **What turns, and how** (the Journey's rule: the look is a function of where, never of time):
 
@@ -471,7 +476,7 @@ compiles when the first field comes into view: a possible hitch).
 ## 10. Rules that must not break
 
 - The look (section 5): per object by a hash of where it stands against `tripAt` there, the sky, haze and light by the
-  camera's `tripAt`; never by time, never `tf-style`; not in Low-poly or the tutorial. `tripLook` moves uniforms and
+  camera's `tripAt`; never by time, never `tf-style`; not in Low-poly, Cartoon, Pixar or the tutorial. `tripLook` moves uniforms and
   light colours only. The kit is compiled as drawn (`warmPrograms`: the post chain's scene target; the shadow pass with
   no fog, the pass's side) before it is shown: no program is compiled at a gate. The ground and the tread stay the
   trip's own painted ones; the trees come back before the ground.

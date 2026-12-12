@@ -7,7 +7,8 @@
 // points as well".
 //
 // Personal and local: never compared with the friends ("Friends, not a race"), never anyone's but the player's.
-// Points only go up: no combo, no banking, nothing lost on a fall.
+// No combo, no banking. A fall costs a share of this ride's points (the owner, 2026-12-12: "Should a fall ever cost
+// points? - Yes"): FALL_SHARE of them, rounded, at most FALL_CAP a fall, never below zero (`fell`).
 //
 //   distance  1 point per M_PER_POINT m of trail, NEW trail only: a covered stretch pays once per ride (riding back and
 //             forth over it pays nothing; riding switch is riding). On a side trail its own metres x SIDE_TRAIL_MULT.
@@ -40,6 +41,14 @@ export const SKILL_DEFAULT = 100; // a kind not in the table (an editor section'
 export const SKILL_NAMES = Object.freeze({ log: 'log ride', seesaw: 'seesaw', skinny: 'skinny', drop: 'ladder drop', beam: 'beam', beamShort: 'beam', wave: 'wave' });
 export const SKILL_END = 1.2; // m from each end of the timber that the pass must reach (in at one end, out at the other)
 export const SKILL_GAP = 0.4; // s off the timber (a hop over a wave's hump, a wobble) before the pass is over
+
+// A fall (the player's onCrash while the points count: any cause, a pile-up too): this share of the ride's points goes,
+// rounded, at most FALL_CAP; a fall with under 1 / FALL_SHARE / 2 points costs nothing. What was waiting to pay (a
+// landing, a skills pass) is cancelled as before. The record of a best ride is the ride's points as they stand (Odometer).
+export const FALL_SHARE = 0.1; // of this ride's points a fall takes ...
+export const FALL_CAP = 250; // ... at most this many (a ride of 2,500 points and more: 250 a fall)
+/** The points a fall takes from `points` (this ride's): FALL_SHARE of them, rounded, at most FALL_CAP, never more than there are. */
+export const fallCost = (points) => Math.max(0, Math.min(FALL_CAP, Math.round(points * FALL_SHARE), Math.floor(points)));
 
 /** The ground covered on one line, as merged intervals: cover(a, b) says how much of [a, b] is new. */
 export class Coverage {
@@ -96,7 +105,9 @@ export class Stoke {
   /** A fresh ride: points and this ride's distances start again. */
   newRide() {
     this.points = 0;
-    this.byKind = { distance: 0, side: 0, bonk: 0, landing: 0, berm: 0, skill: 0 };
+    this.byKind = { distance: 0, side: 0, bonk: 0, landing: 0, berm: 0, skill: 0 }; // (what was earned: the falls' cost is `lost`)
+    this.lost = 0; // points taken by falls this ride (fallCost)
+    this.falls = 0; // falls that cost something this ride
     this.frac = 0; // distance points not yet whole
     this.rideM = 0; // m ridden this ride (the odometer's, any direction)
     this.sideM = 0; // ... of it on a side trail
@@ -137,11 +148,21 @@ export class Stoke {
     this.landing = l;
   }
 
-  /** A fall: a landing waiting to pay does not (nothing already paid is lost). */
-  fell() {
+  /**
+   * A fall: a landing waiting to pay does not (a skills pass waiting does not either: step sees the fall), and (`cost`, main.js: while the points count) it takes
+   * fallCost of this ride's points. Returns the points taken (0: nothing).
+   */
+  fell(cost = true) {
     this.landing = null;
+    const n = cost ? fallCost(this.points) : 0;
+    if (n > 0) {
+      this.points -= n;
+      this.lost += n;
+      this.falls++;
+    }
     this.lastS = NaN; // (a fall starts again somewhere else: rebase)
     this.lastU = NaN;
+    return n;
   }
 
   /**
@@ -374,6 +395,7 @@ export class Odometer {
     this.total = o.total; // m, before this ride
     this.side = o.side;
     this.best = o.best;
+    this.bestBefore = o.best; // the best before this ride: a ride's record is its points as they stand (a fall takes some back)
     this.rideM = 0; // what of this ride is already in total / side
     this.rideSide = 0;
   }
@@ -383,15 +405,20 @@ export class Odometer {
     this.side += Math.max(0, stoke.sideM - this.rideSide);
     this.rideM = stoke.rideM;
     this.rideSide = stoke.sideM;
-    const isBest = stoke.points > this.best;
-    if (isBest) this.best = stoke.points;
+    const isBest = stoke.points > this.bestBefore;
+    this.best = this.bestWith(stoke); // (not the ride's peak: a fall after it takes its cost off the record too)
     try {
       if (this.storage) this.storage.setItem(ODO_KEY, serialiseOdometer(this));
     } catch { /* ignore */ }
     return isBest;
   }
+  /** The best ride's points with this ride's as they stand now. */
+  bestWith(stoke) {
+    return Math.max(this.bestBefore, Math.floor(stoke.points));
+  }
   /** A new ride: nothing of it counted yet. */
   newRide() {
+    this.bestBefore = this.best;
     this.rideM = 0;
     this.rideSide = 0;
   }

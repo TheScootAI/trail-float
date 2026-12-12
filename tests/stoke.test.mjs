@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   Stoke, Coverage, Odometer, ODO_KEY, M_PER_POINT, SIDE_TRAIL_MULT, BONK_POINTS, CLEAN_HOLD, BERM_CAP, BERM_V_MIN, SKILL_POINTS,
-  parseOdometer, distText, pointsText, readFrame, newFrame,
+  parseOdometer, distText, pointsText, readFrame, newFrame, FALL_SHARE, FALL_CAP, fallCost,
 } from '../src/stoke.js';
 import { BoardSim, steerToward } from '../src/rider/physics.js';
 import { nearestTrail, surfaceHeight, trailLength, trailAhead, trailFlows, bermStrength, trailDX, trailX } from '../src/world/land.js';
@@ -88,9 +88,71 @@ test('bonks pay by the HUD tier; a landing pays once ridden away from it, not if
   const before = st.points;
   st.landed(1, 0);
   st.step(0.1, mainF(10, 0));
-  st.fell();
+  st.fell(false); // (a fall where the points do not count: only the cancelling; the cost is the next test's)
   for (let i = 0; i < 60; i++) st.step(1 / 60, mainF(10, 0, { crashed: i < 30 }));
-  assert.equal(st.points, before, 'a landing that falls pays nothing; nothing already paid is lost');
+  assert.equal(st.points, before, 'a landing that falls pays nothing');
+});
+
+// The owner, 2026-12-12: "Should a fall ever cost points? - Yes" (until then points only went up).
+test('a fall costs FALL_SHARE of this ride\'s points, rounded, at most FALL_CAP, never below zero; it still cancels what waited to pay', () => {
+  assert.equal(FALL_SHARE, 0.1);
+  assert.equal(FALL_CAP, 250);
+  assert.deepEqual([0, 3, 4, 5, 9, 370, 1234, 2500, 9999].map(fallCost), [0, 0, 0, 1, 1, 37, 123, 250, 250]);
+  const st = new Stoke();
+  st.bonk('max');
+  st.bonk('max');
+  st.bonk('max');
+  st.bonk('big'); // 175
+  st.landed(1, 0); // waiting to pay
+  assert.equal(st.fell(), 18, '10 % of 175, rounded');
+  assert.equal(st.points, 157);
+  assert.equal(st.lost, 18);
+  assert.equal(st.falls, 1);
+  for (let i = 0; i < 60; i++) st.step(1 / 60, mainF(10, 0, { crashed: i < 30 }));
+  assert.equal(st.points, 157, 'the landing that fell pays nothing, as before');
+  // again and again: it shrinks, never below zero
+  for (let k = 0; k < 200; k++) st.fell();
+  assert.ok(st.points >= 0 && st.points < 5, `${st.points}`);
+  assert.equal(st.fell(), 0, 'under 5 points a fall costs nothing');
+  // capped: a big ride loses at most FALL_CAP a fall
+  const big = new Stoke();
+  for (let k = 0; k < 100; k++) big.bonk('max'); // 5000
+  assert.equal(big.fell(), FALL_CAP);
+  assert.equal(big.points, 5000 - FALL_CAP);
+  // fell(false): nothing taken (main.js passes stokeOn(): not riding, the tutorial, a section, the ambulance)
+  assert.equal(big.fell(false), 0);
+  assert.equal(big.points, 5000 - FALL_CAP);
+  // byKind is what was earned; points = earned - lost
+  const earned = Object.values(big.byKind).reduce((a, b) => a + b, 0);
+  assert.equal(big.points, earned - big.lost);
+  // a fresh ride starts clean
+  big.newRide();
+  assert.ok(big.points === 0 && big.lost === 0 && big.falls === 0);
+});
+
+test('the best ride is the ride\'s points as they stand: a fall after the peak takes its cost off the record too', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  mem.set(ODO_KEY, JSON.stringify({ total: 0, side: 0, best: 100 }));
+  const odo = new Odometer(storage);
+  const st = new Stoke();
+  for (let k = 0; k < 10; k++) st.bonk('max'); // 500
+  assert.equal(odo.save(st), true);
+  assert.equal(odo.best, 500);
+  st.fell(); // -50
+  odo.save(st);
+  assert.equal(odo.best, 450, 'the record follows the ride down');
+  assert.equal(odo.bestWith(st), 450);
+  for (let k = 0; k < 40; k++) st.fell();
+  odo.save(st);
+  assert.equal(odo.best, 100, 'never under the best before this ride');
+  assert.equal(parseOdometer(mem.get(ODO_KEY)).best, 100);
+  // the next ride starts from the record as it stood
+  odo.newRide();
+  st.newRide();
+  st.bonk('bonk');
+  assert.equal(odo.save(st), false);
+  assert.equal(odo.best, 100);
 });
 
 test('berms: up the wall at speed pays by the metre, capped a wall; standing on a wall or slow pays nothing', () => {

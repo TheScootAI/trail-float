@@ -6,6 +6,7 @@ import { formatTime } from './segments.js';
 import { FpsMeter } from './fpsmeter.js';
 
 const $ = (id) => document.getElementById(id);
+export const PTS_POP = 5; // points gained at once that pop the readout (less, the distance's point a 10 m: a small tick)
 
 export class Hud {
   constructor() {
@@ -13,7 +14,7 @@ export class Hud {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), top: $('top'), seg: $('seg'), warn: $('warn'),
       segTime: $('segTime'), segName: $('segName'), segBest: $('segBest'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
-      hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), pts: $('pts'),
+      hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), pts: $('pts'), ptsAdd: $('ptsAdd'),
     };
     this.hitTimers = [0, 0]; // the health hit's two steps (hurt): let the fill drop, shrink back
     this.hpHoldUntil = 0; // performance.now() until which the meter keeps showing the value before the fall (while it grows)
@@ -125,13 +126,40 @@ export class Hud {
     });
   }
 
-  /** This ride's points (stoke.js) beside the distance; null hides them (the tutorial, a section, the Sidewinder). */
+  /**
+   * This ride's points (stoke.js) under the speed; null hides them (the tutorial, a section, the Sidewinder). A rise pops
+   * the number (PTS_POP and more: a big pop; less, the distance's trickle: a tick), a drop (a fall's cost) dips it red;
+   * a fresh ride (back to 0) does neither. CSS only (index.html #pts; reduced motion: a glow).
+   */
   points(n) {
+    const prev = this.last.pts;
     this.set('pts', n === null ? '' : String(Math.floor(n)), (v) => {
-      if (!this.el.pts) return;
-      this.el.pts.hidden = v === '';
-      if (v !== '') this.el.pts.textContent = v.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' pts';
+      const el = this.el.pts;
+      if (!el) return;
+      el.hidden = v === '';
+      if (v === '') return;
+      el.textContent = v.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' pts';
+      const d = +v - +(prev || 0);
+      if (prev === undefined || prev === '' || +v === 0 || !d) return;
+      this._ptsAnim(d < 0 ? 'drop' : d >= PTS_POP ? 'pop' : 'tick');
     });
+  }
+  _ptsAnim(cls) {
+    const el = this.el.pts;
+    if (!el?.classList) return;
+    el.classList.remove('tick', 'pop', 'drop');
+    void el.offsetWidth; // (restart the animation)
+    el.classList.add(cls);
+  }
+  /** A change to the points shown beside them for a moment ("-37 pts" a fall's cost; `bad`: red). */
+  pointsDelta(text, bad = false, ms = 1600) {
+    const a = this.el.ptsAdd;
+    if (!a?.classList) return;
+    a.textContent = text;
+    a.classList.toggle('bad', bad);
+    a.classList.add('on');
+    clearTimeout(this.ptsTimer);
+    this.ptsTimer = setTimeout(() => a.classList.remove('on'), ms);
   }
 
   // --- health (health.js): the meter under the battery; a fall makes it big while it drops
@@ -277,10 +305,11 @@ export class Hud {
     let warn = '';
     let bad = false;
     if (sim.crashed) {
-      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', skillside: 'Into its side — ride it from the end', dropoff: 'Rode off it — jump at the edge', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on', pileup: 'Pile-up! Ran into a fallen rider', tail: sim.tailTurnFall ? 'Turned with the tail down — commit first' : 'Tail drag — commit and lean forward', varial: 'Switch stance — reverse the stick after a varial' }[sim.crashCause] || 'Wipe-out');
+      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', skillside: 'Into its side — ride it from the end', dropoff: 'Rode off it — jump at the edge', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on', pileup: 'Pile-up! Ran into a fallen rider', tail: sim.tailTurnFall ? (sim.tailTurnSlam ? 'Turned in a quick stop — the slam locks it' : 'Turned with the tail down — commit first') : 'Tail drag — commit and lean forward', varial: 'Switch stance — reverse the stick after a varial' }[sim.crashCause] || 'Wipe-out');
       bad = true;
     } else if (sim.tailTurnTry > 0 && sim.tailTurnLock > 0) {
-      warn = 'Tail dragging: commit to turn'; // (steering while the tail drags turns nothing: physics.js TAIL_TURN_*; shown while the lock is on, 1.5 s after the last try at most)
+      warn = sim.tailTurnSlam ? 'Tail slammed: no turning' : 'Tail dragging: commit to turn'; // (the quick stop's slam locks it too: physics.js QS_LOCK)
+      // (steering while the tail drags turns nothing: physics.js TAIL_TURN_*; shown while the lock is on, 1.5 s after the last try at most)
     } else if ((sim.faceScrape ?? sim.tailScrape) > 0.15) {
       warn = 'Lean forward — tail dragging'; // (physics.js "Tail drag": only while a face scrapes, never a quick stop's slam; calm, not the red 'bad')
     } else if (sim.speedWobble > 0) {

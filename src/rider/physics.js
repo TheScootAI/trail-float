@@ -642,9 +642,12 @@ export const TAIL_AHEAD_T = 0.8; // ... or this many seconds of travel is the dr
 export const TAIL_SHOW = [0.15, 0.25]; // the board is seen on the face's terms (level, tail on the dirt) from the first fall per metre to all at the second
 const TAIL_BACK = 10; // m of trail above a face's top that a rider who fell on it starts again
 // Turning with the tail down (the owner, 2026-12-10: "when your tail is dragging you should not be able to turn.  if you
-// try a little it just won't turn and if you try a little harder then you will bail"). Only with `tailDrag`, only a
-// face's scrape (never the quick stop's slam: a quick stop never falls). The lock comes on exactly with the scrape
-// (`_tail`'s `live`: TAIL_ONSET of contact) and lets go TAIL_TURN_HOLD after it ends (no flicker); while it is on the
+// try a little it just won't turn and if you try a little harder then you will bail"). Only with `tailDrag`. A face's
+// scrape and, since the owner's answer of 2026-12-12 ("Should the quick-stop slam lock steering? - Yes"), the quick
+// stop's slam too (`slamLive`: the slam down past QS_LOCK while it still rolls over QS_END; a quick stop held at a
+// standstill locks nothing): the slam never falls by itself, only a rider who steers hard against it does (the same
+// strain, cause 'tail', `tailTurnSlam` true for the HUD). The lock comes on exactly with the scrape
+// (`_tail`'s `live`: TAIL_ONSET of contact; or the slam) and lets go TAIL_TURN_HOLD after it ends (no flicker); while it is on the
 // board's steer is taken as none (`steerEff` 0: no yaw from the stick, lowTurn included; the bank's pull, a rut's walls
 // and the sway still act), then the stick comes back over TAIL_TURN_BACK. The stick (|input.steer|, after the stick's
 // curve: at Normal 0.35 is about half the stick's travel, 0.6 about three quarters) inside the free band does nothing
@@ -662,6 +665,7 @@ export const TAIL_TURN_DRAIN = 4; // 1/s the strain drains at, back inside the b
 export const TAIL_TURN_HOLD = 0.2; // s the lock outlasts the scrape
 export const TAIL_TURN_BACK = 10; // 1/s the steering eases back in at after the lock (damped)
 export const TAIL_TURN_COMMIT = [0.15, 0.45]; // the throttle stick toward the way of travel (raw, Redwood's too): from the first a try strains less, from the second (half a stick) not at all (committing: the lock still holds the turn, it just does not throw)
+export const QS_LOCK = 0.5; // the quick stop's slam (qsSlam) down this far locks the turn as a dragging tail does (TAIL_TURN_*)
 const TAIL_TURN_TRY = 0.12; // |steer| that counts as trying (the hint) ...
 const TAIL_TURN_HINT = 1.5; // ... which stays this long after the last try
 
@@ -1088,6 +1092,8 @@ export class BoardSim {
     this.tailTurnGate = 1; // 0..1: how much of the stick turns the board (0 locked, easing back to exactly 1)
     this.tailTurnTry = 0; // s left of the HUD's hint (the rider steered while the tail dragged)
     this.tailTurnFall = false; // the last 'tail' fall came from turning against the lock
+    this.slamLive = false; // the quick stop's slam is down and rolling: it locks the turn too (QS_LOCK)
+    this.tailTurnSlam = false; // the lock (and a fall from it) is the slam's, not a face's (the HUD's words)
     this.measureGrade();
   }
 
@@ -1441,6 +1447,7 @@ export class BoardSim {
         if (speed > 0.05) ax -= dir * QS_SCRAPE * qsDrag;
         this.tailScrape = Math.max(this.faceScrape, qsDrag);
       }
+      this.slamLive = qs && this.qsSlam > QS_LOCK && speed > QS_END; // (the turn lock's other onset: QS_LOCK)
       const vPrev = this.v;
       this.v += ax * dt;
       if (qs && (Math.abs(this.v) < QS_END || Math.sign(this.v) !== Math.sign(vPrev))) {
@@ -1453,6 +1460,7 @@ export class BoardSim {
 
       // --- steering
       // (the tail dragging down a face: the stick turns nothing, and pushed past TAIL_TURN_FREE it throws the rider: TAIL_TURN_*)
+      // (and the quick stop's slam: QS_LOCK; tailDrag is the player's board only, so friends are bit for bit as before)
       const steerEff = this.tailDrag ? this._tailTurn(dt, input) : this.steer;
       if (this.crashed) return;
       const grip = A_LAT_TRAIL + (A_LAT_OFF - A_LAT_TRAIL) * (1 - this.onTrail);
@@ -2122,18 +2130,20 @@ export class BoardSim {
    * turns the board (this.steer exactly while it has never locked); a hard enough try throws the rider (cause 'tail').
    */
   _tailTurn(dt, input) {
-    this.tailTurnLock = this.tailLive ? TAIL_TURN_HOLD : Math.max(0, this.tailTurnLock - dt);
+    const live = this.tailLive || this.slamLive; // (a face's scrape, or the quick stop's slam: QS_LOCK)
+    if (live) this.tailTurnSlam = !this.tailLive;
+    this.tailTurnLock = live ? TAIL_TURN_HOLD : Math.max(0, this.tailTurnLock - dt);
     const a = Math.abs(input.steer || 0);
     if (this.tailTurnLock > 0) {
       this.tailTurnAge += dt;
       this.tailTurnGate = 0;
       if (a > TAIL_TURN_TRY) this.tailTurnTry = TAIL_TURN_HINT;
       else this.tailTurnTry = Math.max(0, this.tailTurnTry - dt);
-      const free = TAIL_TURN_FREE + (TAIL_TURN_FREE_MIN - TAIL_TURN_FREE) * clamp(this.faceScrape, 0, 1);
+      const free = TAIL_TURN_FREE + (TAIL_TURN_FREE_MIN - TAIL_TURN_FREE) * clamp(this.tailScrape, 0, 1); // (tailScrape: the face's, or the slam's drag)
       // (only while the scrape itself is on and past the grace: the hold after it, never)
       // (a rider pushing the stick forward is committing, the tail about to lift: the turn stays locked, the strain does not fill)
       const easy = 1 - smoothstep(TAIL_TURN_COMMIT[0], TAIL_TURN_COMMIT[1], this.travelSign * (this._thrSt || 0));
-      if (this.tailLive && this.tailTurnAge > TAIL_TURN_GRACE && a > free && easy > 0) this.tailTurnStrain += (easy * dt * Math.min(2, (a - free) / (TAIL_TURN_BAIL - free))) / TAIL_TURN_TIME;
+      if (live && this.tailTurnAge > TAIL_TURN_GRACE && a > free && easy > 0) this.tailTurnStrain += (easy * dt * Math.min(2, (a - free) / (TAIL_TURN_BAIL - free))) / TAIL_TURN_TIME;
       else this.tailTurnStrain = Math.max(0, this.tailTurnStrain - TAIL_TURN_DRAIN * dt);
       if (this.tailTurnStrain >= 1) {
         this.tailTurnStrain = 1;
@@ -2165,7 +2175,7 @@ export class BoardSim {
   /** In the air the tail touches nothing: the scrape stops, the load drains, the onset starts over. */
   _tailAir(dt) {
     this.tailOn = 0;
-    this.tailLive = false;
+    this.tailLive = this.slamLive = false;
     this.tailTurnLock = this.tailTurnAge = this.tailTurnStrain = 0; // (in the air the stick is the air's: see "Jumping")
     this.tailTurnGate = 1;
     this.tailTurnTry = Math.max(0, this.tailTurnTry - dt);

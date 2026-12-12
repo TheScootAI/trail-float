@@ -60,7 +60,7 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 | `C` | Next camera view: Closest, Normal, Far, Farthest (kept on the device; a press also drops any zoom) |
 | Mouse drag / wheel | Look around / zoom |
 | `B` (hold) | Look behind: the camera cuts to the front of the board looking back, and straight back when you let go |
-| `X` | Quick stop and step off: moving, the tail slams down and scrapes while the motor brakes (about 1.8 s from 25 mph, never a fall) and the front foot comes off just before the board stops; stopped, steps off at once; off, press again (or push the stick) to step back on. Stood still for a moment, every rider steps off by themselves, front foot down on the heel side, hands on hips (Trooper and Bolt: beside the nose, their own move); every ride starts that way (`docs/features/step-off.md`) |
+| `X` | Quick stop and step off: moving, the tail slams down and scrapes while the motor brakes (about 1.8 s from 25 mph, never a fall by itself; the slam locks the steering like a dragging tail, so steer hard in it and you go down) and the front foot comes off just before the board stops; stopped, steps off at once; off, press again (or push the stick) to step back on. Stood still for a moment, every rider steps off by themselves, front foot down on the heel side, hands on hips (Trooper and Bolt: beside the nose, their own move); every ride starts that way (`docs/features/step-off.md`) |
 | `G` | Taunt the friends: they say so and race you at their own pace (22 to 25 mph in Redwood, 25.5 to 28.4 in Skyline, where one behind you rides flat out to catch up; slower in the bends, a short burst to 29 mph when you close in), all out: nobody stops for a steep, and they ease only at a drop's lip and in a boulder garden. If you go down they ride on, and you have to catch up. Press again and they are friendly again. Every ride starts friendly; solo, nothing (`docs/features/taunt.md`) |
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen |
@@ -174,11 +174,12 @@ is timed start to finish. Falls cost time; a restart inside a stretch, riding ba
 the ambulance means no time. Bests and last times are kept on the device; the **Times** screen
 lists them.
 
-**Stoke: points and miles**: your own points this ride, beside the distance (never compared with
+**Stoke: points and miles**: your own points this ride, right under the speed (never compared with
 the friends'): 1 for every 10 m of trail you have not ridden yet this ride (back and forth does not
 count twice), ten times that on a side trail, 10 / 25 / 50 a bonk, a clean landing off a jump or a
 ledge, style points riding high up a berm's wall at speed, and 100 to 300 for riding a skills
-feature end to end. Nothing is ever taken away, a fall included. The pause screen shows this ride's
+feature end to end. The number pops when it grows and each gain is named beside it ("+25 bonk").
+A fall costs a tenth of this ride's points (at most 250 a fall). The pause screen shows this ride's
 points and miles, the lifetime miles on this device and your best ride.
 
 **Finds**: rail guards and bumpers lying on the trail, each a colour for the Workshop. Two lie about
@@ -280,7 +281,7 @@ itself is a rainbow and the ground stays painted all the way through, about 1.3 
 back to dirt after the trees have come back. Only a look, nothing to hit. On the trip a herd of deer, foxes, rabbits
 and the odd turkey or squirrel runs along beside you, on both sides, ten times the animals of the
 ordinary forest, none of them frightened. Riding into the giants the world turns Low-poly (unless you
-launched in Low-poly already): the trees, the mushrooms, rocks, stumps and logs fold into paper and the
+launched in Low-poly, Cartoon or Pixar: those keep their own look): the trees, the mushrooms, rocks, stumps and logs fold into paper and the
 sky, haze and light become the Low-poly's, and they turn back at the exit, before the ground does.
 Next: the friends' talk. Start at "Mushroom field"; `?trip=1` lays one just ahead of the start,
 `?trip=0` none, `?tripscale=<n>` how much they grow, `?tripgo[=m]` starts m past the first trip's gate

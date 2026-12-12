@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STEP, StepOff, boardRest } from '../src/rider/stepoff.js';
-import { BoardSim, QS_END, QS_SCRAPE, V_PUSHBACK, quickBrake } from '../src/rider/physics.js';
+import { BoardSim, QS_END, QS_LOCK, QS_SCRAPE, TAIL_TURN_GRACE, V_PUSHBACK, quickBrake } from '../src/rider/physics.js';
 import { trailGrandHills, trailLongSteeps } from '../src/world/land.js';
 import { applyControls } from '../src/controls.js';
 import { autopilotSteer, DT, MPH } from './helpers.mjs';
@@ -294,6 +294,49 @@ test('the quick stop slams the tail: 25 mph to a stop in under 2 s (motor and dr
   assert.ok(!s.crashed && s.time > 0.7 && s.time < 1.4, `12 mph: ${s.time} s`);
 });
 
+/** Up to `mph` on the trailhead, then a quick stop held for `secs` with the stick at `steer`: what the board did. */
+function slamSteer(steer, { mph = 18, tail = true, switchRide = false, secs = 0.9 } = {}) {
+  const sim = new BoardSim([], 0);
+  sim.obstacles = false;
+  sim.tailDrag = tail;
+  const sgn = switchRide ? -1 : 1;
+  for (let t = 0; sgn * sim.v < mph / MPH && t < 60; t += DT) sim.step(DT, { thr: sgn, steer: switchRide ? 0 : autopilotSteer(sim), jump: false });
+  const yaw0 = sim.yaw;
+  sim.quickStop = true;
+  let locked = false;
+  for (let t = 0; t < secs && !sim.crashed && Math.abs(sim.v) > 0; t += DT) {
+    sim.step(DT, { thr: 0, steer, jump: false });
+    if (sim.tailTurnLock > 0 && sim.tailTurnSlam) locked = true;
+  }
+  return { sim, turned: Math.abs(sim.yaw - yaw0), locked };
+}
+
+// The owner, 2026-12-12: "Should the quick-stop slam lock steering? - Yes". The slam locks the turn the way a dragging tail
+// does (physics.js QS_LOCK, TAIL_TURN_*): a little stick turns nothing, a hard one throws the rider (cause 'tail'); with
+// the stick still it never falls by itself (the tests above); the friends (no tailDrag) are as before.
+test('the slam locks steering: a little stick turns nothing, a hard one bails (tail); still, never a fall; mirrored; friends unchanged', () => {
+  const still = slamSteer(0);
+  const light = slamSteer(0.3);
+  assert.ok(!light.sim.crashed && light.locked, 'a light stick in the slam: locked, no fall');
+  assert.ok(Math.abs(light.turned - still.turned) < 0.02, `a light stick turns nothing (${light.turned.toFixed(3)} vs ${still.turned.toFixed(3)} rad)`);
+  const hard = slamSteer(0.9);
+  assert.ok(hard.sim.crashed && hard.sim.crashCause === 'tail' && hard.sim.tailTurnFall && hard.sim.tailTurnSlam, `a hard stick in the slam bails: ${hard.sim.crashCause}`);
+  assert.equal(hard.sim.overload, 0, 'never a nosedive');
+  // riding switch: the same
+  const sw = slamSteer(0.9, { switchRide: true });
+  assert.ok(sw.sim.crashed && sw.sim.crashCause === 'tail' && sw.sim.tailTurnSlam, 'riding switch: mirrored');
+  assert.ok(!slamSteer(0.3, { switchRide: true }).sim.crashed, 'riding switch: a light stick, no fall');
+  // a friend's board (tailDrag off): the stick turns as it always did, never a fall
+  const friend = slamSteer(0.9, { tail: false });
+  assert.ok(!friend.sim.crashed && friend.turned > 0.2 && !friend.locked, `friends unchanged (turned ${friend.turned.toFixed(2)} rad)`);
+  // held at a standstill the slam locks nothing: steering there never throws anyone
+  const stop = slamSteer(0, { mph: 12, secs: 3 });
+  assert.ok(Math.abs(stop.sim.v) === 0 && !stop.sim.crashed);
+  for (let t = 0; t < 2; t += DT) stop.sim.step(DT, { thr: 0, steer: 1, jump: false });
+  assert.ok(!stop.sim.crashed && !stop.sim.slamLive, 'stopped in a quick stop: steering hard is no fall');
+  assert.ok(QS_LOCK > 0 && QS_LOCK < 1 && TAIL_TURN_GRACE > 0);
+});
+
 test('the slam: never in the air; a crash clears it; with quickStop false nothing changes', () => {
   const sim = new BoardSim([], 0);
   sim.obstacles = false;
@@ -351,7 +394,8 @@ test('a quick stop on a steep face (grand hill plunge, long steeps): never a fal
 test("hill 13 (the owner's, 76 % plunge, 54 % face): a quick stop slams and slows, but the face is too steep to stop on: the tail throws you at a crawl", () => {
   // (measured 2026-12-10, from 8 to 20 mph anywhere from 6 to 58 m down: always cause tail, at 0.9 to 9 mph, never a nosedive;
   // 2026-12-12, the load loosened: at 0 to 5 mph, 25 m down and lower stopped first and thrown 0.4 to 0.9 s later.
-  // An open question for the owner: CLAUDE.md's step-off rule says the quick stop never falls; on hill 13 it cannot hold.)
+  // An open question for the owner: CLAUDE.md's step-off rule says the quick stop never falls; on hill 13 it cannot hold.
+  // Kept pinned on purpose after the owner's 2026-12-12 answer that the slam locks steering: the stick is still here.)
   const d = trailGrandHills(0, 31200)[0];
   for (const t of [8, 14, 40])
     for (const mph of [8, 20]) {

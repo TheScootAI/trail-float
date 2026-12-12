@@ -484,7 +484,15 @@ test('the live look (Low-poly in the grove): per object by where it stands, the 
   assert.match(main, /env\.tripLook\(forest\.alt && cover\.tripTurn \? tripAt\(camera\.position\.z\) : 0\)/);
   assert.ok(main.includes('tripKit(sim.z, true);'), 'a boot inside the lead builds and warms the kit before the first frame');
   assert.ok(gc.includes('this.twins.keys.has(l.twin)'), 'a base layer gives up only the twins that exist (a kit built before the props)');
-  assert.match(main, /forest\.tripTurn = KIT !== 'lowpoly' && !TUTORIAL/); // (Low-poly is paper already; the tutorial never)
+  // Low-poly is paper already; the tutorial never; Cartoon and Pixar (timeofday.js ART) keep their own look (the owner,
+  // 2026-12-12: "Should Cartoon and Pixar also turn Low-poly in the mushroom grove? - No")
+  assert.match(main, /forest\.tripTurn = KIT !== 'lowpoly' && !ART && !TUTORIAL/);
+  assert.match(main, /import \{[^}]*\bART\b[^}]*\} from '\.\/timeofday\.js'/);
+  // with the turn off nothing of Low-poly's is built for the grove: no paper trees, twins or paper sky (giants only, 'vivid')
+  const protos = main.slice(main.indexOf('function tripProtos('), main.indexOf('function* tripBuild('));
+  assert.ok(protos.includes('if (forest.tripTurn) TREE_DEFS.forEach') && protos.includes("forest.tripTurn || KIT === 'lowpoly' ? 'paper' : 'vivid'"), 'tripProtos: paper trees only when the look turns');
+  const build = main.slice(main.indexOf('function* tripBuild('), main.indexOf('const SHADOW_SIDE'));
+  assert.ok(/if \(cover\.tripTurn\) \{[^}]*cover\.buildTripTwins\(\);[^}]*env\.tripSky\(\);/.test(build), 'twins and paper sky only when the look turns');
   // tf-style is never touched by the trip
   for (const f of ['world/env.js', 'world/groundcover.js', 'world/tripplan.js']) assert.ok(!/tf-style|ART_KEY|saveStyle/.test(src(f)), f);
 });

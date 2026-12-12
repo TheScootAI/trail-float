@@ -99,7 +99,8 @@ as the stepper already pays), so a draw pays for one new occurrence at most and 
 Stepped down to the last there is when a ride has fewer; a kind with none is skipped.
 
 **Never a mushroom field** (the owner, 2026-12-12: "you should never start there."): the mushroom kind is not
-in `RANDOM_KINDS` (the stepper still offers it, as before), and `randomOk(st)` turns down any other kind's
+in `RANDOM_KINDS` (the stepper still offers it, as before: the owner, 2026-12-12, "Should picking the mushroom
+checkpoint by hand stay allowed? - Yes"; `decisions.md`), and `randomOk(st)` turns down any other kind's
 checkpoint whose start is in a field or within `GROUND_LEAD` 60 m of it, or whose feature lies in one
 (`tripplan.js` `tripZone`, a0 to e0, from the 'mushroom' place records: z 2360 to 3527, 14840 to 15997, ...
 every 12.48 km). Within the first five of each kind that turns down 8: long steep 4, steep drop 3, berm jump 2,
