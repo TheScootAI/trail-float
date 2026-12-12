@@ -30,7 +30,7 @@
 //     clear of every sharp bend (tighter than SIGN_BEND) within SIGN_CLEAR after it, so none can be there.
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { baseTrailBerms as trailBerms, baseBermSide as bermSide, baseTrailCurvature as trailCurvature, baseTrailDX as trailDX, baseTrailX as trailX, landLie, baseNearestTrail as nearestTrail, waterAt, cabinDistance, pickTreadFree as treadFree, inMushroomField } from './land.js';
+import { baseTrailBerms as trailBerms, baseBermSide as bermSide, baseTrailCurvature as trailCurvature, baseTrailDX as trailDX, baseTrailX as trailX, landLie, baseNearestTrail as nearestTrail, baseWaterAt as waterAt, cabinDistance, pickTreadFree as treadFree, inMushroomField } from './land.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
 const SEED = 51171;

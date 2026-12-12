@@ -10,7 +10,7 @@ import { brushHold, trailBrush, pickBrush } from './brushplan.js'; // (likewise:
 import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH, trailBermJumps } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
 import { lakePlan } from './lakeplan.js'; // (likewise: what stands at a great lake, for "Sections" only)
 import { vistaOpen } from './vistaplan.js'; // (likewise: a vista's open valley, for treeDensity only)
-import { sideHas, sideGround, sideDirt, sideObstacleAt, sideSignNear, sideSigns, sideTrailZones } from './sidetrailplan.js'; // (likewise: side trails, hooked in at the exported wrappers only: see fldGroundHeight)
+import { sideHas, sideGround, sideDirt, sideObstacleAt, sideSignNear, sideSigns, sideTrailZones, sideWater } from './sidetrailplan.js'; // (likewise: side trails, hooked in at the exported wrappers only: see fldGroundHeight)
 import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD, boulderTall, rockDistance } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
@@ -2005,7 +2005,25 @@ const BERM = 0.06; // the grade at which land starts to fall away from a shore
  * water, Infinity when there is none about); if `out` is given also writes out.level (the
  * water surface) and out.depth (the deepest the bed goes).
  */
+export { baseWaterAtImpl as baseWaterAt }; // (the base world's water: the pickers read it, as they read baseGroundHeight)
+/**
+ * The game's water: the base world's, and a side trail's destination pond (sidetrailplan.js sideWater), which only the
+ * game sees (the physics, the water sheets, the forest, the animals), never a picker. Same contract as below.
+ */
 export function waterAt(x, z, out) {
+  const sd = baseWaterAtImpl(x, z, out);
+  if (!sideHas(z)) return sd;
+  const pd = sideWater(x, z, _pw);
+  if (pd >= sd) return sd;
+  if (out) {
+    out.shelf = out.isle = out.great = out.ford = 0;
+    out.level = _pw.level;
+    out.depth = _pw.depth;
+  }
+  return pd;
+}
+const _pw = { level: 0, depth: 0 };
+function baseWaterAtImpl(x, z, out) {
   const p = placeNear(z);
   if (out) out.shelf = out.isle = out.great = out.ford = 0;
   if (!p || p.water === undefined) return Infinity;
@@ -4206,7 +4224,7 @@ function groundHeight(x, z, out, W) {
   // water: the bed slopes down from the shore and the bank up from it; ground that would
   // lie below the surface nearby is built up into a rim the land falls away from gently,
   // so the water always sits in a basin
-  const sd = waterAt(x, z, _wat);
+  const sd = baseWaterAtImpl(x, z, _wat);
   if (sd < WATER_REACH) {
     const rim = _wat.level + 0.15;
     // (at a ford, slowplan.js, the tread itself eases down into a shallow riffle and out again: no bank is cut beside it)
@@ -4439,7 +4457,7 @@ function signSpot(bend, lead, d) {
   // really beside this stretch of tread: not where another leg of a switchback comes by
   nearestTrail(x, z, _snt);
   if (Math.abs(Math.abs(_snt.d) - SIGN_OFFSET) > 0.15 || Math.abs(_snt.s - s) > 1) return null;
-  if (waterAt(x, z) < 3 || cabinDistance(x, z) < 9) return null; // not in the water or on its bank, nor in the cabin's yard
+  if (baseWaterAtImpl(x, z) < 3 || cabinDistance(x, z) < 9) return null; // not in the water or on its bank, nor in the cabin's yard
   const p = placeNear(s);
   if (p) {
     if (p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 18) return null; // the lookout has its own furniture
@@ -4754,7 +4772,7 @@ function groundSpread(x, z, r) {
 /** May something of radius r stand at (x, z)? Not near water, a cabin, a mountain (unless told) or the start. */
 function landmarkRoom(x, z, r, onMountain = false) {
   if (z - r < LANDMARK_START) return false;
-  if (waterAt(x, z) < r + 5 || cabinDistance(x, z) < r + 16) return false;
+  if (baseWaterAtImpl(x, z) < r + 5 || cabinDistance(x, z) < r + 16) return false;
   return onMountain || (!mountainAt(z - r) && !mountainAt(z + r));
 }
 /** A spot `d` metres to the +x side of the trail at parameter s, facing the trail; or null if it will not do. */
@@ -5489,7 +5507,7 @@ function placeDensity(x, z) {
     const edge = p.radius + 14 * nC(x / 23, z / 23 + p.seed);
     dens *= 1 - win(z, p.s0, p.half, 45) * (1 - smoothstep(edge, edge + 22, Math.abs(offTrail(x, z))));
   } else if (p.water !== undefined) {
-    const sd = waterAt(x, z);
+    const sd = baseWaterAtImpl(x, z);
     if (sd < 14) dens *= smoothstep(2, 14, sd); // nothing grows in the water, little on the shore
     if (p.type === 'greatlake') {
       if (Math.hypot(x - p.island.x, z - p.island.z) < p.island.r) return sd > 4 ? 0.6 : 0; // the island always has its trees
@@ -6019,7 +6037,7 @@ function siteCircuit(p, d, edit) {
           const ox = pt.x + (pt.x - c.x) * 0.4;
           const oz = pt.z + (pt.z - c.z) * 0.4;
           cut = Math.max(cut, Math.abs(groundHeight(pt.x, pt.z, undefined, W) - level), Math.abs(groundHeight(ox, oz, undefined, W) - level));
-          if (waterAt(pt.x, pt.z) < CIRC_PAD + 3 || waterAt(ox, oz) < 3 || cabinDistance(pt.x, pt.z) < 14 || landmarkDistance(pt.x, pt.z) < 10) {
+          if (baseWaterAtImpl(pt.x, pt.z) < CIRC_PAD + 3 || baseWaterAtImpl(ox, oz) < 3 || cabinDistance(pt.x, pt.z) < 14 || landmarkDistance(pt.x, pt.z) < 10) {
             if (edit) edit.why.add('water, a cabin or a landmark');
             continue next;
           }
@@ -6748,7 +6766,7 @@ function secClear(i) {
       const x = trailX(s) + inv * d * e;
       const z = s - dx * inv * d * e;
       let what = null;
-      if (waterAt(x, z) < 3) what = `the water of the ${p && p.water !== undefined ? (p.type === 'greatlake' ? 'great lake' : p.type) : 'place'} at ${Math.round(p ? p.s0 : s)}`;
+      if (baseWaterAtImpl(x, z) < 3) what = `the water of the ${p && p.water !== undefined ? (p.type === 'greatlake' ? 'great lake' : p.type) : 'place'} at ${Math.round(p ? p.s0 : s)}`;
       else if (cabinDistance(x, z) < 9) what = `the cabin at ${Math.round(p ? p.s0 : s)}`;
       else if (landmarkDistance(x, z) < 8) {
         let lm = null;
@@ -6990,7 +7008,7 @@ export function setSection(input) {
           const inv = 1 / Math.sqrt(1 + dx * dx);
           const x = trailX(q) + inv * d * outside;
           const z = q - dx * inv * d * outside;
-          if (waterAt(x, z) < 1.5) why = 'water';
+          if (baseWaterAtImpl(x, z) < 1.5) why = 'water';
           else if (cabinDistance(x, z) < 6) why = 'a cabin';
           else if (landmarkDistance(x, z) < 1) why = 'a landmark';
           else if (signDistance(x, z) < 0.8) why = 'a sign post';
@@ -7165,7 +7183,7 @@ export function setSection(input) {
       if (!why && (!inside(f.s - 3, f.s + 3) || _p[1] < a + SECTION_MARGIN || _p[1] > b - SECTION_MARGIN)) why = `a spot within ${SECTION_MARGIN} m of the zone's end`;
       if (!why && (off < clear || near < clear)) why = `the tread: this ${bush ? 'bush' : `${name} trunk`} (size ${scale.toFixed(2)}) must stand at least ${clear.toFixed(1)} m from the centre line (it is ${Math.min(off, near).toFixed(1)} m)`;
       if (!why && secDirtDistance(_p[0], _p[1], _nt3) < clear) why = 'a berm (its wall is ridden: the forest keeps its trunks off it too)'; // (forest.js's own rule: dirtDistance, 0 on any berm)
-      if (!why && waterAt(_p[0], _p[1]) < 2.5) why = 'water';
+      if (!why && baseWaterAtImpl(_p[0], _p[1]) < 2.5) why = 'water';
       if (!why && cabinDistance(_p[0], _p[1]) < 8) why = 'a cabin';
       if (!why && landmarkDistance(_p[0], _p[1]) < 1.5) why = 'a landmark';
       if (!why && signDistance(_p[0], _p[1]) < 2.4) why = 'a sign post';

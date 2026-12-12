@@ -1206,7 +1206,7 @@ export class GroundCover {
         if (dr.x < x0 || dr.x >= x0 + CELL || dr.z < z0 || dr.z >= z0 + CELL) continue;
         const sc = 1.7 / this.logLength;
         const r = this.logRadius * sc;
-        const yaw = dr.yaw + Math.PI; // (down the trail: the way it falls)
+        const yaw = dr.yaw + (dr.fall > 0 ? 0 : Math.PI); // (down the trail: the way it falls)
         v.set(dr.x + Math.sin(yaw) * 0.3, groundHeight(dr.x, dr.z) + 0.03 - 2 * r, dr.z + Math.cos(yaw) * 0.3);
         yawQ(yaw);
         s.setScalar(sc);

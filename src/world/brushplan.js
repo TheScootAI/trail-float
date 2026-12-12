@@ -33,7 +33,7 @@
 //     the most and climbs the least (a seeded nudge among near ties).
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { grandHillZones, flowZones, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailLength as trailLength, baseTrailAhead as trailAhead, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail } from './land.js';
+import { grandHillZones, flowZones, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, cabinDistance, baseWaterAt as waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailLength as trailLength, baseTrailAhead as trailAhead, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail } from './land.js';
 import { hash2i, smoothstep } from '../util.js';
 
 const SEED = 40213;

@@ -43,7 +43,7 @@
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
 import { sideEdgeRocks } from './sidetrailplan.js'; // (the boulders lining a side trail: run into as a garden's)
-import { sectionRocks, grandHillZones, flowZones, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, pickRutSections as trailRutSections, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
+import { sectionRocks, grandHillZones, flowZones, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, pickRutSections as trailRutSections, cabinDistance, baseWaterAt as waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
 import { pickBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
