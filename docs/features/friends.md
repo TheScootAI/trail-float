@@ -2,7 +2,8 @@
 
 The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
 
-Any number of riders (up to `MAX_FRIENDS` 8, `menuflow.js`; "Up to two" until 2026-12-05, "Any number of friends" below) on real `BoardSim`s with rules for throttle and steering: they lead, pace themselves, wait, yield, fall, chase and ponder steep drops.
+Up to two riders on real `BoardSim`s with rules for throttle and steering: they lead, pace themselves, wait, yield, fall, chase and ponder steep drops.
+(Superseded 2026-12-05: any number of friends, up to `MAX_FRIENDS` 8, `menuflow.js`; "Any number of friends" below.)
 Code: `rider/buddy.js` (brain), `rider/friends.js` (bodies); `tests/buddy.test.mjs`.
 
 **Friends** (`rider/buddy.js`, pinned by `tests/buddy.test.mjs`). Each friend is a real

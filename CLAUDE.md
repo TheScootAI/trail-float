@@ -31,7 +31,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | the trail editor, `?section=` / Learn to ride (`tutorial.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` / `tutorial.md` |
 | side trails / Stoke: points, odometer, finds / decisions | `side-trails.md` / `stoke.md` / `decisions.md` |
 
-**Open to-do from the owner: `docs/next.md`**. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
+**Open to-do from the owner: `docs/next.md`**. How we work: `docs/conventions.md`. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
 
 ## Quick facts
 
@@ -148,8 +148,6 @@ src/
 ## Rules that keep it working
 
 **Headless-testable core** (no three.js, no DOM): `docs/rules.md` "Moved (decisions)".
-
-**One world function**: `docs/rules.md`.
 
 **Places** (`placeAt`, `PLACE_ORDER`) every 520 m: numbers everything reads (past `WADE_DEPTH`: a wipe-out, `water`). Rules (`docs/rules.md` "Moved (spreadmore)").
 

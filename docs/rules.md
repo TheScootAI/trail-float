@@ -1105,3 +1105,13 @@ The Pop-in rule line before `fademeter.cjs` was added to it:
 Riding switch rule, tail of the CLAUDE.md line, word for word:
 
 `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).
+
+## Moved (docpass): from CLAUDE.md "Rules that keep it working" (2026-12-12, verbatim, to make room for the `docs/conventions.md` link)
+
+**One world function**: `docs/rules.md`.
+
+(The rule itself: `docs/conventions.md` section 4 and this file.)
+
+The read-first line as CLAUDE.md had it before the conventions link (verbatim):
+
+**Open to-do from the owner: `docs/next.md`**. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
