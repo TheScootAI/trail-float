@@ -67,6 +67,15 @@ a rise pops the number (5 or more at once; the distance's single points a small 
 the points' changes ("+25 bonk", "+150 beam", "+12 berm", "+40 air", "-37 pts") show beside it for a moment
 (`hud.pointsDelta`) instead of the centre toast. CSS only; reduced motion: a glow. `stoke.md`, `tests/hud.test.mjs`.
 
+### Only the default art style for now
+
+The owner (2026-12-12, verbatim): "just to be clear, we only need to worry about the default art style for any changes
+right now. I am still undecided what to do with the other art styles right now so no need to be testing for those."
+
+So changes are made, looked at and tested in Original (the default style) only; the other styles get no new work or
+screenshots, but their existing tests must keep passing. Item 1 above stays minimal (Cartoon and Pixar simply do not
+turn). (The Cartoon and Pixar grove screenshots in `mushroom-trip.md` section 8 were taken before this answer.)
+
 ## CLAUDE.md lines as they were before these decisions (2026-12-12, verbatim, for `tools/docs_diff.mjs`)
 
 ```text
