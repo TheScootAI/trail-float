@@ -972,3 +972,17 @@ From "Trail skills features", as it stood before the owner's "go off the end" qu
 ```text
 Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 ```
+
+## Moved (memwins): from CLAUDE.md "Rules that keep it working" (2026-12-12, verbatim, to keep it under 61,440 bytes)
+
+**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+
+**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
+
+As they were before `memwins.js` joined them (CLAUDE.md now lists it in both):
+
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+
+```
+  downloads.js adapt.js  loading; load shedding
+```

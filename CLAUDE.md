@@ -113,7 +113,7 @@ src/
   styles.js  art styles registry
   toon/
     kit.js trees.js props.js character.js  Cartoon, Pixar
-  downloads.js adapt.js  loading; load shedding
+  downloads.js adapt.js memwins.js  loading; load shedding; memory wins
   util.js  math, noise, CellCache
   world/
     land.js  THE world (pure)
@@ -146,15 +146,11 @@ src/
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
-
-**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,memwins,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
 
 **Places** (`placeAt`, `PLACE_ORDER`) every 520 m: numbers everything reads (past `WADE_DEPTH`: a wipe-out, `water`). Rules (`docs/rules.md`):
 - Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
 - **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.
-
-**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).
 
@@ -446,4 +442,5 @@ Details: `stoke.md`.
 - **Load order is a feature.** Tree photos, ground textures and **the characters** block the title screen (the owner: "the characters need to all
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `rider-loading.md`, `docs/gotchas.md`.
+- **Memory wins** (the owner: "Let's wait to do the memory wins as a seperate build so we can test it and know if it is causing issues. But I do want to do them eventually."): CPU copies freed after upload, a lost WebGL context refilled. `?memwins=0`: off. `memory-budget.md`.
 - **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.

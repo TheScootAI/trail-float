@@ -32,6 +32,13 @@ file it has seen on the device, so a later visit downloads only the page and a s
 hashes, a visit after a publish only the files that changed, and the game opens offline once it
 has been played. `?nosw` switches it off.
 
+Memory wins (`src/memwins.js`): once on the GPU, the characters' decoded pictures, the sign
+atlas's canvas and the grown trees' geometry arrays are let go (about 120 MB of CPU copies on a
+ride with two friends), and a WebGL context the device takes away (a phone or iPad short of
+memory) is refilled from what is kept: the ride pauses, "Graphics restored" shows, and nothing is
+drawn blank. `?memwins=0` turns all of it off for a comparison; the build line says `memwins`
+when it is on.
+
 ### On a phone
 
 Sound starts when you tap **Ride** and plays even with an iPhone's ring/silent switch set to

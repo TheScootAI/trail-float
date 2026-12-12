@@ -15,7 +15,7 @@ import { vistaTreesIn } from './vistaplan.js';
 import { tripZone, treeLook } from './tripplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
-import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
+import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
 import { ART } from '../timeofday.js';
 
 const CELL = 32;
@@ -155,6 +155,7 @@ export class Forest {
     this.alt = null; // a mushroom trip's prototypes, while one is near (setAlt; tripplan.js treeLook)
     this.tripTurn = false; // the launch look turns to paper on a trip (Original only: main.js); giants in every style
     protos.forEach((p) => this._setup(p));
+    armTreeArrays(protos); // (memwins: each grown prototype's arrays go on their first upload, the bake's or the first frame's)
     Object.assign(this, runAll(this._bakeImpostors(renderer, protos, TILE_W, TILE_H))); // atlas, tileInfo (whole: the launch prototypes bake behind the loading screen)
     Object.assign(this, this._makeImpostorMesh(this.atlas, this.tileInfo, protos, quality.capImp, 'impostors'));
   }
@@ -948,6 +949,22 @@ ${UNPREMULTIPLY_GLSL}`);
     this.alt = this.altReady;
     this.group.add(this.altGroup);
     this.cullPos.x = NaN;
+  }
+
+  /**
+   * After a lost WebGL context: the arrays let go (memwins) grown again, and the impostor atlas, a render target
+   * three cannot refill, baked again into the same material. A trip's set is dropped (main.js tripKit builds it again).
+   */
+  restore(renderer) {
+    const t0 = performance.now();
+    const regrown = treeArraysFreed(this.protos) ? regrowTreeArrays(this.protos) : 0;
+    const t1 = performance.now();
+    this.dropAlt();
+    const { atlas } = runAll(this._bakeImpostors(renderer, this.protos, TILE_W, TILE_H));
+    this.atlas = atlas; // (the old one is not disposed: it died with the old context)
+    this.impMesh.material.uniforms.tAtlas.value = atlas.texture;
+    this.cullPos.x = NaN;
+    return { regrown, growMs: Math.round(t1 - t0), bakeMs: Math.round(performance.now() - t1) };
   }
 
   /** Drop the trip's set (a trip far behind): every buffer, geometry, material and the atlas. */

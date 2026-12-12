@@ -9,6 +9,7 @@
 // the pose solver (`dims`), so joints and bones coincide and the feet stay on the pads.
 
 import { PAPER_STYLE } from '../timeofday.js';
+import { memwins, releaseAfterUpload, imageBytes } from '../memwins.js';
 import { papercraft } from '../world/lowpoly.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -199,7 +200,85 @@ export async function parseSkin(buffer) {
   const gltf = await new GLTFLoader().parseAsync(buffer, '');
   // the low-poly style (world/paper.js, timeofday.js PAPER_STYLE): the character folded from a few hundred facets, each the colour its photo had there
   if (PAPER_STYLE) papercraft(gltf.scene, { cellFrac: PAPER_STYLE.cluster.rider / 1.8, tone: false });
-  return new Skin(gltf.scene);
+  const skin = new Skin(gltf.scene);
+  if (memwins.on) armSkin(skin, gltf.parser);
+  return skin;
+}
+
+/** Every texture on a character's materials, each once. */
+function skinTextures(object) {
+  const texs = new Set();
+  object.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) for (const v of Object.values(m)) if (v && v.isTexture) texs.add(v);
+  });
+  return texs;
+}
+
+const isBitmap = (img) => !!img && typeof img.close === 'function';
+
+// Memory wins (memwins.js; docs/features/memory-budget.md, A): GLTFLoader keeps each decoded picture as an ImageBitmap
+// in texture.source.data; once every texture showing it is on the GPU it is closed (about 76 MB for three riders).
+// Each Source remembers its glTF texture index (`sources`), so after a lost context the same pictures are decoded
+// again from the kept file bytes (rehydrateSkin) and nothing else about the character changes.
+function armSkin(skin, parser) {
+  const texs = [...skinTextures(skin.object)];
+  const sources = new Map(); // Source -> glTF texture index
+  for (const t of texs) {
+    const a = parser.associations.get(t);
+    if (a && a.textures != null && isBitmap(t.source.data) && !sources.has(t.source)) sources.set(t.source, a.textures);
+  }
+  skin.sources = sources;
+  trackSkin(skin, texs);
+}
+
+function trackSkin(skin, texs) {
+  const uploaded = releaseAfterUpload(
+    texs,
+    (t) => (skin.sources.has(t.source) && isBitmap(t.source.data) ? t.source : null),
+    (src) => {
+      memwins.freed.bitmaps += imageBytes(src.data.width, src.data.height);
+      memwins.closed++;
+      src.data.close();
+      skin.closed = true;
+    },
+  );
+  for (const t of texs) t.onUpdate = uploaded;
+}
+
+/** Whether a character has let a picture go (after a lost context it must be decoded again before it is drawn). */
+export function skinClosed(skin) {
+  return !!(skin && skin.closed);
+}
+
+/**
+ * Decode a character's pictures again from its file (after a lost WebGL context: three re-uploads every texture from
+ * its CPU copy, and a closed ImageBitmap has none). The textures, materials and bones stay the same objects; only
+ * each Source's data is replaced, and closed again after its upload.
+ */
+export async function rehydrateSkin(skin, buffer) {
+  if (!skinClosed(skin) || !skin.sources) return;
+  const gltf = await new GLTFLoader().parseAsync(buffer, '');
+  const adopted = new Set();
+  for (const [src, index] of skin.sources) {
+    const fresh = await gltf.parser.getDependency('texture', index);
+    if (!fresh || !isBitmap(fresh.source.data)) continue;
+    src.data = fresh.source.data;
+    src.needsUpdate = true;
+    adopted.add(fresh.source.data);
+  }
+  // the rest of the second copy goes (its geometry, materials and any picture not adopted)
+  gltf.scene.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
+    if (!o.isMesh) return;
+    o.geometry.dispose();
+    for (const m of [].concat(o.material)) m.dispose();
+  });
+  for (const t of skinTextures(gltf.scene)) if (isBitmap(t.source.data) && !adopted.has(t.source.data)) t.source.data.close();
+  skin.closed = false;
+  const texs = [...skinTextures(skin.object)];
+  for (const t of texs) t.needsUpdate = true;
+  trackSkin(skin, texs);
 }
 
 /** Free a character for good: geometry, materials, textures (and their decoded images), bone textures. */
@@ -220,6 +299,6 @@ export function disposeSkin(skin) {
   }
   for (const t of texs) {
     t.dispose();
-    if (t.image && typeof t.image.close === 'function') t.image.close(); // an ImageBitmap
+    if (t.image && typeof t.image.close === 'function' && t.image.width) t.image.close(); // an ImageBitmap (not closed already: memwins)
   }
 }

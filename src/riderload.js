@@ -138,6 +138,14 @@ export class Built {
       this.dispose(v);
     }
   }
+  /** Forget `name` now (never the worn one): disposed, so a later pick builds it afresh. True if it was dropped. */
+  drop(name) {
+    if (name === this.worn || !this.map.has(name)) return false;
+    const v = this.map.get(name);
+    this.map.delete(name);
+    this.dispose(v);
+    return true;
+  }
   get names() {
     return [...this.map.keys()];
   }
