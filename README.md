@@ -166,7 +166,7 @@ ends it; five to seven falls at 15 to 20 mph will too. Run out and the ambulance
 **The HUD**: speed top centre; top left the segment timer, battery and distance, health, and your
 top speed this ride and best ever on this device (TOP / BEST; a new best gets a note). The battery
 gives about 20 miles cruising at 18 mph (faster is less). What people say shows as a subtitle.
-On a TV or big monitor the HUD scales up with the screen (1x on phones, up to 2.5x at 4K).
+On a TV or big monitor the HUD scales up with the screen (1x on phones, up to 2.5x at 4K); so do the launch page and the title-screen menus (1x on phones, 1.6x at 1080p, up to 2.8x at 4K). No onewheel in the game has a fender, the strangers' included.
 
 **Segment times**: each place on the trail ("Mountain 2", 520 m of map each) and every long steep,
 grand hill, rut section, flow section, boulder garden, trail split, long bridge and the Sidewinder

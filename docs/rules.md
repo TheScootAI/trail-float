@@ -986,4 +986,18 @@ The Stoke entry's request line as it stood before the spread quote was added (th
 
 ```text
 (the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end") Points, odometer, finds that unlock Workshop colours. `src/stoke.js`, `world/finds.js` (the table, `addFinds`), `findmeshes.js`; `stoke.test`, `finds.test`.
+
+## Moved (cleanup): Must not break lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the fender and TV-menu quotes)
+
+From "Long steeps and rut sections" and "Trail traffic" (also in `docs/features/long-steeps.md`, `traffic.md`):
+
+```text
+Must not break: see `long-steeps.md`; friends never bail.
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
+```
+
+CLAUDE.md's HUD-scale entry as it stood before the menu scale was added (verbatim):
+
+```text
+- **The HUD scales on big screens** (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."): `--hud-scale` (`index.html`), phones unchanged; new HUD sizes are `calc(N px * var(--hud-scale))`. `tests/hud.test.mjs`; `hud-scale.md`.
 ```

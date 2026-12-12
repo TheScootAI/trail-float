@@ -330,10 +330,9 @@ function onewheelKit() {
     ['armf', 'spine', -0.06, 1.4, 0.18],
     ['armb', 'spine', -0.06, 1.4, -0.18],
   ]);
-  // the board: tyre, deck and rails, the fenders (part 4) over the tyre
+  // the board: tyre, deck and rails (no fender: "Get rid of the fender on the onewheel. Real riders don't use those")
   k.ring(0, OW_R, 0, OW_R - 0.04, 0.13, 'wheel', TYRE, 12, 0.045, 0, TAU, 6);
   k.tube([s(0, 0.17, -0.52, 0.1, 0.022, 'root', 0x2a2b2e), s(0, 0.18, -0.2, 0.12, 0.028, 'root', 0x2a2b2e), s(0, 0.18, 0.2, 0.12, 0.028, 'root', 0x2a2b2e), s(0, 0.17, 0.52, 0.1, 0.022, 'root', 0x2a2b2e)], { sides: 6, cap: 0.4, side: [1, 0, 0] });
-  k.ring(4, OW_R, 0, OW_R + 0.05, 0.14, 'root', PART, 6, 0.012, -0.95, 0.95, 4);
   for (const z of [PAD, -PAD]) k.tube([s(0, 0.205, z - 0.12, 0.115, 0.008, 'root', 0x16171a), s(0, 0.205, z + 0.12, 0.115, 0.008, 'root', 0x16171a)], { sides: 4, cap: 0, side: [1, 0, 0] });
   // legs: feet across the pads, knees bent toward the chest side
   for (const sz of [1, -1]) {

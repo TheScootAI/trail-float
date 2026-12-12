@@ -142,3 +142,18 @@ test('board tuning: the pushback warning is on by default; only an explicit fals
   assert.deepEqual(parseTune(serialiseTune({ ridersCollide: true })), { pushbackWarning: true, ridersCollide: true });
   assert.deepEqual(parseTune('{"pushbackWarning":true}'), D, 'a tuning saved before the switch: off');
 });
+
+// Workshop swatch tap targets (the 44 px rule, menu.md): the colour is a .sw inside a button that is the hit area. No browser:
+// the CSS text of workshop.js is read.
+test('Workshop swatches: each button is at least 44 px tall (40 under 340 px of height, the one documented exception) and 44 px wide at the sizes that matter', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/workshop.js', import.meta.url), 'utf8');
+  assert.match(src, /\.wsGrid button \{[^}]*height: 44px;/, '44 px tall by default');
+  assert.match(src, /@media \(max-height: 340px\) \{[\s\S]*?\.wsGrid button \{ height: 40px; \}/, '40 px at 292 high, where 44 does not fit');
+  assert.match(src, /\.wsGrid \.sw \{[^}]*background: var\(--c\)/, 'the colour is the inner .sw');
+  assert.match(src, /sw\.className = 'sw'/, 'each swatch gets one');
+  // columns x panel width: 9 across in a 440 px panel (28 px padding) is 45.7 px a cell; 10 across in 468 px (24 px padding) is 44.4
+  assert.ok((440 - 28) / 9 >= 44 && (468 - 24) / 10 >= 44);
+  assert.match(src, /width: min\(440px, 52vw\)/);
+  assert.match(src, /width: min\(468px, 55vw\)/);
+});
