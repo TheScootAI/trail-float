@@ -89,3 +89,9 @@ See `stoke.md`.
 ```
 
 2026-12-12, then: "Lock the other art styles for now.  Want anyone who might help test things to concentrate on the default one right now". Low-poly, Pixar and Cartoon are `status: 'soon'` in `src/styles.js` and their launch tiles are `disabled` with "soon" (`index.html`): no tap, `?style=` or saved pick can open them (`pickStyle` falls back to Original). To reopen one, flip both places (`tests/styles.test.mjs` holds them together). Nothing else about the styles changed.
+
+### Moved: tutorial
+
+Tutorial entry line in CLAUDE.md, word for word:
+
+Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.".

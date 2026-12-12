@@ -257,6 +257,9 @@ Then (2026-12-05): "Also, when we are in Race mode no one should stop for the st
 Then (2026-12-10): "if we are in race mode and the rider goes down, the other racers should not stop, they should just keep going": no `return`.
 Details: `taunt.md`.
 
+### Slow turning follows the lean
+(the owner: "if I am rolling slow and going left and right it is less sensative to turns. But if I lean forward it is more sensative."; "it is better.  Not quite there, but better.") `lowLean`; `controls.md`.
+
 ### Look behind
 (the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; R1 as in Sticks above) Hold RB / R1 or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `lookback.test`).
 Details: `controls.md`.
@@ -408,7 +411,7 @@ Details: `editor.md`.
 (the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") `src/tutorial.js`; `tutorial.test`.
 Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.".
 Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial".
-Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.".
+Then, the bonk, nosedive, wobble and finish-card quotes: `docs/features/decisions.md` "Moved: tutorial".
 Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail".
 Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat".
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"). Add-to-Home-Screen hint on the launch page ("It is impossible to play in landscape in browser").

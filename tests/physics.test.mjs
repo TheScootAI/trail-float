@@ -2,7 +2,7 @@
 // update the numbers here in the same change.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { A_LAT_TRAIL, BoardSim, BUZZ_RAMP, LOW_TURN_RATE, LOW_TURN_V, lowTurn, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
+import { A_LAT_TRAIL, BoardSim, LEAN_TURN_V, lowLean, BUZZ_RAMP, LOW_TURN_RATE, LOW_TURN_V, lowTurn, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
 import { inGrandHill, nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { brushZone } from '../src/world/brushplan.js';
@@ -272,9 +272,9 @@ function fullStickYawRate(v, low = true) {
 const OLD_PIVOT = 2.3; // the yaw rate cap before low-speed turning (PIVOT_RATE)
 const oldRate = (v) => Math.min(OLD_PIVOT, A_LAT_TRAIL / Math.max(Math.abs(v), 0.1));
 
-test('low-speed turning: from 10 mph up the yaw rate is exactly the old one', () => {
+test('low-speed turning: from 13 mph up (the lean-scaled cap, LEAN_TURN_V) the yaw rate is exactly the old one', () => {
   assert.ok(Math.abs(LOW_TURN_V * MPH - 10) < 0.01);
-  for (const v of [LOW_TURN_V, 4.6, 5, 6, 8, 12, 15]) {
+  for (const v of [LEAN_TURN_V, 6, 8, 12, 15]) {
     assert.equal(lowTurn(v), 1);
     assert.equal(fullStickYawRate(v), -oldRate(v), `${v} m/s`);
   }
@@ -284,9 +284,9 @@ test('low-speed turning: under 10 mph full stick turns clearly less sharply, but
   for (const v of [0.5, 1, 2, 3, 4]) {
     const r = -fullStickYawRate(v);
     assert.ok(r < oldRate(v) - 0.1, `${v} m/s: ${r.toFixed(2)} rad/s, was ${oldRate(v).toFixed(2)}`);
-    assert.ok(r >= LOW_TURN_RATE - 1e-9, `${v} m/s can still turn: ${r.toFixed(2)} rad/s`);
+    assert.ok(r >= LOW_TURN_RATE * lowLean(v, 0) - 1e-9, `${v} m/s can still turn: ${r.toFixed(2)} rad/s`); // (the stick alone: ROLL_TURN of it, 2026-12-12)
   }
-  assert.ok(Math.abs(-fullStickYawRate(1) - 1.04) < 0.02, 'about 1 rad/s at a walk');
+  assert.ok(Math.abs(-fullStickYawRate(1) - 1.04 * lowLean(1, 0)) < 0.03, 'about ROLL_TURN of 1 rad/s at a walk, the stick alone');
 });
 
 test('low-speed turning is smooth: the factor and the turn radius rise with speed, no step at 10 mph', () => {
@@ -413,4 +413,13 @@ test('a riderless board rolling on after a fall meets a trunk without onBump (no
   }
   assert.ok(met, 'the board never reached the trunk');
   assert.equal(bumps, 0);
+});
+
+test('lean-scaled slow turning (2026-12-12): calm when rolling, a quick spin leaning in, none from 13 mph', async () => {
+  const { lowLean, ROLL_TURN, SPIN_TURN, LEAN_TURN_V } = await import('../src/rider/physics.js');
+  assert.ok(Math.abs(LEAN_TURN_V * MPH - 13) < 0.01);
+  assert.ok(Math.abs(lowLean(0, 0) - ROLL_TURN) < 1e-9, 'stick alone at a crawl: ROLL_TURN of the rate');
+  assert.ok(Math.abs(lowLean(0, 1) - SPIN_TURN) < 1e-9, 'full lean at a crawl: SPIN_TURN');
+  assert.ok(lowLean(2, 1) > lowLean(2, 0.3) && lowLean(2, 0.3) > lowLean(2, 0), 'more lean, more turn');
+  assert.equal(lowLean(LEAN_TURN_V, 1), 1, 'exactly 1 from 13 mph up');
 });

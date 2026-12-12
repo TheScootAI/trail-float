@@ -1122,3 +1122,9 @@ Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`.
 The read-first line as CLAUDE.md had it before the conventions link (verbatim):
 
 **Open to-do from the owner: `docs/next.md`**. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
+
+## Moved (slow turning: Layout tool lines)
+
+Layout tree lines of tools/, word for word (these tools are listed in README.md's script table):
+
+
