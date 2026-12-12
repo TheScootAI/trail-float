@@ -11,6 +11,7 @@ import { GROUND_LEAD, trailTrips, tripZone } from './world/tripplan.js';
 import { trailVistas, trailRollVistas } from './world/vistaplan.js';
 import { trailBoulders, trailFords, trailSplits } from './world/slowplan.js';
 import { trailBermJumps } from './world/bermjumps.js';
+import { trailSideTrails } from './world/sidetrailplan.js';
 
 /** Metres of trail between the start and the feature: time to get up to speed and see it coming. */
 export const LEAD = 80;
@@ -42,6 +43,9 @@ export const KINDS = [
   { id: 'brush', label: 'Brush run', list: trailBrush, at: (z) => z.a },
   { id: 'burn', label: 'Burnt forest', list: trailBurns, at: (z) => z.a0 }, // (where it begins to fade in)
   { id: 'trip', label: 'Mushroom field', list: trailTrips, at: (t) => t.a0 }, // (the field's start, land.js's mushroom place: the first small mushrooms, tripplan.js)
+  // (the main trail LEAD before the fork, the SIDE TRAIL sign 10 m before it: turn in; the owner: "I need side trails as selectable starting points to test them.")
+  { id: 'side', label: 'Side trail', list: trailSideTrails, at: (t) => t.a },
+  { id: 'dest', label: 'Destination trail', list: (a, b) => trailSideTrails(a, b).filter((t) => t.dest), at: (t) => t.a }, // (the long ones that end at a clearing with a find)
   { id: 'skill', label: 'Skills', list: trailSkills, at: (k) => k.s },
   { id: 'mountain', label: 'Mountain', list: places('mountain'), at: (p) => p.s0 - p.half },
   { id: 'vista', label: 'Vista', list: trailVistas, at: (v) => v.s }, // (the lookout: LEAD before it is the crest, and then the way down with the view)

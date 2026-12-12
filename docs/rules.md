@@ -1105,3 +1105,9 @@ The Pop-in rule line before `fademeter.cjs` was added to it:
 Riding switch rule, tail of the CLAUDE.md line, word for word:
 
 `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).
+
+## Moved (side-trail starts)
+
+Start at entry in CLAUDE.md, word for word:
+
+Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`.

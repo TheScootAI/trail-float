@@ -46,6 +46,10 @@ export const SKILL_GAP = 0.4; // s off the timber (a hop over a wave's hump, a w
 // A fall (the player's onCrash while the points count: any cause, a pile-up too): this share of the ride's points goes,
 // rounded, at most FALL_CAP; a fall with under 1 / FALL_SHARE / 2 points costs nothing. What was waiting to pay (a
 // landing, a skills pass) is cancelled as before. The record of a best ride is the ride's points as they stand (Odometer).
+// Riding switch scores more (the owner, 2026-12-12: "How about riding switch scores 1.25x multiplier for everything"): main.js sets `stoke.mult` each frame
+// (`SWITCH_MULT` while `sim.travelSign` < 0, else 1). Everything earned scales: distance, side trails, bonks, landings, berms (and their cap), skills, arrivals.
+// A fall still costs a share of the points as they stand.
+export const SWITCH_MULT = 1.25;
 export const FALL_SHARE = 0.1; // of this ride's points a fall takes ...
 export const FALL_CAP = 250; // ... at most this many (a ride of 2,500 points and more: 250 a fall)
 /** The points a fall takes from `points` (this ride's): FALL_SHARE of them, rounded, at most FALL_CAP, never more than there are. */
@@ -106,6 +110,7 @@ export class Stoke {
   /** A fresh ride: points and this ride's distances start again. */
   newRide() {
     this.points = 0;
+    this.mult = this.mult || 1; // (set by main.js each frame: SWITCH_MULT riding switch)
     this.byKind = { distance: 0, side: 0, bonk: 0, landing: 0, berm: 0, skill: 0, arrive: 0 }; // (what was earned: the falls' cost is `lost`)
     this.lost = 0; // points taken by falls this ride (fallCost)
     this.falls = 0; // falls that cost something this ride
@@ -131,6 +136,7 @@ export class Stoke {
   _add(kind, n) {
     this.points += n;
     this.byKind[kind] += n;
+    return n;
   }
 
   /**
@@ -140,13 +146,14 @@ export class Stoke {
   arrived(id) {
     if (this.arrivedAt.has(id)) return 0;
     this.arrivedAt.add(id);
-    this._add('arrive', ARRIVE_POINTS);
-    return ARRIVE_POINTS;
+    const n = Math.round(ARRIVE_POINTS * this.mult);
+    this._add('arrive', n);
+    return n;
   }
 
   /** A bonk (main.js onPop: quality > 0.3): its points. tier 'bonk' | 'big' | 'max'. */
   bonk(tier) {
-    const n = BONK_POINTS[tier] || 0;
+    const n = Math.round((BONK_POINTS[tier] || 0) * this.mult);
     this._add('bonk', n);
     return n;
   }
@@ -223,7 +230,7 @@ export class Stoke {
     this.lastSide = f.side;
     this.onSide = f.side >= 0;
     if (fresh > 0) {
-      this.frac += fresh / M_PER_POINT;
+      this.frac += (fresh * this.mult) / M_PER_POINT;
       const whole = Math.floor(this.frac);
       if (whole > 0) {
         this.frac -= whole;
@@ -260,9 +267,10 @@ export class Stoke {
       if (this.skillDone && !deck && (this.skillDone.left -= dt) <= 0) {
         const d = this.skillDone;
         this.skillDone = null;
-        this._add('skill', d.n);
+        const sn = Math.round(d.n * this.mult);
+        this._add('skill', sn);
         ev.kind = 'skill';
-        ev.points = d.n;
+        ev.points = sn;
         ev.label = d.label;
         return ev;
       }
@@ -273,7 +281,7 @@ export class Stoke {
       else if ((this.landing.left -= dt) <= 0) {
         const l = this.landing;
         this.landing = null;
-        const n = 5 * Math.round((10 + 25 * Math.min(2, l.air) + 15 * Math.min(2, l.drop)) / 5);
+        const n = Math.round(5 * Math.round((10 + 25 * Math.min(2, l.air) + 15 * Math.min(2, l.drop)) / 5) * this.mult);
         this._add('landing', n);
         ev.kind = 'landing';
         ev.points = n;
@@ -299,9 +307,10 @@ export class Stoke {
       }
       b.off = 0;
       const paid = this.bermPaid.get(b.key) || 0;
-      if (paid < BERM_CAP) {
-        b.frac += f.speed * dt * BERM_PER_M * (0.5 + 0.5 * Math.min(1, f.bermQ));
-        const whole = Math.min(Math.floor(b.frac), BERM_CAP - paid);
+      const cap = Math.round(BERM_CAP * this.mult);
+      if (paid < cap) {
+        b.frac += f.speed * dt * BERM_PER_M * this.mult * (0.5 + 0.5 * Math.min(1, f.bermQ));
+        const whole = Math.min(Math.floor(b.frac), cap - paid);
         if (whole > 0) {
           b.frac -= whole;
           b.pass += whole;

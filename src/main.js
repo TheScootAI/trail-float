@@ -43,7 +43,7 @@ import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, VARIAL_SAFE_V, airPace, airStretch, AIR_STRETCH, PRELOAD_HOP } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle, UNLOCK_KEY, parseUnlocks, serialiseUnlocks, ALL_UNLOCKED, isUnlocked } from './boardstyle.js';
-import { Stoke, Odometer, SIDE_TRAIL_MULT as SIDE_MULT, distText, pointsText, readFrame, newFrame } from './stoke.js';
+import { Stoke, Odometer, SWITCH_MULT, SIDE_TRAIL_MULT as SIDE_MULT, distText, pointsText, readFrame, newFrame } from './stoke.js';
 import { findAt, findsOn, hintFor } from './world/finds.js';
 import { FindMeshes } from './world/findmeshes.js';
 import { skillLocal } from './world/skillplan.js';
@@ -461,6 +461,7 @@ async function boot() {
   /** Riding (tick): what the board did this frame, to the points; a find within reach picked up. */
   function stepStoke(dt) {
     const f = readFrame(sim, stokeWorld, stokeF, stokeSc, rider.fall.active);
+    stoke.mult = sim.travelSign < 0 ? SWITCH_MULT : 1; // riding switch scores 1.25x (stoke.js)
     const ev = stoke.step(dt, f);
     // (the points' changes beside them, under the speed: the owner, "The points should be up under the mph so you know they are happening.")
     if (ev.kind === 'skill' || ev.kind === 'landing') hud.pointsDelta(`+${ev.points} ${ev.label}`, false, 1800);

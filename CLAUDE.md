@@ -301,7 +301,7 @@ Details: `pop-in.md`.
 Details: `menu.md`.
 
 ### Start at (checkpoints)
-(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
+(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time."; "I need side trails as selectable starting points to test them.") `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
 Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`), never a mushroom field ("you should never start there."). Then "Should picking the mushroom checkpoint by hand stay allowed? - Yes".
 Details: `checkpoints.md`.
 
@@ -435,8 +435,9 @@ Destinations (2026-12-12: "so if there are reasons to take sidetrails to get the
 Details: `side-trails.md`.
 
 ### Stoke: points, odometer, finds
-(the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end"; 2026-12-12: "The lime bumpers came way to close to the first found item. Need to space these finds out so it takes a while to find them all": `finds.js` `SPOTS`) Points, odometer, finds that unlock Workshop colours. `src/stoke.js`, `world/finds.js` (the table, `addFinds`), `findmeshes.js`; `stoke.test`, `finds.test`.
+(the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end"; 2026-12-12: "The lime bumpers came way to close to the first found item. Need to space these finds out so it takes a while to find them all": `finds.js` `SPOTS`) `src/stoke.js`, `world/finds.js`, `findmeshes.js`; tests stoke, finds.
 Then "Should a fall ever cost points? - Yes": `fallCost`. "The points should be up under the mph so you know they are happening.": `#pts`.
+Then "How about riding switch scores 1.25x multiplier for everything": `SWITCH_MULT`.
 Details: `stoke.md`.
 
 ## Gotchas learned the hard way

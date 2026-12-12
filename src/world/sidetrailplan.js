@@ -1040,7 +1040,7 @@ export function sideSignNear(z) {
 
 /**
  * Every side trail whose bottom junction lies in [s0, s1): { a, b (main trail parameters), length (m
- * of path), main (m of main trail it cuts off), half, rise (m, bottom to top), grade (its steepest,
+ * of path), dest (a destination's id, or null), main (m of main trail it cuts off), half, rise (m, bottom to top), grade (its steepest,
  * over 2 m of path), radius (its tightest bend), drops, rocks, roots, x0, x1 }.
  */
 export function trailSideTrails(s0, s1, out = []) {
@@ -1065,7 +1065,7 @@ function sideTrailInfo(t) {
     if (Math.abs(turn) > 1e-4) radius = Math.min(radius, 2 / Math.abs(turn));
   }
   const ob = tb.obstacles;
-  return { i: t.i, a: t.a, b: t.b, length: tb.L, main: baseTrailLength(t.a, t.b), half: t.half, rise: tb.T[tb.n] - tb.T[0], grade, radius, drops: tb.drops.length, rocks: ob.filter((o) => o.type === 'rock').length, roots: ob.filter((o) => o.type === 'root').length, x0: tb.X[0], x1: tb.X[tb.n], trail: t };
+  return { i: t.i, a: t.a, b: t.b, dest: t.dest ? t.dest.id : null, length: tb.L, main: baseTrailLength(t.a, t.b), half: t.half, rise: tb.T[tb.n] - tb.T[0], grade, radius, drops: tb.drops.length, rocks: ob.filter((o) => o.type === 'rock').length, roots: ob.filter((o) => o.type === 'root').length, x0: tb.X[0], x1: tb.X[tb.n], trail: t };
 }
 /** The zones the editor keeps its sculpts out of: [{ a, b }] (land.js secThings). */
 export const sideTrailZones = () => (away(lo, hi) ? [] : LIST.map((t) => ({ a: t.a, b: t.b })));

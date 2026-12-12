@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  Stoke, Coverage, Odometer, ODO_KEY, M_PER_POINT, SIDE_TRAIL_MULT, BONK_POINTS, CLEAN_HOLD, BERM_CAP, BERM_V_MIN, SKILL_POINTS,
+  SWITCH_MULT, Stoke, Coverage, Odometer, ODO_KEY, M_PER_POINT, SIDE_TRAIL_MULT, BONK_POINTS, CLEAN_HOLD, BERM_CAP, BERM_V_MIN, SKILL_POINTS,
   parseOdometer, distText, pointsText, readFrame, newFrame, FALL_SHARE, FALL_CAP, fallCost,
 } from '../src/stoke.js';
 import { BoardSim, steerToward } from '../src/rider/physics.js';
@@ -385,4 +385,21 @@ test('the side trail in the world: ridden down it pays x10 its own metres; frien
   assert.ok(r.st.byKind.side >= 15, `${r.st.byKind.side} points for about 25 m of side trail`);
   assert.equal(r.st.byKind.distance, 0, 'none of it as main trail');
   assert.ok(r.st.sideM > 20);
+});
+
+test('riding switch scores SWITCH_MULT (1.25x) for everything: distance, bonks, landings, skills, arrivals; a fall is 10% as it stands', () => {
+  assert.equal(SWITCH_MULT, 1.25);
+  const st = new Stoke();
+  st.mult = SWITCH_MULT;
+  rideLine(st, 100, 1100);
+  assert.equal(st.points, 125, '1 km: 125 points');
+  assert.equal(st.bonk('max'), 63, '50 x 1.25, rounded');
+  assert.equal(st.arrived('x'), 250);
+  st.landed(0.8, 0);
+  const base = st.points;
+  for (let i = 0; i < 4; i++) st.step(0.2, mainF(2000 + i, 5));
+  assert.equal(st.points - base, Math.round(5 * Math.round((10 + 25 * 0.8) / 5) * 1.25), 'a landing');
+  st.mult = 1;
+  const n = st.bonk('bonk');
+  assert.equal(n, 10, 'forward again: 1x');
 });

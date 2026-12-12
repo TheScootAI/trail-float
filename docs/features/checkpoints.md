@@ -126,3 +126,10 @@ nothing before the Sidewinder's head on that ride. "Random never starts at a mus
 that would is turned down by `randomOk`. Checked in headless Chromium (software GL, 844 x 390):
 `?start=random` boots at a drawn spot, ›| redraws, ‹ › leave and come back, and Ride again / Menu each draw a
 new spot. Not verified: feel on a phone or with a gamepad (no GPU, no touch).
+
+## Side trails as starts (2026-12-12)
+
+The owner: "I need side trails as selectable starting points to test them." Two kinds in `KINDS` (`src/checkpoints.js`): **Side trail**
+(every side trail, `trailSideTrails`) and **Destination trail** (those with a `dest`, the long ones that end at a clearing with a
+find). Each starts on the main trail `LEAD` (80 m) before the fork (`a`); the SIDE TRAIL sign stands 10 m before the fork, so you
+turn in yourself. Random can draw them too. `sideTrailInfo` gained `dest` (the destination id or null).

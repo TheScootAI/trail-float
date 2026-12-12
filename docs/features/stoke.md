@@ -214,3 +214,11 @@ scroll (measured: the panel's scroll height equals its height). Swatches are abo
 How the HUD's points feel while riding (too busy? too quiet?), whether a find reads at a glance at speed (the column) and
 is not too loud close up, the chime's level on the phone speaker, whether the point values feel fair (berms vs bonks vs
 skills), and the Workshop swatch size by thumb. No GPU here: frame rate, sound, touch and gamepad were not exercised.
+
+## Riding switch scores 1.25x
+
+The owner (2026-12-12): "How about riding switch scores 1.25x multiplier for everything". `SWITCH_MULT` 1.25 in `src/stoke.js`;
+`main.js` `stepStoke` sets `stoke.mult` each frame (1.25 while `sim.travelSign < 0`, else 1). It scales every earning: distance
+(and side trails), bonks, landings, berm carving (and its per-wall cap, 25 instead of 20), skills and the destination arrival.
+Discrete awards are rounded after the multiply (a Max bonk is 63). A fall's cost is still 10% of the points as they stand, so
+it is not multiplied. Friends never score, so it is the player only. Test: `tests/stoke.test.mjs` (last test).
