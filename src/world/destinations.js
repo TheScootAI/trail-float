@@ -239,7 +239,7 @@ function* buildScene(q, material, glow, timber) {
         board(r, 1.5, 0.95, r.text, '#f2c230', '#1d1a14', 2.2, [0]);
         break;
       case 'stone': {
-        const tone = 0.45 + 0.08 * ((r.i * 7) % 5) / 5;
+        const tone = 0.1 + 0.04 * ((r.i * 7) % 5) / 5; // (linear: [r, g, b] colours are setRGB's, so 0.1 shows as a weathered grey, 0.45 read near white)
         P.local(BOX, F, 0, r.h / 2 - 0.15, 0, [tone, tone * 0.98, tone * 0.93], r.w, r.h, r.d, 0, r.lean, 0);
         P.local(ROCK, F, 0, r.h - 0.12, 0, [tone * 0.95, tone * 0.93, tone * 0.88], r.w * 0.9, 0.28, r.d * 0.9);
         break;
@@ -252,7 +252,7 @@ function* buildScene(q, material, glow, timber) {
         const yb = gy(b.x, b.z) + b.h - 0.1;
         const top = Math.min(ya, yb) + 0.2;
         const len = Math.hypot(b.x - a.x, b.z - a.z) + 1.0;
-        P.add(BOX, (a.x + b.x) / 2, top, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z), [0.5, 0.49, 0.46], 0.8, 0.45, len);
+        P.add(BOX, (a.x + b.x) / 2, top, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z), [0.11, 0.105, 0.1], 0.8, 0.45, len);
         break;
       }
       case 'chair': {
@@ -424,7 +424,7 @@ function* caveMouth(P, q, r, gy) {
     const a = -Math.cos(ang) * (W / 2 + 0.35);
     const t = Math.sin(ang) * 1.0;
     const [x, y, z] = pt(a, Math.min(1, 0.5 + t * 0.5) * (k === 0 || k === 8 ? 0.35 : 1));
-    P.add(ROCK, x + fx * 0.2, y, z + fz * 0.2, k * 1.3, [0.42, 0.4, 0.37], 0.9, 0.7, 0.8);
+    P.add(ROCK, x + fx * 0.2, y, z + fz * 0.2, k * 1.3, [0.13, 0.12, 0.11], 0.9, 0.7, 0.8);
   }
 }
 
