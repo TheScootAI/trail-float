@@ -42,7 +42,7 @@ export const SIDE_TRAILS_DEFAULT = Object.freeze([
   // trail at a, rides out to its clearing at the middle of the way (the bulge's widest) and back in to rejoin at b: no dead
   // end. Each runs downhill a to b (down: +1), so its ledges drop riding on from the main trail. Found with
   // tools/destsearch.mjs: every junction clear of the trail's features, no field, trip, mountain, great lake or Sidewinder on it.
-  Object.freeze({ a: 5670, b: 6230, seed: 11, bulge: -100, weave: 5.5, wave: 40, down: 1, half: 0.5, drops: 10, dropH: [0.3, 0.45], rocks: 0.55, roots: 0.5, dest: Object.freeze({ id: 'pond', at: 0.5, off: 20, r: 17, pond: 7.5, pondOff: 5 }) }),
+  Object.freeze({ a: 5670, b: 6230, seed: 11, bulge: -100, weave: 5.5, wave: 40, down: 1, half: 0.48, drops: 10, dropH: [0.3, 0.45], rocks: 0.55, roots: 0.5, dest: Object.freeze({ id: 'pond', at: 0.5, off: 20, r: 17, pond: 7.5, pondOff: 5 }) }),
   Object.freeze({ a: 7950, b: 8710, seed: 11, bulge: -100, weave: 5.5, wave: 44, down: 1, drops: 14, roots: 0.6, dest: Object.freeze({ id: 'camp', at: 0.5, off: 24, r: 22, pond: 11, pondOff: 9, depth: 1.2 }) }),
   Object.freeze({ a: 11910, b: 12370, seed: 11, bulge: 130, weave: 5.5, wave: 40, down: 1, drops: 11, dropH: [0.4, 0.6], rocks: 0.85, roots: 0.2, dest: Object.freeze({ id: 'stones', at: 0.5, off: 16, r: 14, pond: 0 }) }),
   Object.freeze({ a: 18000, b: 18580, seed: 11, bulge: -100, weave: 5.5, wave: 40, down: 1, half: 0.42, drops: 14, dropH: [0.35, 0.6], dest: Object.freeze({ id: 'bigfoot', at: 0.5, off: 14, r: 12, pond: 0 }) }),
@@ -59,6 +59,7 @@ const END_CLEAR = 8; // m of path from each junction with no rock or root
 const DEST_CLEAR = 16; // m of path either side of a destination with no rock, root or ledge
 const DROP_END = 14; // ... and no ledge
 const DROP_FALL = 1.2; // m of path a ledge falls over
+const OUT_RAMP = 30; // m of path a destination's trail ramps evenly up (or down) to the main trail at its way out
 const DROP_RUN = 9; // m of path above a ledge that the tread runs flatter over
 const BANK = 0.45; // m the ground beside a 0.45 m ledge drops off from the tread's edge (scaled by the ledge's height) ...
 const BANK_IN = [0.3, 1.6]; // ... falling between these m past the tread's edge ...
@@ -248,9 +249,20 @@ function build(t) {
     const bin = span / t.drops;
     for (let k = 0; k < t.drops; k++) {
       const u = DROP_END + (k + 0.2 + 0.6 * rng()) * bin;
-      const h = t.dropH[0] + (t.dropH[1] - t.dropH[0]) * rng();
+      let h = t.dropH[0] + (t.dropH[1] - t.dropH[0]) * rng();
       if (drops.length && u - drops[drops.length - 1].u < DROP_RUN) continue; // (never one in the flat run above another)
       if (t.dest && Math.abs(u - t.dest.at * L) < DEST_CLEAR) continue; // (nor by a destination: its stretch of tread is calm)
+      if (t.dest && (t.down > 0 ? L - u : u) < OUT_RAMP + DROP_RUN) continue; // (nor on the ramp up out of it, below)
+      if (t.dest) {
+        // (a destination's trail is ridden down a to b over ground that also climbs here and there: where the tread climbs
+        // over a ledge's fall, the ledge falls that much more, so the drop a rider meets is h all the same)
+        const at = (v) => {
+          let i = 0;
+          while (i < n - 1 && U[i + 1] < v) i++;
+          return T[i] + ((T[i + 1] - T[i]) * (v - U[i])) / Math.max(1e-6, U[i + 1] - U[i]);
+        };
+        h += Math.max(0, at(u + t.down * DROP_FALL) - at(u));
+      }
       drops.push({ u, h, fall: t.down });
     }
     // riding the way `down` says (-1: from b toward a, the first trail's) the tread runs flatter for DROP_RUN, then falls h within DROP_FALL
@@ -261,6 +273,26 @@ function build(t) {
   for (let i = 0; i <= n; i++) {
     const k = sstep(1.5, 7, Math.min(U[i], L - U[i]));
     T[i] = G[i] + (T[i] - G[i]) * k;
+  }
+  if (t.dest) {
+    // (a destination's trail climbs back out to the main trail at the end it is ridden out of, and the ground there can
+    // rise metres in the last few, up the main trail's bench: the tread leans toward one even ramp over OUT_RAMP instead)
+    const out = t.down > 0;
+    const at = (v) => {
+      let i = 0;
+      while (i < n - 1 && U[i + 1] < v) i++;
+      return T[i] + ((T[i + 1] - T[i]) * (v - U[i])) / Math.max(1e-6, U[i + 1] - U[i]);
+    };
+    const y1 = out ? T[n] : T[0];
+    const y0 = at(out ? L - OUT_RAMP : OUT_RAMP);
+    const R = new Float32Array(n + 1);
+    for (let i = 0; i <= n; i++) {
+      const e = out ? L - U[i] : U[i];
+      if (e >= OUT_RAMP) { R[i] = T[i]; continue; }
+      const w = 1 - sstep(OUT_RAMP * 0.5, OUT_RAMP, e);
+      R[i] = T[i] + (y1 + ((y0 - y1) * e) / OUT_RAMP - T[i]) * w;
+    }
+    T.set(R);
   }
   t.table = { n, U, X, T, L, xmin, xmax, slope, drops, obstacles: null, signs: null };
   for (const d of drops) {
@@ -357,8 +389,9 @@ function sceneNear(x, z, reach) {
  * Bigfoot's knoll), a pond's basin cut into it with a rim round it (the water always sits in a basin), and the dirt path
  * in from the trail painted (o.t, as a narrow tread's edge reads 0.8).
  */
+const SCENE_REACH = 12; // m past a clearing's radius that its ground may differ from the land's: the pad's blend (PAD_BLEND), Bigfoot's knoll (destplan.js KNOLL: out to 10.5 past his clearing's 12)
 function sceneGround(x, z, h, o) {
-  const q = sceneNear(x, z, PAD_BLEND);
+  const q = sceneNear(x, z, SCENE_REACH);
   if (!q) return h;
   const dist = Math.hypot(x - q.x, z - q.z);
   h += (q.y - h) * (1 - sstep(q.r * 0.75, q.r + PAD_BLEND, dist));
@@ -444,6 +477,14 @@ function makeObstacles(t, rng) {
     if (fill > t.rocks || u < END_CLEAR || u > tb.L - END_CLEAR) continue;
     if (tb.drops.some((d) => (d.fall < 0 ? u > d.u - DROP_FALL - 3 && u < d.u + 4 : u > d.u - 4 && u < d.u + DROP_FALL + 3))) continue; // a ledge's lip, fall and landing are clear
     if (t.dest && Math.abs(u - t.dest.at * tb.L) < DEST_CLEAR) continue; // (and the tread by a destination)
+    if (t.dest) {
+      // (a destination's trail, longer: nothing within 2.2 m of path of the one before (a rock's clean line is not crossed
+      // by a root mat just past it), nor on a stretch that climbs the way it is ridden, past 30 %: at walking pace a root
+      // there stalls the board)
+      if (out.length && u - out[out.length - 1].u < 2.2) continue;
+      const rise = (treadAt(tb, t, pointAt(t, Math.min(tb.L, u + 2), p).z) - treadAt(tb, t, pointAt(t, Math.max(0, u - 3), p).z)) / 5;
+      if (rise * t.down > 0.3) continue;
+    }
     pointAt(t, u, p);
     const cos = Math.cos(p.yaw);
     const sin = Math.sin(p.yaw);
@@ -844,8 +885,8 @@ function edgeJob(t) {
   if (t.dest) {
     const lay = sceneLayout(sideScene(t));
     for (const q of lay.rocks) E.rocks.push({ ...q, role: 'scene', trail: t.i });
-    for (const q of lay.bushes) E.bushes.push({ ...q, reach: EDGE_BUSH[q.name] * q.scale, trail: t.i });
-    for (const q of lay.trees) E.trees.push({ ...q, r: EDGE_TRUNK[q.name] * q.scale, trail: t.i });
+    for (const q of lay.bushes) E.bushes.push({ ...q, reach: EDGE_BUSH[q.name] * q.scale, role: 'scene', trail: t.i });
+    for (const q of lay.trees) E.trees.push({ ...q, r: EDGE_TRUNK[q.name] * q.scale, role: 'scene', trail: t.i });
   }
   // the lookups by z: the boulders for slowplan.js's colliders, the bushes for the wheel
   const bucket = (map, z, r, item) => {

@@ -10,18 +10,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SIDE_TRAILS_DEFAULT, SCENE_SOLIDS, SCENE_CABINS, sceneAt, sideDestFinds, sideScene, sideScenes, sideSigns, sideTrailAt, sideTrailProblems, sidePoint, trailSideTrails, sideObstacles,
+  SIDE_TRAILS_DEFAULT, SCENE_SOLIDS, SCENE_CABINS, sceneAt, sideDestFinds, sideScene, sideScenes, sideSigns, sideTrailAt, sideTrailProblems, sidePoint, trailSideTrails, sideObstacles, sideBoulders,
 } from '../src/world/sidetrailplan.js';
 import { DESTS, sceneLayout, segDist, SPUR_HALF } from '../src/world/destplan.js';
 import * as L from '../src/world/land.js';
 import { trailSkills } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
-import { trailBoulders, trailSplits, trailFords } from '../src/world/slowplan.js';
+import { trailBoulders, trailSplits, trailFords, boulderCollide, slowZone } from '../src/world/slowplan.js';
 import { trailBermJumps } from '../src/world/bermjumps.js';
 import { trailTrips } from '../src/world/tripplan.js';
 import { Fauna } from '../src/world/fauna.js';
 import { Stoke, ARRIVE_POINTS } from '../src/stoke.js';
 import { findAt, allFinds } from '../src/world/finds.js';
+import { BoardSim, steerToward } from '../src/rider/physics.js';
+import { wrapAngle } from '../src/util.js';
+import { cruise, DT, MPH } from './helpers.mjs';
 
 const ALL = trailSideTrails(0, 40000);
 const DEST = ALL.filter((t) => t.trail.dest);
@@ -164,6 +167,17 @@ test('colliders: what stands in a clearing stops a board (the stones, the tables
   assert.equal(SCENE_CABINS.collide(0, 500, 1, {}), null);
 });
 
+test('the boulders lining a destination\'s trail stop a board, even beside a boulder garden\'s or a split\'s z (the camp\'s and the bear\'s run past one)', () => {
+  let beside = 0;
+  for (const t of DEST) {
+    for (const q of sideBoulders(t.a, t.b).filter((r) => r.trail === t.i)) {
+      if (slowZone(q.z, 4)) beside++;
+      assert.ok(boulderCollide(q.x, q.z, 0.2, {}), `${t.trail.dest.id}: the boulder at (${q.x.toFixed(1)}, ${q.z.toFixed(1)})`);
+    }
+  }
+  assert.ok(beside > 0, 'some stand beside a garden or a split'); // (else this tests nothing)
+});
+
 test('wildlife: the animals that live there stay home and idle, never alert, never running, whatever a rider does', () => {
   for (const t of DEST) {
     const q = scene(t);
@@ -219,4 +233,79 @@ test('sideScenes finds a clearing by z; none in the base world', () => {
   }
   assert.equal(sideScenes(0, 3000).length, 0);
   assert.equal(SIDE_TRAILS_DEFAULT.filter((t) => t.dest).length, 5);
+});
+
+test('the find is ridden to: from the tread down the dirt path at walking pace, no fall, picked up in the clearing', () => {
+  for (const t of DEST) {
+    const q = scene(t);
+    const Ly = sceneLayout(q);
+    const sim = new BoardSim([SCENE_SOLIDS, SCENE_CABINS], q.lz);
+    const yaw0 = Math.atan2(Ly.spot.x - q.lx, Ly.spot.z - q.lz);
+    sim.reset(q.lz, { x: q.lx, z: q.lz, yaw: yaw0 });
+    let got = null;
+    let arrived = null;
+    for (let k = 0; k < 120 * 40 && !got && !sim.crashed; k++) {
+      const want = wrapAngle(Math.atan2(Ly.spot.x - sim.x, Ly.spot.z - sim.z) - sim.yaw);
+      sim.step(DT, { thr: cruise(3 / MPH)(sim), steer: steerToward(want), jump: false });
+      arrived ??= sceneAt(sim.x, sim.z);
+      const f = findAt(sim.x, sim.z, () => false);
+      if (f && f.id === `dest:${q.id}`) got = f;
+    }
+    assert.equal(sim.crashed, false, `${q.id}: fell (${sim.crashCause}) on the way in`);
+    assert.ok(got, `${q.id}: never reached the find (${Math.hypot(sim.x - Ly.spot.x, sim.z - Ly.spot.z).toFixed(1)} m off)`);
+    assert.equal(arrived?.id, q.id, `${q.id}: arrived in the clearing on the way`);
+  }
+});
+
+test('a fall in a clearing starts again on the side trail where it passes, facing on down it', () => {
+  for (const t of DEST) {
+    const q = scene(t);
+    const sim = new BoardSim([], q.z);
+    sim.reset(q.z, { x: q.x, z: q.z, yaw: 0 });
+    sim.crashed = true;
+    sim.crashCause = 'water';
+    sim.respawn();
+    const at = sideTrailAt(sim.x, sim.z, 1, {});
+    assert.ok(at && at.trail === t.trail && Math.abs(at.u - q.u) < 25, `${q.id}: on its own line by the clearing (u ${at?.u.toFixed(0)} of ${q.u.toFixed(0)})`);
+    assert.ok(Math.cos(sim.yaw - at.yaw) > 0.8, `${q.id}: facing on down it, toward the second fork`);
+    assert.ok(L.waterAt(sim.x, sim.z) > 1 && !SCENE_SOLIDS.collide(sim.x, sim.z, 0.4, {}));
+  }
+});
+
+test('no overlap: no cabin, landmark, base water or other side trail in a clearing; the clearing clear of the main tread', () => {
+  for (const t of DEST) {
+    const q = scene(t);
+    for (const c of L.trailCabins(q.z - 400, q.z + 400)) assert.ok(Math.hypot(c.cx - q.x, c.cz - q.z) > q.r + 10, `${q.id}: a cabin`);
+    for (let k = 0; k < 24; k++) {
+      for (const f of [0, 0.5, 1]) {
+        const x = q.x + Math.sin(k * 0.2618) * q.r * f;
+        const z = q.z + Math.cos(k * 0.2618) * q.r * f;
+        assert.equal(L.landmarkCollide(x, z, 1, {}), null, `${q.id}: a landmark`);
+        assert.ok(L.baseWaterAt(x, z) > 0.5, `${q.id}: base water`);
+        assert.ok(Math.abs(L.baseNearestTrail(x, z, {}).d) > 40, `${q.id}: the main trail`);
+        const at = sideTrailAt(x, z, 3, {});
+        assert.ok(!at || at.trail === t.trail, `${q.id}: another side trail`);
+      }
+    }
+  }
+});
+
+test('a clearing\'s ground never steps: the pad\'s blend, a pond\'s bank, Bigfoot\'s knoll are slopes (20 cm grid)', () => {
+  for (const t of DEST) {
+    const q = scene(t);
+    const R = q.r + 13;
+    let worst = 0;
+    let row = null;
+    for (let z = q.z - R; z <= q.z + R; z += 0.2) {
+      const cur = [];
+      for (let x = q.x - R, i = 0; x <= q.x + R; x += 0.2, i++) {
+        const h = L.groundHeight(x, z);
+        if (i > 0) worst = Math.max(worst, Math.abs(h - cur[i - 1]) - Math.abs(L.baseGroundHeight(x, z) - L.baseGroundHeight(x - 0.2, z)));
+        if (row) worst = Math.max(worst, Math.abs(h - row[i]) - Math.abs(L.baseGroundHeight(x, z) - L.baseGroundHeight(x, z - 0.2)));
+        cur.push(h);
+      }
+      row = cur;
+    }
+    assert.ok(worst < 0.45, `${q.id}: the ground moves ${worst.toFixed(2)} m more than the land's own in 20 cm`);
+  }
 });

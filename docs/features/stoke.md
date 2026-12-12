@@ -120,7 +120,7 @@ each cabin.
 | 30 | `cabin:41R:rail` | rail guards | Plum | cabin | 21343 | 29.8 | Behind a cabin |
 | 31 | `lake:43:bumper` | bumpers | Graphite | lake | 22310 | 27.8 | By a great lake's dock |
 | 32 | `lookout:44:rail` | rail guards | Sand | lookout | 22877 | 30.2 | At a mountain lookout |
-| 33 | `dest:pond` | rail guards | Lime | at | 5945 | | At the pond, down a side trail |
+| 33 | `dest:pond` | rail guards | Lime | at | 5946 | | At the pond, down a side trail |
 | 34 | `dest:camp` | bumpers | Orange | at | 8346 | | At the kids camp, down a side trail |
 | 35 | `dest:stones` | rail guards | Graphite | at | 12131 | | In the stone circle, down a side trail |
 | 36 | `dest:bigfoot` | rail guards | Forest | at | 18289 | | At Bigfoot's cave, down a side trail |

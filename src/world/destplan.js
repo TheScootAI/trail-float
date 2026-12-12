@@ -81,7 +81,7 @@ export function sceneRaise(q, x, z) {
   const d = Math.hypot(a * 0.8, b - KNOLL.b);
   if (d >= KNOLL.r) return 0;
   const bump = 1 - smooth(KNOLL.r * 0.35, KNOLL.r, d);
-  const face = 1 - smooth(KNOLL.face - 3, KNOLL.face - 0.4, b); // (steep where it meets the yard: the mouth is in it)
+  const face = 1 - smooth(KNOLL.face - 5, KNOLL.face - 0.4, b); // (steep where it meets the yard: the mouth is in it; a slope, never a step)
   return KNOLL.h * bump * face;
 }
 function smooth(a, b, x) {

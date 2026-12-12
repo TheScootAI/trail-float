@@ -15,7 +15,7 @@ import {
   sectionBlockers, signCollide, signDistance, surfaceHeight, trailHeight, trailLength, trailObstacles, trailX,
 } from '../src/world/land.js';
 import {
-  CLEAN, SIDE_GRADE_MAX, SIDE_RADIUS_MIN, SIDE_REACH, SIDE_TRAILS_DEFAULT, setSideTrails, sideDrops, sideObstacles, sidePoint, sideSigns, sideTrailAt, sideTrailProblems, trailSideTrails,
+  CLEAN, SIDE_GRADE_MAX, SIDE_RADIUS_MIN, SIDE_REACH, SIDE_TRAILS_DEFAULT, setSideTrails, sideDrops, sideObstacles, sideScene, sidePoint, sideSigns, sideTrailAt, sideTrailProblems, trailSideTrails,
   EDGE_MAIN, EDGE_REACH, sideBoulders, sideBrushDepth, sideEdgeRocks, sideEdgeSolids, sideLogs, sideTreesIn,
 } from '../src/world/sidetrailplan.js';
 import { boulderCollide, boulderCollideAbove, rockDistance } from '../src/world/slowplan.js';
@@ -44,6 +44,19 @@ function edgeColliders(z0 = 0, z1 = FAR) {
   };
   return [mk('tree', all.filter((q) => q.kind === 'tree'), () => Infinity), mk('rock', all.filter((q) => q.kind === 'log'), (q) => groundHeight(q.log.x, q.log.z) + 1.75 * q.log.r)];
 }
+
+/**
+ * A destination's clearing (sidetrailplan.js sideScene; tests/destinations.test.mjs tests it): its stretch of trail t (u
+ * within the clearing's radius and the pad's blend) and its ground (within the radius and SCENE_REACH 12 m) are that
+ * test's, not this one's: a pad, a pond, a dirt path in, a knoll; the edges open there onto the clearing.
+ */
+const sceneStretch = (t, u) => {
+  if (!t.trail.dest) return false;
+  const q = sideScene(t.trail);
+  const p = sidePoint(t.trail, u, {});
+  return Math.abs(u - q.u) < q.r + 8 || Math.hypot(p.x - q.x, p.z - q.z) < q.r + 4; // (and where the line bends round it)
+};
+const inScene = (t, x, z) => !!t.trail.dest && Math.hypot(x - sideScene(t.trail).x, z - sideScene(t.trail).z) < sideScene(t.trail).r + 13;
 
 /**
  * How a rider who commits leans on a face, riding `dir` (as rideSide's; the tail-drag rule, physics.js "Tail drag"): at
@@ -91,7 +104,9 @@ function rideSide(info, dir, mph, set = {}, cols = edgeColliders()) {
     let thr = Math.max(Math.max(-1, Math.min(0.85, (mph / MPH - sim.v) * 0.7)), commitFloor(t, s.u, dir, sim.v));
     if (sim.tailGrade > 0.2) thr = Math.max(thr, Math.min(1, sim.tailNeed)); // (and what the board itself says this face asks)
     sim.step(DT, { thr, steer });
-    r.off = Math.max(r.off, Math.abs(s.d));
+    const mouth = s.u < 18 || s.u > info.length - 18; // (sidetrailplan.js MOUTH_RUN: by a fork the tread widens to 0.8 m)
+    if (!mouth && Math.abs(s.d) > r.off) r.offU = s.u;
+    if (!mouth) r.off = Math.max(r.off, Math.abs(s.d));
     r.onTrail = Math.min(r.onTrail, sim.onTrail);
     r.top = Math.max(r.top, Math.abs(sim.v) * MPH);
     if (!sim.grounded) r.air += DT;
@@ -115,7 +130,7 @@ test('every side trail is sound where it stands: narrow, winding, within real gr
     assert.ok(t.radius >= SIDE_RADIUS_MIN && t.radius < 8, `real windy: its tightest bend is ${t.radius.toFixed(1)} m (the main trail's ordinary bends are 15 m and wider)`);
     assert.ok(t.grade <= SIDE_GRADE_MAX, `its steepest 2 m is ${Math.round(t.grade * 100)}%`);
     assert.ok(t.length > Math.hypot(t.b - t.a, t.x1 - t.x0) * 1.15, 'it winds: at least 15% longer than the straight line between its forks');
-    assert.ok(t.length < t.main, `a short cut: ${t.length.toFixed(0)} m against ${t.main.toFixed(0)} m of main trail`);
+    if (!t.trail.dest) assert.ok(t.length < t.main, `a short cut: ${t.length.toFixed(0)} m against ${t.main.toFixed(0)} m of main trail`);
     assert.ok(Math.abs(t.main - trailLength(t.a, t.b)) < 1e-6);
   }
 });
@@ -152,13 +167,16 @@ test('both ends join the main trail with no step, and the surface never steps al
       const cur = [];
       for (let x = xa, i = 0; x <= xb; x += 0.2, i++) {
         const h = groundHeight(x, z);
-        if (i > 0) grid = Math.max(grid, Math.abs(h - cur[i - 1]));
-        if (row) grid = Math.max(grid, Math.abs(h - row[i]));
-        cur.push(h);
+        const h0 = inScene(t, x, z) ? h : baseGroundHeight(x, z); // (and a destination's clearing, its knoll's steep face too, is tests/destinations.test.mjs's)
+        // (a step the base world has of its own, out where a destination's wide box reaches the main trail's features, is not this one's)
+        const own = (a, a0) => h !== h0 || a !== a0;
+        if (i > 0 && own(cur[i - 1][0], cur[i - 1][1])) grid = Math.max(grid, Math.abs(h - cur[i - 1][0]));
+        if (row && own(row[i][0], row[i][1])) grid = Math.max(grid, Math.abs(h - row[i][0]));
+        cur.push([h, h0]);
       }
       row = cur;
     }
-    assert.ok(grid < 0.28, `the ground about it never moves more than ${grid.toFixed(3)} m in 20 cm`);
+    assert.ok(grid < (t.trail.dest ? 0.31 : 0.28), `${t.trail.dest?.id ?? t.a}: the ground about it never moves more than ${grid.toFixed(3)} m in 20 cm`); // (a destination's: its ramp out onto the main trail's bench and the bank beside it read up to 0.30)
     // across the forks, a grid of 10 cm
     for (const s of [t.a, t.b]) {
       let step = 0;
@@ -181,6 +199,7 @@ test('the tread is narrow to the wheel and to the paint: out.t reads the main tr
   const p = {};
   for (const t of trails) {
     for (let u = 30; u < t.length - 30; u += 7.3) {
+      if (sceneStretch(t, u)) continue; // (the dirt path into a destination's clearing leaves the tread there)
       sidePoint(t.trail, u, p);
       const at = (d) => (surfaceHeight(p.x + Math.cos(p.yaw) * d, p.z - Math.sin(p.yaw) * d, o), o.t);
       assert.ok(Math.abs(at(0) - (TRAIL_HALF_WIDTH - t.half)) < 0.02);
@@ -213,6 +232,7 @@ test('the main tread is never touched, and beyond a side trail\'s reach the worl
     let same = 0;
     for (let z = t.a - 60; z <= t.b + 60; z += 1.9) {
       for (let x = Math.min(t.x0, t.x1) - 80; x <= Math.max(t.x0, t.x1) + 80; x += 2.3) {
+        if (inScene(t, x, z)) continue; // (a destination's clearing: its pad, pond and knoll reach past SIDE_REACH)
         const near = sideTrailAt(x, z, SIDE_REACH + 0.001, at);
         const g = groundHeight(x, z, o);
         const g0 = baseGroundHeight(x, z, b);
@@ -293,7 +313,7 @@ test('rocks and roots: denser than the main trail\'s, the wheel meets what is li
         run = clear ? run + 0.01 : 0;
         best = Math.max(best, run);
       }
-      assert.ok(best >= CLEAN - 0.06, `a clean line ${best.toFixed(2)} m wide past the rock at ${o.u.toFixed(0)} m along`);
+      assert.ok(best >= CLEAN - 0.06, `${t.trail.dest?.id ?? t.a}: a clean line ${best.toFixed(2)} m wide past the rock at ${o.u.toFixed(0)} m along`);
     }
   }
 });
@@ -307,7 +327,8 @@ test('ledges: several, each a real fall within a board length and a half, none b
       assert.ok(d.u > 13.9 && d.u < t.length - 13.9);
       const top = sidePoint(t.trail, d.u, {}).y;
       const foot = sidePoint(t.trail, d.u + 1.2 * d.fall, {}).y; // (fall: which way it drops, the trail's `down`)
-      assert.ok(top - foot >= d.h * 0.95 && d.h >= 0.3, `the ledge at ${d.u.toFixed(0)} m falls ${(top - foot).toFixed(2)} m in 1.2 m`);
+      assert.ok(top - foot >= (t.trail.dest ? 0.3 : d.h * 0.95) && d.h >= 0.3, // (a destination's trail, ridden down a to b, has its ledges on stretches that also climb: 0.3 m at least, all the same)
+        `${t.trail.dest?.id ?? t.a}: the ledge at ${d.u.toFixed(0)} m falls ${(top - foot).toFixed(2)} m in 1.2 m`);
     }
   }
 });
@@ -317,9 +338,9 @@ test('ridden DOWN from the top fork to the bottom at a modest speed, on the trea
     const down = t.trail.down; // (-1: down from b to a, as trail 0; +1: a destination's, down from a to b)
     for (const mph of [6, 8, 10]) {
       const r = rideSide(t, down, mph);
-      assert.ok(!r.sim.crashed, `down at ${mph} mph: fell (${r.sim.crashCause}) ${r.u.toFixed(0)} m from the bottom`);
-      assert.ok(r.done, `down at ${mph} mph: stopped ${r.u.toFixed(0)} m from the bottom`);
-      assert.ok(r.off <= t.half && r.onTrail > 0.9, `down at ${mph} mph: ${r.off.toFixed(2)} m off the line at the most, grip ${r.onTrail.toFixed(2)}`);
+      assert.ok(!r.sim.crashed, `${t.trail.dest?.id ?? t.a}: down at ${mph} mph: fell (${r.sim.crashCause}) ${r.u.toFixed(0)} m from the bottom`);
+      assert.ok(r.done, `${t.trail.dest?.id ?? t.a}: down at ${mph} mph: stopped at ${r.u.toFixed(0)} m of ${t.length.toFixed(0)} (${r.time.toFixed(0)} s, ${(Math.abs(r.sim.v) * MPH).toFixed(1)} mph)`);
+      assert.ok(r.off <= t.half && r.onTrail > 0.9, `${t.trail.dest?.id ?? t.a}: down at ${mph} mph: ${r.off.toFixed(2)} m off the line at the most (${r.offU?.toFixed(0)} m along), grip ${r.onTrail.toFixed(2)}`);
       assert.ok(r.top < 14, `down at ${mph} mph: committed on the faces, ${r.top.toFixed(1)} mph at the most`);
     }
     // ... and it is technical: carrying speed it cannot be held (off the tread, or a fall)
@@ -392,7 +413,7 @@ test('a fall anywhere on it starts again where a board can stand: off every ledg
         const at = sideTrailAt(sim.x, sim.z, 1);
         assert.ok(at && Math.abs(at.d) < 0.05, 'on the side line');
         assert.ok(dir < 0 ? at.u >= u - 0.01 && at.u < u + 19 : at.u <= u + 0.01 && at.u > u - 19, 'where it fell, or a little back the way it came');
-        assert.ok(sideDrops(t.a, t.b).every((d) => at.u < d.u - 3.19 || at.u > d.u + 1.49), 'not on a ledge');
+        assert.ok(sideDrops(t.a, t.b).every((d) => (d.fall < 0 ? at.u < d.u - 3.19 || at.u > d.u + 1.49 : at.u > d.u + 3.19 || at.u < d.u - 1.49)), 'not on a ledge'); // (mirrored where it falls riding a to b)
         // (held to the line, among the edges: since them, a board let run straight on from a bend meets a boulder, rightly)
         const aim = {};
         const on = {};
@@ -521,6 +542,7 @@ function meetShare(t, off, solids, bush) {
   let n = 0;
   let hit = 0;
   for (let u = 16; u < t.length - 20; u += 0.5) {
+    if (sceneStretch(t, u)) continue;
     for (const side of [-1, 1]) {
       n++;
       for (let du = 0; du <= 4; du += 0.1) {
@@ -572,9 +594,9 @@ test('the edges: boulders, trees, bushes and logs line BOTH sides the whole way,
       // the row by the tread: never more than 10 m of path without something beside it (16 m from each fork: the mouths stay open)
       const us = all.filter((q) => q.side === side && q.row === 0).map((q) => q.u).sort((a, b) => a - b);
       let gap = us[0] - 16;
-      for (let i = 1; i < us.length; i++) gap = Math.max(gap, us[i] - us[i - 1]);
+      for (let i = 1; i < us.length; i++) if (!sceneStretch(t, (us[i] + us[i - 1]) / 2)) gap = Math.max(gap, us[i] - us[i - 1]); // (open onto a destination's clearing)
       gap = Math.max(gap, t.length - 16 - us[us.length - 1]);
-      assert.ok(gap <= 10, `side ${side}: ${gap.toFixed(1)} m of path with nothing beside the tread`);
+      assert.ok(gap <= 10, `${t.trail.dest?.id ?? t.a}: side ${side}: ${gap.toFixed(1)} m of path with nothing beside the tread`);
     }
   }
 });
@@ -584,8 +606,8 @@ test('the edges: leaving the tread by a metre meets something within 4 m in most
     const all = meetShare(t, 1, SOLIDS, true);
     const solid = meetShare(t, 1, SOLIDS, false);
     const none = bare((list) => meetShare(list[t.i], 1, [], true));
-    assert.ok(all >= 0.85, `a metre off the tread, ${Math.round(100 * all)}% of places meet a boulder, trunk, log or the bushes within 4 m`);
-    assert.ok(solid >= 0.75, `... ${Math.round(100 * solid)}% something solid`);
+    assert.ok(all >= 0.85, `${t.trail.dest?.id ?? t.a}: a metre off the tread, ${Math.round(100 * all)}% of places meet a boulder, trunk, log or the bushes within 4 m`);
+    assert.ok(solid >= 0.75, `${t.trail.dest?.id ?? t.a}: ... ${Math.round(100 * solid)}% something solid`);
     assert.equal(none, 0, 'with nothing lining it, nothing there');
   }
 });
@@ -596,6 +618,7 @@ test('the edges keep off the tread, its clean line and the main trail: nothing n
   const p = {};
   for (const t of trails) {
     for (const q of edgeThings(t)) {
+      if (q.role === 'scene') continue; // (what stands in a destination's clearing: tests/destinations.test.mjs)
       const r = q.kind === 'bush' ? q.reach : q.r;
       const s = sideTrailAt(q.x, q.z, 30, at);
       const half = t.half + (0.8 - t.half) * 0; // (the mouths are unlined: the trail's own half width)

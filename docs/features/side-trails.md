@@ -274,7 +274,7 @@ game world along every trail with the new z ranges skipped, and every trail list
 | --- | --- | --- | --- | --- | --- |
 | pond | 5670 / 6230 | 688 m, 10 ledges | (-144, 5943), r 17, pond r 7.5 | Lime rail guards | 5660 |
 | camp | 7950 / 8710 | 896 m, 14 ledges | (-125, 8351), r 22, lake r 11 | Orange bumpers | 7940 |
-| stones | 11910 / 12370 | 601 m, 11 ledges | (158, 12130), r 14 | Graphite rail guards | 11900 |
+| stones | 11910 / 12370 | 601 m, 10 ledges | (158, 12130), r 14 | Graphite rail guards | 11900 |
 | bigfoot | 18000 / 18580 | 705 m, 14 ledges | (-145, 18289), r 12 | Forest rail guards | 17990 |
 | bear | 20410 / 21050 | 794 m, 10 ledges | (175, 20715), r 15, pool r 3.6 | Red bumpers | 20400 |
 
@@ -284,7 +284,9 @@ boulders and groundcover's lip log). The line bulges 100 to 130 m off the main t
 `wave`); the clearing stands at the bulge's apex (`dest.at` 0.5 of its length), `dest.off` m out from the line on the
 side away from the main trail, so it is 90 to 140 m from the main trail, in the trees. No ledge, rock or root within
 `DEST_CLEAR` 16 m of path of it. Then on down to the second fork: **no dead end**; the rider is back on the main trail
-at b, ahead of where they left. Friends ride the main trail as for trail 0. Junctions: chosen with
+at b, ahead of where they left. The way out climbs back onto the main trail's bench: over the last `OUT_RAMP` 30 m
+the tread leans toward one even ramp (no ledge on it), so Bigfoot's last metres climb 24 %, not 53 % (a cruise stalled
+on them). Friends ride the main trail as for trail 0. Junctions: chosen with
 `tools/destsearch.mjs <z0> <z1>` (every picker's list kept 30 m clear of a junction, no mushroom field or trip, no
 Sidewinder, mountain or great lake on it, `sideTrailProblems` empty, a clearing on gentle dry ground with no boulder,
 cabin or landmark in it); tested in `tests/destinations.test.mjs`.
@@ -298,6 +300,9 @@ and the cover keep out of it (`sceneClear`; the camp and the cave yard are bare,
 `world/destinations.js`), boulders, bushes and trees (added to the trail's edges, so groundcover, forest and slowplan
 take them as theirs), the camp's cabins (`structures.js` `buildCabin`; collided by `cabinCollide`), colliders
 (`SCENE_SOLIDS`, `SCENE_CABINS`: in `BoardSim`'s list in `main.js`, headless the same), the animals and the find.
+The edge boulders collide through `slowplan.js` `boulderCollide` / `boulderCollideAbove`, which now read them
+beside a boulder garden's or a split's z as well (they were skipped there: the camp's and the bear's trails run 100 m
+out beside one: a metre off their tread, 61 % of places met something solid, now 83 to 84 %).
 Nothing laid out stands on the tread (`q.onTread`) or the dirt path.
 
 **Getting there**: within 0.8 of the clearing's radius (`sceneAt`), not falling: `Stoke.arrived(id)` pays
