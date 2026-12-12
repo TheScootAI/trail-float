@@ -26,12 +26,13 @@ export const DEFAULT_STYLE = 'default';
  * the style's OWN objects (trees, props, riders built in code: no scans downloaded) or is null for a style that
  * redraws the game's own objects (light, shader text and grade only).
  */
+// Locked 2026-12-12 (the owner: "Lock the other art styles for now.  Want anyone who might help test things to concentrate on the default one right now"): flip a style back to 'ready' (and its tile's `disabled` + "soon" in index.html) to open it.
 export const STYLES = Object.freeze(
   [
     { id: 'default', label: 'Original', status: 'ready', kit: null },
-    { id: 'lowpoly', label: 'Low-poly', status: 'ready', kit: 'lowpoly' },
-    { id: 'pixar', label: 'Pixar', status: 'ready', kit: 'pixar' },
-    { id: 'cartoon', label: 'Cartoon', status: 'ready', kit: null },
+    { id: 'lowpoly', label: 'Low-poly', status: 'soon', kit: 'lowpoly' },
+    { id: 'pixar', label: 'Pixar', status: 'soon', kit: 'pixar' },
+    { id: 'cartoon', label: 'Cartoon', status: 'soon', kit: null },
   ].map(Object.freeze),
 );
 

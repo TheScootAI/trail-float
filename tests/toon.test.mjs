@@ -108,7 +108,7 @@ test('hair is one shell on the skull, the same left and right, and a head stays 
 
 test('the switch: styles.js picks Pixar (kit pixar) only when asked; in Node it is off, and it is the cartoon light underneath', () => {
   const P = (q) => new URLSearchParams(q);
-  assert.equal(pickStyle(P('style=pixar')), 'pixar');
+  assert.equal(pickStyle(P('style=pixar')), STYLES_REG.find((s) => s.id === 'pixar').status === 'ready' ? 'pixar' : DEFAULT_STYLE, 'Pixar is picked only while it is open (locked 2026-12-12: Original only)');
   assert.equal(pickStyle(P('')), DEFAULT_STYLE, 'Original stays the default');
   assert.equal(STYLES_REG.find((s) => s.id === 'pixar').kit, 'pixar');
   assert.equal(KIT, null, 'Node: no kit');

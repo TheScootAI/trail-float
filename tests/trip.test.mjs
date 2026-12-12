@@ -27,6 +27,7 @@ import { trailBermJumps } from '../src/world/bermjumps.js';
 import { KINDS, KIND_IDS, featureAt, startFor } from '../src/checkpoints.js';
 import { FEATURES } from '../src/segments.js';
 import { tutorialFieldDef } from '../src/tutorial.js';
+import { styleReady } from '../src/styles.js';
 
 const FAR = 80000;
 const all = trailTrips(0, FAR);
@@ -503,5 +504,5 @@ test('the live look (Low-poly in the grove): per object by where it stands, the 
 test('the grove turns to Low-poly in Original only: not in Low-poly (paper already), Cartoon or Pixar', async () => {
   const turns = (style) =>
     execFileSync(process.execPath, ['--input-type=module', '-e', `globalThis.location = { search: '?style=${style}' }; const { KIT, STYLE_NAME } = await import('./src/styles.js'); const { ART } = await import('./src/timeofday.js'); process.stdout.write(JSON.stringify([STYLE_NAME, KIT !== 'lowpoly' && !ART]));`], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
-  for (const [style, want] of [['default', true], ['lowpoly', false], ['pixar', false], ['cartoon', false]]) assert.deepEqual(JSON.parse(turns(style)), [style, want], style);
+  for (const [style, want] of [['default', true], ['lowpoly', false], ['pixar', false], ['cartoon', false]]) { const open = style === 'default' || styleReady(style); assert.deepEqual(JSON.parse(turns(style)), [open ? style : 'default', open ? want : true], style); } // (a locked style falls back to Original)
 });
