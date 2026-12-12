@@ -561,7 +561,7 @@ const phrases = (said) => said.filter((l) => l.event === 'catchphrase');
 
 test('the catch phrase is recorded for Rootbeer only, after every other line of his sprite', async () => {
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
-  const { SIGNATURE } = await import('../tools/voices.mjs');
+  const { SIGNATURE, redoneSlots } = await import('../tools/voices.mjs');
   assert.deepEqual(Object.keys(SIGNATURE), ['rootbeer']);
   assert.equal(SIGNATURE.rootbeer.line, CATCH_TEXT);
   assert.ok(SIGNATURE_EVENTS.includes(SIGNATURE.rootbeer.event) && !EVENTS.includes('catchphrase'));
@@ -569,7 +569,8 @@ test('the catch phrase is recorded for Rootbeer only, after every other line of 
   assert.equal(list.length, 1);
   assert.equal(list[0].text, CATCH_TEXT);
   assert.ok(list[0].d > 2.5 && list[0].d < 5, `d ${list[0].d}`);
-  const others = EVENTS.flatMap((e) => voices.rootbeer.lines[e]);
+  const redone = redoneSlots('rootbeer'); // (the first 22, re-recorded on 2026-12-12, sit at the end of the sprite)
+  const others = EVENTS.flatMap((e) => voices.rootbeer.lines[e].filter((_, k) => !redone.has(`${e}#${k}`)));
   assert.ok(others.every((l) => l.t + l.d <= list[0].t), 'appended after every other line, so none of them moved');
   for (const [id, v] of Object.entries(voices)) if (id !== 'rootbeer') assert.ok(!v.lines.catchphrase, `${id} has no catch phrase`);
 });
@@ -1333,20 +1334,24 @@ test('?convo=0 turns conversations off, ?convo=3 plays the third about 5 s into 
 
 test('the conversations are recorded: every turn is in voices.json, word for word, after every older line of its speaker', async () => {
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
-  const { SCRIPTS, CONVO_FIRST } = await import('../tools/voices.mjs');
+  const { SCRIPTS, CONVO_FIRST, redoneSlots } = await import('../tools/voices.mjs');
   for (const c of NINE) {
     const want = convoLines(c);
     const list = voices[c].lines.convo;
+    const redone = redoneSlots(c); // (re-recorded on 2026-12-12: at the end of the sprite, so left out of the order checks)
     assert.equal(list.length, want.length, `${c}: ${want.length} lines`);
     // (the lines recorded before the first conversations: anything recorded later, pile-up lines, comes after them)
     const firstConvo = SCRIPTS[c].events.indexOf('convo');
     const before = new Set(SCRIPTS[c].events.slice(0, firstConvo));
-    const older = Object.entries(voices[c].lines).filter(([e]) => before.has(e)).flatMap(([, l]) => l);
+    const older = Object.entries(voices[c].lines).filter(([e]) => before.has(e)).flatMap(([e, l]) => l.filter((_, k) => !redone.has(`${e}#${k}`)));
     const end = Math.max(...older.map((l) => l.t + l.d));
+    let prev = null;
     list.forEach((l, i) => {
       assert.equal(l.text, want[i], `${c} line ${i}`);
       assert.ok(l.d > 0.6 && l.d < 4.5, `${c} line ${i}: ${l.d} s`);
-      assert.ok(l.t >= (i ? list[i - 1].t + list[i - 1].d + 0.1 : end), `${c} line ${i} at ${l.t}`);
+      if (redone.has(`convo#${i}`)) return;
+      assert.ok(l.t >= (prev ? prev.t + prev.d + 0.1 : end), `${c} line ${i} at ${l.t}`);
+      prev = l;
     });
     // the script the takes were read from (tools/voices.mjs takes them from CONVOS) has them in order, the first
     // CONVO_FIRST conversations' as one block after the older lines; and the script is the sprite's order: from that
@@ -1363,6 +1368,7 @@ test('the conversations are recorded: every turn is in voices.json, word for wor
       const l = voices[c].lines[e]?.[k];
       assert.ok(l, `${c}: script line ${i} (${e} ${k}) is in voices.json`);
       assert.equal(l.text, SCRIPTS[c].lines[i], `${c} line ${i}`);
+      if (redone.has(`${e}#${k}`)) return;
       assert.ok(l.t > t, `${c} line ${i} at ${l.t}: after the one before`);
       t = l.t;
     });
@@ -1384,12 +1390,13 @@ test('the conversations are recorded: every turn is in voices.json, word for wor
 // --- steep faces (docs/features/tail-drag.md; the owner: "The riders should be saying something about that as well on these
 // steeps."). Recorded 2026-12-03 (STEEP_LINES in tools/voices.mjs, appended to the sprites; docs/voices.md).
 test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.json word for word, in recording order, after the taunt lines, as in the script', async () => {
-  const { STEEP_LINES, SCRIPTS } = await import('../tools/voices.mjs');
+  const { STEEP_LINES, SCRIPTS, redoneSlots } = await import('../tools/voices.mjs');
   const { STEEP_EVENTS, TAUNT_EVENTS } = await import('../src/chatter.js');
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(STEEP_LINES).sort(), ['bolt', 'gent', 'howlau', 'mannequin', 'michelle', 'pixie', 'ranger', 'rootbeer', 'trooper']);
   for (const [c, evs] of Object.entries(STEEP_LINES)) {
-    const taunts = TAUNT_EVENTS.flatMap((e) => voices[c].lines[e]);
+    const redone = redoneSlots(c); // (re-recorded on 2026-12-12, at the end of the sprite: left out of the order check)
+    const taunts = TAUNT_EVENTS.flatMap((e) => voices[c].lines[e].filter((_, k) => !redone.has(`${e}#${k}`)));
     let t = Math.max(...taunts.map((l) => l.t + l.d));
     const want = [];
     for (const e of STEEP_EVENTS) {
@@ -1405,6 +1412,24 @@ test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.js
     // the script has them in this order (events and lines one to one)
     assert.deepEqual(SCRIPTS[c].lines.filter((_, i) => STEEP_EVENTS.includes(SCRIPTS[c].events[i])), want, `${c}: the script's steep lines`);
     assert.equal(SCRIPTS[c].events.length, SCRIPTS[c].lines.length);
+  }
+});
+
+test('the re-recorded lines (REDONE, 2026-12-12) are the newest audio of each sprite: every one has its script text and sits after every other line', async () => {
+  const { REDONE, SCRIPTS, redoneSlots, EL_VOICES } = await import('../tools/voices.mjs');
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(REDONE).sort(), ['bolt', 'gent', 'michelle', 'mannequin', 'rootbeer', 'trooper'].sort());
+  for (const [c, idx] of Object.entries(REDONE)) {
+    const slots = redoneSlots(c);
+    assert.equal(slots.size, idx.length, `${c}: every re-recorded line has its own slot`);
+    const all = Object.entries(voices[c].lines).flatMap(([e, list]) => list.map((l, k) => ({ l, redone: slots.has(`${e}#${k}`) })));
+    const rest = Math.max(...all.filter((x) => !x.redone).map((x) => x.l.t + x.l.d));
+    const mine = all.filter((x) => x.redone).map((x) => x.l);
+    assert.equal(mine.length, idx.length, c);
+    assert.ok(mine.every((l) => l.t >= rest - 0.05), `${c}: re-recorded lines come after every other line`);
+    mine.forEach((l) => assert.ok(l.d > 0.1 && l.d < 4.5, `${c} "${l.text}": ${l.d} s`));
+    idx.forEach((j) => assert.ok(SCRIPTS[c].lines[j], `${c} script line ${j}`));
+    assert.ok(EL_VOICES[c], `${c} has an ElevenLabs voice`);
   }
 });
 
@@ -1457,6 +1482,12 @@ test('steep faces with the recorded lines: a friend calls the scrape and cheers 
   const fall = run(ch, 6, state).filter((l) => l.character !== 'rootbeer');
   assert.equal(fall[0].event, 'steepFall', 'a tail fall: the steep line, not the ordinary one');
   assert.ok(['howlau', 'gent'].includes(fall[0].character));
+  // turned in a quick stop's slam (cause 'tail', physics.js QS_LOCK): no steep face, so the ordinary line, not steepFall
+  const slamCh = new Chatter(lines(), 5);
+  run(slamCh, 1, state);
+  slamCh.event({ type: 'crash', who: 'player', cause: 'tail', slam: true });
+  assert.ok(!slamCh.steepAfter, 'a slam fall waits for no steep line');
+  assert.ok(!run(slamCh, 12, state).some((l) => l.event === 'steepFall'), 'never steepFall');
 
   // solo: nobody to call the scrape or cheer, only the player's own drop-in shout
   const solo = riding({ player: 'rootbeer', friends: [], dist: [], down: [] });

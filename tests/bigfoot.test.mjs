@@ -38,7 +38,10 @@ test('every other animal is where it was: Bigfoot is not in faunaBetween (skills
   assert.equal(list.length, 382);
   // (acc7eff4d1160daa since hill 13 took the owner's numbers, 2026-12-10: its shorter face moves the meander's end, and the two
   // animals beside it at z 6836 and 6842 by 4 to 11 cm; every other one as it was. Before: 911c9a40c4d0983c)
-  assert.equal(createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16), 'f0fff73031706e42');
+  // (472da7288aeb59bc since the shore bends, 2026-12-12: four turkeys and a hawk by the first lake, a fox by the second and
+  // three deer by the fourth follow the bent shore (2 to 19 m), and a bear's cell picks a spot at z 3749 instead of 28700;
+  // still 382, every animal away from the great lakes as it was. Before: f0fff73031706e42)
+  assert.equal(createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16), '472da7288aeb59bc');
   assert.ok(!list.some((a) => a.species === 'bigfoot'));
   assert.ok(!('bigfoot' in SPECIES), 'kept out of SPECIES: the tests that meet every species there would want him on every ride');
 });

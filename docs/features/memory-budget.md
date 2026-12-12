@@ -3,7 +3,8 @@
 The owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then
 discarded from memory should always be a rule right?" (the rule is in `docs/rules.md`, "Stream, use, drop").
 This is the audit that rule asks for: everything resident, its size on a phone, when it arrives, whether a
-frame needs it, and a ranked list of what to change. **Nothing here is changed yet; it is a plan.**
+frame needs it, and a ranked list of what to change. **A, B and D are built (2026-12-12, "Memory wins" below), with the
+`webglcontextrestored` hook; the rest is still a plan.**
 Voices are out of scope (another helper is streaming them); they are listed only so the totals are honest.
 
 ## How the numbers were made
@@ -94,13 +95,13 @@ would also fix the terrain. Until that exists, the choice is "a blank tile or te
 
 | Rank | Change | Saves | Risk | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | **A. Close the characters' `ImageBitmap`s after their first upload** (`texture.onUpdate`, in `parseSkin`). | **~76 MB** (3 worn) | low | No look change, no hitch (`close()` is cheap). The kept file bytes (row 10) are the rebuild source after a context loss. Only helps where GLTFLoader uses bitmaps (not Safari under 17). Needs a re-draw check after `webglcontextrestored` (rebuild worn skins from `riderFiles`). |
-| 2 | **B. Free the sign atlas canvas after upload** (`onUpdate`: `cv.width = cv.height = 1`; repaint on context restore, `paintAtlas` is pure code). Optional B2: `SCALE` 2 to 1.5, or drop the top mip. | **33 MB**; B2 another 19 to 33 GPU | B low; B2 low-medium (lettering a little softer only at point-blank range: the base mip is only sampled when a panel is over 512 screen px tall) | The atlas is mostly sampled at mip 1 and below on a 585 px-tall buffer. B2 is the owner's call after a phone-preset screenshot (`tools/shot.cjs`). |
+| 1 | **(done 2026-12-12)** **A. Close the characters' `ImageBitmap`s after their first upload** (`texture.onUpdate`, in `parseSkin`). | **~76 MB** (3 worn) | low | No look change, no hitch (`close()` is cheap). The kept file bytes (row 10) are the rebuild source after a context loss. Only helps where GLTFLoader uses bitmaps (not Safari under 17). Needs a re-draw check after `webglcontextrestored` (rebuild worn skins from `riderFiles`). |
+| 2 | **(B done 2026-12-12)** **B. Free the sign atlas canvas after upload** (`onUpdate`: `cv.width = cv.height = 1`; repaint on context restore, `paintAtlas` is pure code). Optional B2: `SCALE` 2 to 1.5, or drop the top mip. | **33 MB**; B2 another 19 to 33 GPU | B low; B2 low-medium (lettering a little softer only at point-blank range: the base mip is only sampled when a panel is over 512 screen px tall) | The atlas is mostly sampled at mip 1 and below on a 585 px-tall buffer. B2 is the owner's call after a phone-preset screenshot (`tools/shot.cjs`). |
 | 3 | **C1. GPU-compressed ground textures** (KTX2 / Basis, ASTC 4x4 on phones, BC7 on desktop, RGBA fallback). | **~84 MB** (111.8 to ~28; ASTC 6x6 would save ~100) | medium-high | The biggest single GPU item, and close to A in value but with far more risk and work. `docs/threejs.md` already notes it ("needs an encoder in the asset pipeline. Not done"); no `toktx` / `basisu` here. Hazards: the colour map's **alpha carries the height** that the layer blend reads (compression noise there shows as seams), normal xy in the nrm map, sizes must be multiples of 4 (they are), transcode time at boot (blocks the title screen; measure). Own task with before/after screenshots at the phone preset, day and sunset. |
 | 3b | **C2. Use `ground/lite` (1024 px) on a touch phone even at High.** | **~67 MB** (111.8 to 44.7) | medium (a look change) | Only the needles and trail layers change (2048 to 1024 px): their density halves, 853 to 427 texels a metre at the 2.4 m and 2.3 m repeats; grass and leaves are 1024 already. The owner chose High and "much better graphics" is a standing goal, so this is only a fallback if C1 is too costly; do not do it unasked. |
 | 4 | **C3. Load file textures as bitmaps and close them after upload**, instead of `TextureLoader`'s `HTMLImageElement`: one helper (`fetch` + `createImageBitmap`, `onUpdate` closes), used for ground, trees (ez-tree loads its own: needs a loader override or a post-pass), props, cards. | **0 to ~205 MB** | medium | **Measure first**: browsers may already purge decoded `<img>` surfaces after upload, in which case the saving is near 0 and the change only adds context-loss risk. Check Safari's Memory timeline on the phone with the ground textures in and out. If the decode copies are real this overtakes A and C1 in value. |
 | 5 | **E. Tighten terrain tile eviction**: evict at about `wanted + 120` down to `wanted + 40`, not at 700 down to `wanted + 250`. | **~18 to 25 MB** (mean 38 to ~16) | low-medium | A tile rebuilds from `groundHeight` at about 1 ms and one a frame, already budgeted; the cost appears only when riding back (the `switch` stance, a friend left behind) over ground that was dropped. Test: ride 400 m, turn round, look for build lag in `tools/cpuframe.cjs`. |
-| 6 | **D. Free the tree prototypes' JS copies after upload** (`attribute.onUpload(freeArray)` as `terrain.js` does; the LOD1 trunk shares its attributes with LOD0, so each attribute is freed once). | **~14.7 MB** | low | Nothing reads those arrays after boot (grepped all of `src/`, `editor/`, `tools/`, `tests/`: `forest.js` builds meshes from the geometries and bakes the atlas once; `tools/gpucost.cjs` reads only `.count`, which survives). Same context-loss caveat; the trees cannot be re-grown cheaply, so after a restore they would need a regrow (hundreds of ms on a phone) or a reload. |
+| 6 | **(done 2026-12-12)** **D. Free the tree prototypes' JS copies after upload** (`attribute.onUpload(freeArray)` as `terrain.js` does; the LOD1 trunk shares its attributes with LOD0, so each attribute is freed once). | **~14.7 MB** | low | Nothing reads those arrays after boot (grepped all of `src/`, `editor/`, `tools/`, `tests/`: `forest.js` builds meshes from the geometries and bakes the atlas once; `tools/gpucost.cjs` reads only `.count`, which survives). Same context-loss caveat; the trees cannot be re-grown cheaply, so after a restore they would need a regrow (hundreds of ms on a phone) or a reload. |
 | 7 | **C5. Tree bark roughness maps (3 x 1024 px) to 128 px or a constant** (a pre-made small file swapped in through the existing `vite.config.js` alias for `blank.jpg`, built with `sharp`). Option: bark normal maps to 512 px (12.6 MB). | **~16.5 MB** (+12.6) | low (roughness is 1.0 times a map that varies little; the normal to 512 is a visible-at-the-trunk change) | One shader program either way. Leaves (22.4 MB) at 512 px would save 16.8 but soften every leaf card: not recommended without screenshots. |
 | 8 | **C6. Plants' textures to 512 px**: fern and grass_medium pairs (4 files, reach 56 and 34 m). | **16.8 MB** | low-medium (look) | All 14 props maps to 512 would save 58.7 MB but the rocks and stumps are what a bonk is aimed at, seen from a metre: keep those at 1024. They already arrive after the title screen. |
 | 9 | **G. Drop the impostor bake's depth buffer**: bake into the render target, copy its colour into a depth-less target (`copyTextureToTexture`), dispose the bake target. | **10.5 MB** | low-medium | Boot-only code (never during a ride), but an extra mip generation and a changed atlas texture object: compare the far forest before and after (`tools/popmeter.cjs`, `shotset.cjs`). |
@@ -119,6 +120,72 @@ the shadow map. These are knobs, not "stream, use, drop".
 2. **Measure C3 on the phone** (is the decoded-image copy real? 0 to 205 MB). It decides whether C3 or C1
    (84 MB, a real project) is next; E (~20 MB, easy) can go in between.
 3. **C1** as its own project, with the encoder in `tools/` and screenshots; then C5, C6 and G as they are met.
+
+## Memory wins (built 2026-12-12: A, B, D and the restore hook)
+
+The owner, 2026-12-03: "Let's wait to do the memory wins as a seperate build so we can test it and know if it is causing
+issues. But I do want to do them eventually." Built as one separate, revertable change; **`?memwins=0` turns all of it off**
+(`MEMWINS` in `src/memwins.js` is the default; the build line says `memwins` when on). `tests/memwins.test.mjs`.
+
+- **A. Characters' bitmaps** (`rider/skin.js` `armSkin`): each texture's `onUpdate` reports its upload; once every texture
+  sharing a picture (a `Source`: GLTFLoader can clone textures over one bitmap) is on the GPU, the `ImageBitmap` is closed
+  (`memwins.js` `releaseAfterUpload`). Each Source remembers its glTF texture index. A rider switch is unchanged: a built
+  character keeps its GPU textures, so switching back wears it with no decode; an evicted one is built afresh from the kept
+  file bytes (`riderFiles`, row 10), as before. Pixar characters (no bitmaps) and Low-poly ones (papercraft drops the maps)
+  are untouched.
+- **B. Sign atlas canvas** (`world/signs.js` `atlasTexture`): shrunk to 1 x 1 in place after the upload; `Signs.restore()`
+  paints the same canvas again (`paintAtlas(cv)`). The tutorial field's small atlas keeps its canvas.
+- **D. Grown trees' arrays** (`world/trees.js` `armTreeArrays`, from `Forest`): every attribute and index of the fifteen
+  grown prototypes goes on its first upload (bounding spheres made first). Only grown prototypes (`regrow`): Pixar
+  (`toonTrees`), Low-poly and the mushroom trip's paper trees and giants keep theirs (the trip's are rebuilt per trip
+  anyway); section trees and the tutorial field only add instances. `regrowTreeArrays` grows them again bit for bit
+  (`__tf.memwins.regrowCheck()` with `?memwins=0` compares every array of a second growth: equal).
+- **Restore** (`main.js` `restoreGraphics`; only with memwins on): three's own listeners make the new context and
+  re-upload from CPU copies; ours then refill what has none, before any frame is drawn: terrain tiles dropped and
+  rebuilt (their arrays were already freed on upload before this change, so a restore was broken before too), tree
+  arrays regrown, the impostor atlas baked again (a render target), the sign canvas repainted, the sky's PMREM
+  environment and the Workshop's baked again, a trip's set dropped (the sync frame builds it), and the worn characters
+  decoded again from their kept bytes, one at a time (`rehydrateSkin`; fetched again if the bytes are gone:
+  `riderFile`); built characters not worn whose pictures were closed are dropped from `Built` (a pick builds them
+  again). While the context is down nothing updates, streams, compiles or draws (`frame` returns at once, the
+  Workshop's idle build waits), and a loss during the restore makes the next restore start over. The ride pauses on the loss ("The device reset the graphics: restoring…"), says "Graphics
+  restored · Resume when ready" after. A context lost while loading, or any step that throws, reloads the page.
+
+### Measured (headless Chromium (Playwright's), SwiftShader software GL, 844 x 390, High, Rootbeer with HowLau and Gent, z 300, after 3 forced GCs; 3 runs each, medians)
+
+| What | `?memwins=0` | memwins on | Difference |
+| --- | --- | --- | --- |
+| Bytes let go, counted at the free (`__tf.memwins.state.freed`) | 0 | bitmaps 75.6 MB (38 closed), sign canvas 33.0 MB, tree arrays 13.0 MB = **121.7 MB** | |
+| Those three kinds still held (`__tf.memwins.held()`) | 123.3 MB | 1.7 MB (tree arrays not yet drawn: freed on their first draw) | -121.6 MB |
+| Renderer process PSS (`/proc/<pid>/smaps_rollup`) | 363 MB (331, 363, 369) | 211 MB (188, 211, 216) | **-152 MB** |
+| All browser processes PSS | 1015 MB (988, 1015, 1028) | 870 MB (843, 870, 875) | **-145 MB** |
+| GPU process PSS (SwiftShader keeps "GPU" memory here) | 598 MB | 598 MB | 0 (as expected: nothing on the GPU changes) |
+| `performance.memory.usedJSHeapSize` | 104.0 MB | 89.9 MB | -14.1 MB (the tree arrays; bitmaps and canvases are not on the JS heap) |
+| CDP `Runtime.getHeapUsage` backingStorageSize | 80.9 MB | 67.9 MB | -13.0 MB |
+| `renderer.info.memory` textures / geometries | 117 / 242 | 117 / 242 | none (the GPU copies stay) |
+
+The renderer process falls by more than the 122 MB counted; the extra ~30 MB is unexplained (not measured), and the
+runs vary by ±20 MB, so read it as "about 120 to 150 MB". On a phone the bitmaps and the canvas are the part that counts against the
+tab; Safari before 17 gives GLTFLoader no ImageBitmaps (then A frees nothing). Not measured here: a real phone or GPU,
+Safari, how often a phone actually drops the context.
+
+Restore, measured in the same headless browser (`WEBGL_lose_context`: loseContext, then restoreContext): it comes back,
+no console errors, the ride paused; on a machine under heavy load (load average ~40) the steps took terrain 0 ms, trees
+5.1 s (regrow 2.7 s, atlas bake 2.4 s), signs 0.15 s, environment 0.26 s, Workshop 1.0 s, characters 17 s (glTF parse
+and decode of three riders), the sync frame 1.8 s. SwiftShader and that load make these far slower than a phone's GPU
+and CPU would be; nothing is timed on a phone yet. Also restored with no console error: a ride in a mushroom trip
+(z 2850: the trip's set rebuilt), a rider
+switched away and back before the loss (the closed character worn again from its GPU copy, no decode) and after it (a
+new one built, the decoded-again one worn), and with the render loop running (no `?frames`): the ride stepped
+while the context was down, and a second loss while the characters were decoding (the second restore did it all, no
+page error). One browser alone, less load: the whole restore took 12.3 s (trees 2.8 s, characters 8.4 s, the sync
+frame 1.0 s). The same free-camera view before the loss and after the restore (`t.view`, read from the canvas) shows
+the same ground, trees, far forest, sign and textured riders; the pixel difference (mean 21/255) is the rider's paused
+stance, a friend that moved and 12 s of wind sway, not a missing texture. Every rider picked once in turn: each one's
+bitmaps closed (190 MB let go over the eight; 0 held each time). Only the default (Original) style is verified (the owner, 2026-12-12: the
+other styles are undecided). A restore can log harmless "delete: object does not belong to this context"
+warnings (WebGL warnings, not errors: things made before the loss, such as a trip's old set or a dropped character, are
+disposed after it, and three's old listeners ask the new context to delete objects it never had).
 
 ## What cannot be streamed, and why
 

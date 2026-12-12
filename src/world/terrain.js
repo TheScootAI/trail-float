@@ -599,6 +599,20 @@ export class Terrain {
     }
   }
 
+  /**
+   * After a lost WebGL context: every tile's arrays went on upload (freeArray), so all tiles go and are built again
+   * (the next update). Not disposed: their buffers died with the old context (a dispose would only ask the new one to
+   * delete objects it never had).
+   */
+  restore() {
+    for (const t of this.tiles.values()) if (t.mesh) this.group.remove(t.mesh);
+    this.tiles.clear();
+    this.visible = [];
+    this.wanted = [];
+    this.pending = [];
+    this.lastX = this.lastZ = Infinity;
+  }
+
   _evict() {
     if (this.tiles.size < 700) return;
     const old = [...this.tiles.entries()].filter(([, t]) => t.lastUsed !== this.frame && t.mesh).sort((a, b) => a[1].lastUsed - b[1].lastUsed);

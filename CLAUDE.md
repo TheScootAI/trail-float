@@ -29,7 +29,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | speed, pushback, TOP / BEST / sound / controls, camera views / camera lag / goofy / step off, quick stop / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `camera-lag.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | characters / motion on a straight / controller, rumble / GPU cost, thinning | `characters.md` / `rider-motion.md` / `controller.md` / `graphics-pass.md` |
 | the trail editor, `?section=` / Learn to ride (`tutorial.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` / `tutorial.md` |
-| side trails / Stoke: points, odometer, finds | `side-trails.md` / `stoke.md` |
+| side trails / Stoke: points, odometer, finds / decisions | `side-trails.md` / `stoke.md` / `decisions.md` |
 
 **Open to-do from the owner: `docs/next.md`**. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
 
@@ -58,7 +58,8 @@ The owner's rule for every session and repo: use subagents as much as possible, 
   - **Bolt, Ranger and Pixie** ("Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs`. Pixie has her own hair ("Pixie is just a clone of Michelle. She needs a different hair style": a spiky violet pixie cut). A character with no `voices.json` entry is silent. `characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's, from a photo ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`; plate "59", left thigh).  `characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** ("When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).
-  - Sticks (gamepad and the touch sticks, one mapping, `Input._sticks()`): left up/down = speed, right left/right = steer, **nothing else** (the camera: "nuts"). Jump: Space, A (Cross), R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB; on touch a button (right edge; with Look, Stop, Taunt: "how do i look back, stop, taunt, etc?"). Trick: B / Circle, V. Curved steering (`STEER_EXPO`): "a tad too sensitive". Full: `docs/rules.md`.
+  - Sticks (gamepad and the touch sticks, one mapping, `Input._sticks()`): left up/down = speed, right left/right = steer, **nothing else** (the camera: "nuts"). `input.test`. Jump: Space, A (Cross), R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB; on touch a button (right edge; with Look, Stop, Taunt: "how do i look back, stop, taunt, etc?"). Curved steering (`STEER_EXPO`): "a tad too sensitive". Full: `docs/rules.md`.
+  - **No onewheel has a fender** (the owner: "Get rid of the fender on the onewheel. Real riders don't use those"): `folk.js`.
   - **Rail guards are coloured per character** ("have the different riders have different coloured rail guards"): `GUARD_COLORS` (`boardstyle.js`).
   - **The Workshop** ("Add a workshop from main menu where you can customize your board by picking the color of your railguards and bumpers for now. It should be it's own screen with the board up on a workbench in the resting position"): `workshop.md`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
@@ -68,7 +69,7 @@ The owner's rule for every session and repo: use subagents as much as possible, 
   - **Friends, not a race.** Any of the other riders can come along (`MAX_FRIENDS` 8) ("we are friends on an adventure ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". `friends.md`.
 - **How steep is "steep"**: +18 m over 30 m (about 107% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); no mountain-grade defaults. `editor.md`.
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). Default **High** everywhere ("default to high quality not low", 2026-11-29): `pickQuality`, `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite removed ("ultra lite is still unplayable.  So no need for it."). The title fits that height; for performance ask for the FPS readout (the owner: "The fos always says 30 when i turn it on in the game.  And it is not true": `fpsmeter.js`). Full: `docs/rules.md`.
-- **The HUD scales on big screens** (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."): `--hud-scale` (`index.html`), phones unchanged; new HUD sizes are `calc(N px * var(--hud-scale))`. `tests/hud.test.mjs`; `hud-scale.md`.
+- **The HUD scales on big screens** (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."): `--hud-scale` (`index.html`); launch page, menus `--ui-scale` (`menu.md`). `hud-scale.md`.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"): keep all three fixes (`sound.md`). "the voices need to be louder": `VOICE_RMS` / `VOICE_PEAK`, `DUCK`. "sound is not working from the start, i have to go in and adjust the sound to get it to work": `sound.start()` on the first tap. "the sound is gone until i touch the screen again": pause only mutes. No on / off toggle; "Need a volume slider in settings.": `volume.js`. Wind muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0). Full: `docs/rules.md`.
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard on the ears": `GRIT_LEVEL` 0.12. `sound.md`.
 - **Bridge planks** ("a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()`; `sound.md`.
@@ -77,7 +78,6 @@ The owner's rule for every session and repo: use subagents as much as possible, 
 - **Control modes** ("add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood ("Default a new game to Redwood controls"), a saved pick wins. The **speed picker** ("For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood: `REDWOOD_MAX` 25 mph (`vCap`). Gentler steering ("Also maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree."): reverted ("That steering change to redwood makes it to hard to turn.  Revert it"): `REDWOOD_STEER` 1. Slow turns ("When under 10mph it turns way to sharply"): `lowTurn`, player only, `physics.js`. Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `redwood.test`; `controls.md`.
 - **Pause / back to the menu** ("how can I get back to home screen/settings?"). P, Esc, gamepad Start, `#pauseBtn`.
 - **Goofy riders** ("have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js`; `goofy.md`.
-- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
 - "Much better graphics" is a standing goal. Scanned assets beat procedural ones (`add-scanned-asset`). Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
 ## Verifying changes
@@ -113,7 +113,7 @@ src/
   styles.js  art styles registry
   toon/
     kit.js trees.js props.js character.js  Cartoon, Pixar
-  downloads.js adapt.js  loading; load shedding
+  downloads.js adapt.js memwins.js  loading; load shedding; memory wins
   util.js  math, noise, CellCache
   world/
     land.js  THE world (pure)
@@ -147,15 +147,13 @@ src/
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan,destplan}.js`.
+**Headless-testable core** (no three.js, no DOM): `docs/rules.md` "Moved (decisions)".
 
-**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+**One world function**: `docs/rules.md`.
 
 **Places** (`placeAt`, `PLACE_ORDER`) every 520 m: numbers everything reads (past `WADE_DEPTH`: a wipe-out, `water`). Rules (`docs/rules.md`):
 - Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
 - **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.
-
-**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`physics.test`).
 
@@ -188,7 +186,7 @@ Details: `sidewinder.md`.
 Details: `great-lakes.md`.
 
 ### Straights
-(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots, bends. `land.js` "Straights", "Shore bends"; `straights.test`.
 Details: `straights.md` (rules there).
 
 ### Warning signs and tutorial signs
@@ -218,7 +216,6 @@ Details: `steep-drops.md`.
 
 ### Long steeps and rut sections
 (the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines."; then "The rutty section looks good, but that is where if I go into the rut that should cause me to fall.") `land.js`, `physics.js` "Ruts", `world/ruts.js`; `longsteep.test`, `ruts.test`.
-Must not break: see `long-steeps.md`; friends never bail.
 Details: `long-steeps.md`.
 
 ### Tail drag
@@ -283,6 +280,7 @@ Catch phrase: "rootbeer seems to always say his line at the start.  Want to make
 Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`. Sprites up to 3 MB ("Voice caps can always be raised.").
 Must not break: as `docs/rules.md` "Moved (skillbail)" lists; the rut song (`rutsong`) at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), the PLAYER's Rootbeer only.
 Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` (`bart.test`; rules in `docs/rules.md`).
+Gummy bears out (2026-12-05: "Change that gummy bears line it sounds to childish. Need something more for the dude onewheelers"): burritos.
 Conversations (`CONVOS`, 59): `voices.md`.
 Details: `voices.md`; recording log `docs/voices.md`.
 
@@ -305,7 +303,7 @@ Details: `menu.md`.
 
 ### Start at (checkpoints)
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
-Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`), never a mushroom field ("you should never start there.").
+Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`), never a mushroom field ("you should never start there."). Then "Should picking the mushroom checkpoint by hand stay allowed? - Yes".
 Details: `checkpoints.md`.
 
 ### Brush runs
@@ -321,7 +319,6 @@ Then: "and add more trail splits and have one side have a skills obsticle like t
 Then: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides of the boulder sections so you can't just go around them. This is coming along nice!"
 Then: "couple more boulders in the trail in the boulder section.  You built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out from the trail so it is not easy to just go around all the boulders."; "i hit a boulder and just bounced off of it.  Was like 9mph" (`CRASH_ROCK` 2.4 m/s); "make the rock boulder sections twice as long, they are great".
 Then: "And loosening the garden spacing still feels like it would help" (80 to 146 m).
-Must not break: nothing drags.
 Details: `slowareas.md`.
 
 ### The ambulance
@@ -335,6 +332,7 @@ Details: `health.md`.
 
 ### Art styles and the launch page
 (the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js`, `index.html` `#launch`, `styles.test`.
+Then "just to be clear, we only need to worry about the default art style for any changes right now. I am still undecided what to do with the other art styles right now so no need to be testing for those.": Original only.
 Details: `art-styles-plan.md`.
 
 ### Cartoon, Pixar, Low-poly (art styles)
@@ -352,7 +350,7 @@ Details: `headlight.md`.
 
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.
-Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.". Then "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making the front food slam down.": the trailing end and foot (`StepOff.end`).
+Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.". Then "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making the front food slam down.": the trailing end and foot (`StepOff.end`). Then "Should the quick-stop slam lock steering? - Yes": `QS_LOCK`.
 Details: `step-off.md`.
 
 ### Time of day
@@ -424,6 +422,7 @@ Then "When I said Mushroom fild I meant ALL Mushrooms.  Like a field of mushroom
 Then "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful and trippy.": `terrain.js`, `tripFlowers`.
 Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`; then "And it needs like 10x the animals running along with us.": a herd (`tripfauna.test`).
 Then "Now that is trippy!  Ok, 1. It was too long.  It should be about 1/3 the length.  2. The ground should be those trippy colors through the whole thing until you get through it.  I like how the trees came back to \"normal\" first and then the ground gradually did.  The giant mushroom areas are fantastic.   What if the trail was a rainbow?": `treadRainbow`.
+Then "Should Cartoon and Pixar also turn Low-poly in the mushroom grove? - No": `!ART`.
 Details: `mushroom-trip.md`.
 
 ### Body varial
@@ -431,13 +430,14 @@ Details: `mushroom-trip.md`.
 Details: `body-varial.md`.
 
 ### Side trails
-(the owner: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust") Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`). `world/sidetrailplan.js`; `sidetrail.test`.
+(the owner: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust") Narrow lines off the main trail; the test: z 872 to 1024. `world/sidetrailplan.js`; `sidetrail.test`.
 Then "for the side trail the trail is good, but there is no reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force you to stay on it.": `edgesOf`, `BANK`.
-Destinations (2026-12-12: "so if there are reasons to take sidetrails to get the bonus items then you can add them anywhere.  they should be pretty long to get to the reward.  Be fun to take a side trail down to a pond with a bunch of flowers and animals around it and get a new rail guard color.  Things like that.   Maybe another one is taking a long trail into the forrest to find a kids camp of a bunch of cabins, a lake etc.   Another one ends in a weird scene.  One ends at a cave where big foot lives.  One with the bear. etc.  Can have some fun with these!"): five: pond, kids camp, stone circle, Bigfoot's cave, bear; a find each, +200. `destplan.js`, `destinations.js`; `destinations.test`.
+Destinations (2026-12-12: "so if there are reasons to take sidetrails to get the bonus items then you can add them anywhere.  they should be pretty long to get to the reward.  Be fun to take a side trail down to a pond with a bunch of flowers and animals around it and get a new rail guard color.  Things like that.   Maybe another one is taking a long trail into the forrest to find a kids camp of a bunch of cabins, a lake etc.   Another one ends in a weird scene.  One ends at a cave where big foot lives.  One with the bear. etc.  Can have some fun with these!"): pond, kids camp, stone circle, Bigfoot's cave, bear; a find each, +200. `destplan.js`, `destinations.js`; `destinations.test`.
 Details: `side-trails.md`.
 
 ### Stoke: points, odometer, finds
 (the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end") Points, odometer, finds that unlock Workshop colours. `src/stoke.js`, `world/finds.js` (the table, `addFinds`), `findmeshes.js`; `stoke.test`, `finds.test`.
+Then "Should a fall ever cost points? - Yes": `fallCost`. "The points should be up under the mph so you know they are happening.": `#pts`.
 Details: `stoke.md`.
 
 ## Gotchas learned the hard way
@@ -446,4 +446,5 @@ Details: `stoke.md`.
 - **Load order is a feature.** Tree photos, ground textures and **the characters** block the title screen (the owner: "the characters need to all
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `rider-loading.md`, `docs/gotchas.md`.
+- **Memory wins** (the owner: "Let's wait to do the memory wins as a seperate build so we can test it and know if it is causing issues. But I do want to do them eventually."): CPU copies freed after upload, a lost WebGL context refilled. `memory-budget.md`.
 - **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.

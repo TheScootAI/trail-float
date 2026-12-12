@@ -18,7 +18,11 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
   the arc (the stretch that keeps turning one way) turns 113 to 122 degrees and is 171 to 257 m
   of trail; its tightest point is 43 to 65 m radius depending on the lake (74 to 86 m by design;
   the line it is added to bends too); the tread follows the shore 7 to 12 m from the water for
-  223 to 300 m with the lake on the inside all the way. The first (s0 3640): 115 degrees, 249 m,
+  223 to 300 m with the lake on the inside all the way. (Those were the numbers before the shore
+  bends, 2026-12-12: now the arc turns 113 to 122 degrees over 171 to 212 m, and either side of it
+  an S on the leg and a tightened bend back, 21.6 to 24.9 m at the tightest, so the ride has no
+  250 m without a bend under 30 m; the shore within 14 m for 249 to 321 m; the lakes 8.4 to 9.0 ha,
+  their banks 14 m further out so the water follows the S. `straights.md`, "The bends".) The first (s0 3640): 115 degrees, 249 m,
   60 m radius at the tightest, 223 m along the shore, 7.7 ha, swinging out 135 m to the -x side;
   625 m of trail in its 500 m of z. (The test's bounds are a little wider than these.) It reads
   as riding round the end of a big lake, not as a lap of it.
@@ -29,10 +33,11 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
   cubic joining them at both ends (position and slope), its short wiggles are ironed out inside
   ±150 as on a mountain, and the detour is a bulge added to that line: a table (`g.X`, `g.D`,
   0.5 m) made by integrating a curvature profile along the trail (entry bend, leg, main arc,
-  leg, exit bend, each eased into the next over `GL_RAMP` 30 m), read with a cubic so `trailDX`
+  leg, exit bend, each eased into the next over `GL_RAMP` 30 m; since the shore bends one table
+  each side, `g.sides`, with an S on the leg and the exit bend at 23 to 28 m), read with a cubic so `trailDX`
   is the exact slope of `trailX`. Per lake (seeded): side, arc radius, leg angle and length,
   lake length and width, island. Plain `nearestTrail` holds there (worst 0.1 m within 8 m).
-  No bend is sharp enough for a sign; `wanderOnly` still calls it wander, which the minimum
+  No bend is sharp enough for a sign (the shore bends included: none under 20 m) and none in the bulge has a berm; `wanderOnly` still calls it wander, which the minimum
   radius test keeps true, so riders do not slow.
 - **The shore** is laid out in world space about `(xc, s0)` (`u` across the route, + toward the
   bulge; `v` along it): the trail's own line moved `GL_GAP` 7 m (to 11.5, wavering) to the

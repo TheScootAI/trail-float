@@ -46,6 +46,20 @@
       @media (min-width: 1250px) and (min-height: 1250px) { :root { --hud-scale: 2.15; } }
       @media (min-width: 1440px) and (min-height: 1440px) { :root { --hud-scale: 2.35; } }
       @media (min-width: 1700px) and (min-height: 1700px) { :root { --hud-scale: 2.5; } }
+      /* The launch page and the title-screen menus on a big screen (the owner, on a TV: "The text in the top left does not scale with screen size.  I am testing on my tv"):
+         `zoom` on each overlay. --ui-scale steps with the SHORT side of the viewport so the menu always has the room of a roughly 620 px high screen to lay out in:
+         1 up to 700 px (every phone and a small tablet: nothing changes there), then about short side / 620. Media queries
+         read the real viewport, so these steps never get ahead of the phone layouts' own height tiers. docs/features/menu.md, "Big screens". */
+      :root { --ui-scale: 1; }
+      @media (min-width: 700px) and (min-height: 700px) { :root { --ui-scale: 1.1; } }
+      @media (min-width: 800px) and (min-height: 800px) { :root { --ui-scale: 1.3; } }
+      @media (min-width: 900px) and (min-height: 900px) { :root { --ui-scale: 1.45; } }
+      @media (min-width: 1000px) and (min-height: 1000px) { :root { --ui-scale: 1.6; } }
+      @media (min-width: 1100px) and (min-height: 1100px) { :root { --ui-scale: 1.75; } }
+      @media (min-width: 1250px) and (min-height: 1250px) { :root { --ui-scale: 2; } }
+      @media (min-width: 1440px) and (min-height: 1440px) { :root { --ui-scale: 2.3; } }
+      @media (min-width: 1700px) and (min-height: 1700px) { :root { --ui-scale: 2.8; } }
+      #launch, #menu, #times, #rideOver { zoom: var(--ui-scale); }
       :root { --hud-ox: calc((var(--hud-scale) - 1) * 2vw); --hud-oy: calc((var(--hud-scale) - 1) * 2vh); }
       #hud { --spd: calc(clamp(54px, 9vw, 92px) * (1 + (var(--hud-scale) - 1) * 0.4)); } /* (the big digits take 0.4 of the scale: the owner, on a TV, "The mph graphic is too big on my tv now") */
       .speed { position: absolute; left: 50%; transform: translateX(-50%); top: max(calc(14px * var(--hud-scale)), var(--hud-oy), env(safe-area-inset-top)); white-space: nowrap; text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
@@ -85,7 +99,23 @@
         .hp.hpHit .hpbar i { transition: width 0.3s ease-out; }
       }
       .meta .brk { display: none; }
-      #pts { color: var(--accent); font-weight: 650; white-space: nowrap; } /* this ride's points (stoke.js; docs/features/stoke.md): beside the distance */
+      /* this ride's points (stoke.js; docs/features/stoke.md), right under the speed (the owner: "The points should be up under the mph so you know they are happening."): a pop when they rise, a red dip when a fall takes some; the change beside them (#ptsAdd, hud.pointsDelta) */
+      .speed .ptsrow { position: relative; height: calc(17px * var(--hud-scale)); margin-top: calc(1px * var(--hud-scale)); line-height: calc(17px * var(--hud-scale)); }
+      .speed #pts { display: inline-block; font-size: calc(14px * var(--hud-scale)); font-weight: 650; letter-spacing: 0.06em; line-height: inherit; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 0 3px rgba(0, 0, 0, 0.75), 0 1px 10px rgba(0, 0, 0, 0.6); transform-origin: 50% 60%; }
+      .speed #pts[hidden] { display: none; }
+      .speed #ptsAdd { position: absolute; left: 100%; top: 0; margin-left: calc(8px * var(--hud-scale)); font-size: calc(12px * var(--hud-scale)); font-style: normal; font-weight: 650; letter-spacing: 0.06em; color: var(--ink); white-space: nowrap; text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 8px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.35s; pointer-events: none; }
+      .speed .ptsrow:has(#pts[hidden]) #ptsAdd { display: none; }
+      .speed #ptsAdd.on { opacity: 1; transition: opacity 0.08s; }
+      .speed #ptsAdd.bad { color: #ff7a6b; }
+      .speed #pts.tick { animation: tf-pts-tick 0.22s ease-out; }
+      .speed #pts.pop { animation: tf-pts-pop 0.42s cubic-bezier(0.2, 1.6, 0.4, 1); }
+      .speed #pts.drop { animation: tf-pts-drop 0.7s ease-out; }
+      @keyframes tf-pts-tick { 40% { transform: scale(1.1); } }
+      @keyframes tf-pts-pop { 35% { transform: scale(1.4); filter: brightness(1.35); } }
+      @keyframes tf-pts-drop { 15% { transform: translateY(calc(3px * var(--hud-scale))) scale(1.15); color: #ff7a6b; } 60% { color: #ff7a6b; } }
+      @media (prefers-reduced-motion: reduce) { .speed #pts.tick, .speed #pts.pop { animation: tf-pts-glow 0.4s; } .speed #pts.drop { animation: tf-pts-red 0.7s; } }
+      @keyframes tf-pts-glow { 30% { filter: brightness(1.4); } }
+      @keyframes tf-pts-red { 20%, 60% { color: #ff7a6b; } }
       @media (max-height: 480px) and (orientation: landscape) { #hud { --spd: clamp(48px, 7.6vw, 66px); } .meta { margin-top: 4px; row-gap: 1px; } }
       @media (orientation: portrait) {
         .meta .brk { display: block; flex-basis: 100%; height: 0; order: 1; }
@@ -124,6 +154,9 @@
       /* a spoken line's subtitle: a sentence, so it wraps and keeps its case; narrow enough to clear the timer and stats top left on a phone, and below the speed (top centre) */
       #air.say { white-space: normal; width: max-content; max-width: min(50vw, calc(460px * var(--hud-scale))); text-align: center; text-transform: none; letter-spacing: 0.02em; font-size: calc(16px * var(--hud-scale)); font-weight: 600; line-height: 1.3; }
       @media (orientation: portrait) { #warn { top: calc(120px * var(--hud-scale)); } #air { top: calc(164px * var(--hud-scale)); } } /* held upright the timer and stats take the left of the top rows: warnings and subtitles start under them */
+      /* (held sideways the warn line and the toasts move down by the points' row while it shows; held upright the row goes under the top-left stats, which reach under the speed there, and the warn line is lower already) */
+      @media (orientation: landscape) { #hud:has(.speed #pts:not([hidden])) #warn { top: calc(var(--spd) * 0.9 + calc(44px * var(--hud-scale))); } #hud:has(.speed #pts:not([hidden])) #air { top: calc(var(--spd) * 0.9 + calc(86px * var(--hud-scale))); } }
+      @media (orientation: portrait) { .speed .ptsrow { margin-top: calc(36px * var(--hud-scale)); } }
       /* touch only: on the right edge, a little below the middle of the screen (the owner asked for it there) */
       #jumpBtn { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 58%; width: 84px; height: 84px; margin-top: -42px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       #jumpBtn.down { background: var(--accent); color: #1a1408; border-color: transparent; }
@@ -551,14 +584,13 @@
       <div id="fps"></div>
       <div id="warn"></div>
       <div id="air"></div>
-      <div class="speed"><b id="spd">0</b><span id="unit">mph</span></div>
+      <div class="speed"><b id="spd">0</b><span id="unit">mph</span><div class="ptsrow"><b id="pts" hidden>0 pts</b><em id="ptsAdd"></em></div></div>
       <div class="tl">
         <div id="seg" class="segbox" hidden><b id="segTime"></b><span class="sub"><em id="segName"></em><em id="segBest"></em></span></div>
         <div class="meta">
           <div class="batt"><i id="batt"></i></div>
           <div id="battPct">100%</div>
           <div id="dist">0.00 mi</div>
-          <div id="pts" hidden>0 pts</div>
           <i class="brk"></i>
           <div id="hp" class="hp" aria-label="Health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2 10.6 20C5.4 15.3 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.8-8.6 11.5L12 21.2z"/></svg><div class="hpbar"><i id="hpFill"></i></div><span id="hpPct">100%</span></div>
           <div id="top" class="top"></div>

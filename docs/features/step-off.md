@@ -102,6 +102,11 @@ goes down on the dirt in about a tenth of a second and drags `QS_SCRAPE` 2.4 m/s
 outside the motor's `-A_PEAK`), fading out under 1 m/s. It sets `sim.tailScrape` (so `audio.js` `_scrape`, the dust
 spray, the `scrape` rumble and the camera judder come with it) but never `tailLoad` or `faceScrape`: no HUD "Lean
 forward" line, no tail voices, never a fall by itself. In the air it lifts (`QS_LIFT_RATE`), a crash clears it.
+**It locks the steering** (the owner, 2026-12-12: "Should the quick-stop slam lock steering? - Yes"): while the slam
+is down past `QS_LOCK` 0.5 and the board still rolls (over `QS_END`), the tail drag's turn lock holds (`tail-drag.md`,
+`TAIL_TURN_*`): a little stick turns nothing, a hard one throws the rider (cause 'tail'; the HUD "Tail slammed: no
+turning"). Only the stick does that: the stop itself still never falls. Player only (`tailDrag`), mirrored by
+`travelSign`; a quick stop held at a standstill locks nothing. `tests/stepoff.test.mjs` "the slam locks steering".
 `main.js` draws the board tipped by `qsSlam` to the slope plus the resting angle (`REST`, the bumper on the ground),
 handing over to the step-off's own `offW * REST`; the rider sits a little down and back over it (`rider.js` `QS_SIT`).
 

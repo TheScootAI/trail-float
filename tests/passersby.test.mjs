@@ -552,3 +552,15 @@ test('a group Karen is refused near one already met, allowed far from it, and a 
   assert.equal(lead([KAREN_GAP + 100]), true, 'far enough');
   assert.equal(lead([-100], { karen: true }), true, 'forced: not thinned');
 });
+
+// The owner (2026-11-29): "Get rid of the fender on the onewheel. Real riders don't use those". Passing onewheelers had a
+// fender arc over the tyre (part 4, the pack / frame colour): none now, like the player's and the friends' boards.
+test('a passing onewheeler has no fender: nothing on it is part 4 (the pack / frame colour)', async () => {
+  const { buildFolk } = await import('../src/world/folk.js');
+  const ow = buildFolk().onewheel;
+  const part = ow.geometry.getAttribute('aPart');
+  let high = 0;
+  for (let i = 0; i < part.count; i++) high = Math.max(high, part.getX(i));
+  assert.ok(high < 4, `the highest part on a onewheeler is ${high}`);
+  assert.ok(ow.geometry.index.count / 3 < 1300, 'still the cheap stranger: under 1.3k triangles');
+});

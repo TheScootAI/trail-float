@@ -534,11 +534,7 @@ export class Environment {
     scene.add(this.sky);
 
     // Image based ambient from the sky itself.
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new THREE.Scene();
-    envScene.add(new THREE.Mesh(this.sky.geometry, this.sky.material));
-    scene.environment = pmrem.fromScene(envScene, 0.04, 0.1, 10).texture;
-    pmrem.dispose();
+    this.bakeEnvironment(renderer);
     scene.environmentIntensity = TIME.envIntensity;
 
     this.hemi = new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY);
@@ -639,6 +635,15 @@ export class Environment {
     this._f = new THREE.Vector3();
     this._m.lookAt(sunDir, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0));
     this._mi.copy(this._m).invert();
+  }
+
+  /** The sky's light as an environment map (PMREM: a render target, so baked again after a lost WebGL context). */
+  bakeEnvironment(renderer) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(this.sky.geometry, this.sky.material));
+    this.scene.environment = pmrem.fromScene(envScene, 0.04, 0.1, 10).texture; // (a restore: the old one died with the old context)
+    pmrem.dispose();
   }
 
   /** Keep the shadow frustum centred just ahead of the camera, snapped to texels. */

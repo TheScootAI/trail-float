@@ -181,3 +181,7 @@ From "Trail traffic":
 ```text
 (the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
 ```
+
+## No fender (2026-12-12)
+
+The owner, 2026-11-29: "Get rid of the fender on the onewheel. Real riders don't use those". The player's and the friends' boards (`rider/board.js`) never had one after that; the passing onewheelers' kit (`folk.js` `onewheelKit`) still drew an arc over the tyre as part 4. It is gone (a few dozen fewer triangles a stranger, the colour slot is unused: `traffic.js` `_palette` passes a plain dark fourth colour). `tests/passersby.test.mjs` fails if any part-4 vertex comes back.

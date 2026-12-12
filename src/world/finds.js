@@ -7,13 +7,15 @@
 // one guard and one bumper like 200m into the trail so people see you can find them."
 //
 // One find per locked colour per part (boardstyle.js LOCKABLE: 16 each, 32 in all). Each is laid from a place record the
-// pickers already make (a cabin, a great lake's dock, a boulder garden, a mountain's lookout, a long bridge, the side
-// trail, the start), never by sampling the ground for a spot, so its id and position are fixed: the same every ride, on
-// every device. Nothing of the world moves for them: they are no collider, no ground, no obstacle. Only on the endless
+// pickers already make (a cabin, a great lake's dock, a boulder garden, a trail split, a brush run, a ford, a steep drop,
+// a mountain's lookout, a long bridge, the side trail, the start), never by sampling the ground for a spot, so its id and
+// position are fixed: the same every ride, on every device. The owner: "don't put two findables behind the same cabin.
+// Want to spread things out more": one find a cabin, and no two more than a few hundred metres apart (SPOTS below). Nothing of the world moves for them: they are no collider, no ground, no obstacle. Only on the endless
 // trail (none on the Sidewinder course, in the tutorial's field or a trail-editor section, nor in a mushroom trip).
 
-import { baseTrailX, baseTrailDX, trailCabins, trailGreatLakes, trailLongBridges, placeAt, trailObstacles, tutorialSigns, getCourse, tutorialField } from './land.js';
-import { trailBoulders } from './slowplan.js';
+import { baseTrailX, baseTrailDX, trailCabins, trailGreatLakes, trailLongBridges, trailSteepDrops, placeAt, trailObstacles, tutorialSigns, getCourse, tutorialField } from './land.js';
+import { trailBoulders, trailSplits, trailFords } from './slowplan.js';
+import { trailBrush } from './brushplan.js';
 import { trailSideTrails, sidePoint, sideObstacles, sideDrops, sideDestFinds } from './sidetrailplan.js';
 import { trailTrips } from './tripplan.js';
 import { PALETTE } from '../boardstyle.js';
@@ -27,6 +29,11 @@ const HINTS = {
   cabin: 'Behind a cabin',
   lake: "By a great lake's dock",
   boulders: 'After a boulder garden',
+  gardenpre: 'Before a boulder garden',
+  splitpre: 'Before a trail split',
+  steep: 'At the foot of a steep drop',
+  brush: 'After a run of tall brush',
+  ford: 'Past a stream ford',
   lookout: 'At a mountain lookout',
   bridge: 'By a long bridge',
 };
@@ -34,51 +41,55 @@ export const findHint = (kind) => HINTS[kind] || 'Out on the trail';
 
 // [kind, which, part, colour name, z]: `which` names the anchor (see anchor() below); z is about where it lies (the find is
 // laid out from its anchor only when the board comes within LAY_AHEAD of that: no picker runs ahead of the ride for it).
-// The two at the start come first.
+// The two at the start come first, then the side trail's five, then 25 along the main trail, 900 m apart on average and
+// never under 470 m, one per cabin, the kinds mixed (never the same twice running), bumper and guard alternating.
 const SPOTS = [
   ['start', 0, 'rail', 'Orange', 190],
   ['start', 1, 'bumper', 'Lime', 196],
-  ['side', 0, 'rail', 'Teal', 915],
-  ['side', 1, 'bumper', 'Pink', 941],
-  ['side', 2, 'rail', 'Mint', 960],
-  ['side', 3, 'bumper', 'Sky', 999],
+  ['side', 0, 'rail', 'Teal', 889],
+  ['side', 1, 'bumper', 'Pink', 919],
+  ['side', 2, 'rail', 'Mint', 947],
+  ['side', 3, 'bumper', 'Sky', 978],
   ['side', 4, 'rail', 'Purple', 1011],
-  ['lake', 7, 'bumper', 'Blue', 3589],
+  ['steep', 3, 'bumper', 'Coral', 1723],
+  ['lake', 7, 'rail', 'Blue', 3589],
+  ['splitpre', 2, 'bumper', 'Yellow', 4994],
   ['cabin', '11L', 'rail', 'Red', 5714],
-  ['cabin', '11R', 'bumper', 'Coral', 5718],
-  ['lookout', 14, 'rail', 'Yellow', 7276],
-  ['boulders', 4, 'bumper', 'Orange', 8546],
+  ['brush', 1, 'bumper', 'Mint', 6668],
+  ['lookout', 14, 'rail', 'Sky', 7276],
+  ['splitpre', 3, 'bumper', 'Plum', 8088],
   ['cabin', '17L', 'rail', 'Copper', 8829],
-  ['cabin', '17R', 'bumper', 'Teal', 8832],
-  ['lake', 19, 'rail', 'Blue', 9828],
-  ['lookout', 20, 'bumper', 'Yellow', 10398],
-  ['boulders', 5, 'rail', 'Lime', 11816],
-  ['cabin', '23L', 'bumper', 'Purple', 11982],
-  ['cabin', '23R', 'rail', 'Sky', 11978],
-  ['lookout', 26, 'bumper', 'Red', 13523],
-  ['lake', 31, 'bumper', 'Plum', 16074],
-  ['boulders', 8, 'rail', 'Forest', 17950],
-  ['cabin', '35L', 'bumper', 'Mint', 18209],
-  ['cabin', '35R', 'rail', 'Pink', 18213],
-  ['bridge', '36a', 'bumper', 'Copper', 18610],
-  ['bridge', '36b', 'rail', 'Coral', 18830],
-  ['lookout', 38, 'bumper', 'Forest', 19761],
-  ['boulders', 10, 'rail', 'Graphite', 21024],
-  ['cabin', '41L', 'bumper', 'Sand', 21347],
-  ['cabin', '41R', 'rail', 'Plum', 21343],
-  ['lake', 43, 'bumper', 'Graphite', 22310],
-  ['lookout', 44, 'rail', 'Sand', 22877],
+  ['lake', 19, 'bumper', 'Blue', 9828],
+  ['lookout', 20, 'rail', 'Forest', 10398],
+  ['steep', 21, 'bumper', 'Sand', 11076],
+  ['cabin', '23L', 'rail', 'Pink', 11982],
+  ['steep', 24, 'bumper', 'Orange', 12906],
+  ['lookout', 26, 'rail', 'Yellow', 13523],
+  ['ford', 27, 'bumper', 'Graphite', 14080],
+  ['lake', 31, 'rail', 'Plum', 16074],
+  ['splitpre', 8, 'bumper', 'Teal', 17418],
+  ['cabin', '35L', 'rail', 'Graphite', 18209],
+  ['bridge', '36b', 'bumper', 'Red', 18830],
+  ['lookout', 38, 'rail', 'Lime', 19761],
+  ['gardenpre', 10, 'bumper', 'Copper', 20870],
+  ['cabin', '41L', 'rail', 'Sand', 21347],
+  ['lake', 43, 'bumper', 'Purple', 22310],
+  ['lookout', 44, 'rail', 'Coral', 22877],
+  ['steep', 45, 'bumper', 'Forest', 23540],
 ];
 
 const START_AT = [188, 196]; // trail parameter of the two at the start (about 200 m of trail in), slid off rocks and signs
 const START_D = [0.35, -0.35]; // m to the side of the centre line: on the tread, one each side
-const SIDE_AT = [0.22, 0.38, 0.54, 0.7, 0.86]; // share of the side trail's length
+const SIDE_U = [17.5, 55.5, 89, 127.5, 165]; // m along the side trail (187.5 m long): the five as far apart as its rocks and ledges allow (33.5 m at the least)
 const SIDE_D = [0.22, -0.22, 0.22, -0.22, 0.22]; // m off its line: on the tread (its half width is 0.45)
 const CABIN_BACK = 5.2; // m behind a cabin's middle (its back wall is 2.3 m behind; trees keep 8 m off)
 const CABIN_SIDE = 2.2; // m to either side of its middle
 const DOCK_BACK = 1.6; // m back from a dock's foot toward the trail
 const DOCK_ALONG = 1.4; // m along the shore beside it
 const PAST = 4; // m of trail past the end of a boulder garden or a long bridge's ramp
+const BEFORE = 30; // m of trail before the start of a boulder garden's or a split's footprint (its plain lead is that long)
+const FOOT = 5; // m of trail past the bottom of a steep drop (the ground there is level again)
+const FORD_PAST = 8; // m of trail past a ford's riffle
 
 /** The point d m to the +x side of the main trail at parameter s. */
 function onTrail(s, d) {
@@ -92,7 +103,7 @@ function slide(s, ok) {
   return s;
 }
 
-function anchor(kind, which, i) {
+function anchor(kind, which, i, zHint) {
   switch (kind) {
     case 'start': {
       const obs = trailObstacles(100, 320);
@@ -103,11 +114,10 @@ function anchor(kind, which, i) {
     case 'side': {
       const t = trailSideTrails(0, 4000)[0];
       if (!t) return null;
-      const L = t.length;
       const obs = sideObstacles(t.a - 5, t.b + 5);
       const drops = sideDrops(t.a - 5, t.b + 5);
       const p = {};
-      let u = SIDE_AT[which] * L;
+      let u = SIDE_U[which];
       for (let k = 0; k < 60; k++, u += 0.5) {
         sidePoint(t.trail, u, p);
         const clearOb = obs.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 1.6);
@@ -135,10 +145,35 @@ function anchor(kind, which, i) {
       const d = p.dock;
       return { x: d.x - d.ux * DOCK_BACK + d.uz * DOCK_ALONG, z: d.z - d.uz * DOCK_BACK - d.ux * DOCK_ALONG, s: d.s };
     }
-    case 'boulders': {
-      const g = trailBoulders(0, FIND_Z_MAX).find((z) => z.g === which);
+    case 'boulders':
+    case 'gardenpre': {
+      const g = trailBoulders(zHint - 400, zHint + 400).find((z) => z.g === which);
       if (!g) return null;
-      const s = g.b0 + PAST;
+      const s = kind === 'boulders' ? g.b0 + PAST : g.a0 - BEFORE;
+      return { ...onTrail(s, 0), s };
+    }
+    case 'splitpre': {
+      const g = trailSplits(zHint - 400, zHint + 400).find((z) => z.g === which);
+      if (!g) return null;
+      const s = g.a0 - BEFORE;
+      return { ...onTrail(s, 0), s };
+    }
+    case 'steep': {
+      const d = trailSteepDrops(which * 520, (which + 1) * 520).find((q) => q.k === which);
+      if (!d) return null;
+      const s = d.end + FOOT;
+      return { ...onTrail(s, 0), s };
+    }
+    case 'brush': {
+      const b = trailBrush(zHint - 400, zHint + 400).find((q) => q.g === which);
+      if (!b) return null;
+      const s = b.b0 + PAST;
+      return { ...onTrail(s, 0), s };
+    }
+    case 'ford': {
+      const f = trailFords(which * 520 - 100, which * 520 + 100).find((q) => q.k === which);
+      if (!f) return null;
+      const s = f.s0 + f.half + FORD_PAST;
       return { ...onTrail(s, 0), s };
     }
     case 'lookout': {
@@ -230,7 +265,7 @@ export function addFinds(specs) {
 export function lay(f) {
   if (f.laid) return f;
   f.laid = true;
-  const a = anchor(f.kind, f.which, typeof f.which === 'number' ? f.which : f.i);
+  const a = anchor(f.kind, f.which, typeof f.which === 'number' ? f.which : f.i, f.zHint);
   if (!a || trips().some((t) => a.z > t.a0 - 30 && a.z < t.e0 + 30)) {
     f.gone = true; // (never in a mushroom trip: tested, none is)
     return f;

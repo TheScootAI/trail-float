@@ -952,6 +952,8 @@ Original "Must not break" lines moved out of CLAUDE.md word for word:
 
 Must not break: points only go up (a fall costs nothing); player only; finds from place records, none in a trip, tutorial, section, Sidewinder; starters, Rider swatch open.
 
+(Superseded 2026-12-12: the owner answered "Should a fall ever cost points? - Yes": a fall now costs a share of the ride's points, `stoke.js` `fallCost`; `docs/features/stoke.md`, `docs/features/decisions.md`.)
+
 Must not break: pickers read place records, `smoothBase`, curvature only; from 10.7 mph a wall climbed across a groove throws; over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); friends never bail.
 ## Moved (skillend): Must not break lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the owner's "go off the end" quote)
 
@@ -995,4 +997,93 @@ The headless-pure list as it stood before `destplan.js` joined it:
 
 ```text
 **Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+```
+
+## Moved (spreadfinds): Must not break lines from CLAUDE.md Features (verbatim, to make room for the owner's cabin / spread quote)
+
+Also in the matching `docs/features/` pages:
+
+```text
+Must not break: nothing drags.
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
+```
+
+The Stoke entry's request line as it stood before the spread quote was added (the new line in CLAUDE.md is this plus the quote):
+
+```text
+(the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end") Points, odometer, finds that unlock Workshop colours. `src/stoke.js`, `world/finds.js` (the table, `addFinds`), `findmeshes.js`; `stoke.test`, `finds.test`.
+
+## Moved (cleanup): Must not break lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the fender and TV-menu quotes)
+
+From "Long steeps and rut sections" and "Trail traffic" (also in `docs/features/long-steeps.md`, `traffic.md`):
+
+```text
+Must not break: see `long-steeps.md`; friends never bail.
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
+```
+
+CLAUDE.md's HUD-scale entry as it stood before the menu scale was added (verbatim):
+
+```text
+- **The HUD scales on big screens** (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."): `--hud-scale` (`index.html`), phones unchanged; new HUD sizes are `calc(N px * var(--hud-scale))`. `tests/hud.test.mjs`; `hud-scale.md`.
+```
+## Moved (decisions): from CLAUDE.md (2026-12-12, verbatim, to make room for the owner's answers in `docs/features/decisions.md`)
+
+The rule stays in CLAUDE.md ("Rules that keep it working"); its list of files is here, as it stood:
+
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,memwins,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan,destplan}.js`.
+
+Lines of an older CLAUDE.md (016e1e6) that later merges had reworded, kept here word for word for `tools/docs_diff.mjs`:
+
+```text
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to 32. Uphill maybe 28"; the buzz is now 28, see Pushback below): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same). **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.25 times the wall clock (of 1.5: "that is too fast.  I think you did 1.5x from what we had?  try 1.25") (`main.js` `tick`); numbers untouched. `speedscale.test`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved, shown on the build line when not the default; `speed.md`. Feel pass ("I think you should take a pass.  Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.  And then the physics for everything should feel right."): hikers, bikers, animals keep the wall clock, onewheelers the world's; a board in the air and a fall keep the wall clock (`BoardSim.pace`); on the ground the world's. `speed.md` "Feel pass".
+Then "Hitting the skill obstacles from the side should result in a bail.": `SIDE_CRASH`.
+Then "If you go off an obstacle without pressing jump you should fall": `DROP_FALL_H`.
+```
+
+## Moved from CLAUDE.md (2026-12-12, verbatim, to make room)
+
+```text
+**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
+**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+## Moved (shorebends): the Straights entry's second line from CLAUDE.md (2026-12-12, verbatim, before the lake shores were bent)
+
+```text
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
+## Moved (memwins): from CLAUDE.md "Rules that keep it working" (2026-12-12, verbatim, to keep it under 61,440 bytes)
+
+**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+
+**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
+
+As they were before `memwins.js` joined them (CLAUDE.md now lists it in both):
+
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+
+```
+  downloads.js adapt.js  loading; load shedding
+```
+
+
+## Moved (merge memwins)
+
+Moved out of CLAUDE.md word for word (Quick facts):
+
+- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
+
+## Moved (merge destinations into gamefeel 04000a7): from CLAUDE.md (2026-12-12, verbatim, to keep it under 61,440 bytes)
+
+Three "How the owner works" lines as gamefeel had them (CLAUDE.md keeps every quote in a shorter line):
+
+```text
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The title screen must fit that height (`index.html`); for performance ask for the pause menu's FPS readout. **FPS readout** (the owner: "The fos always says 30 when i turn it on in the game.  And it is not true"): raw rAF timestamps (`fpsmeter.js`). `graphics-pass.md`.
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap). Then "the sound is gone until i touch the screen again": pause only mutes. No sound on / off or mute toggle (removed 2026-11-29); "Need a volume slider in settings.": a master volume slider in Settings (`volume.js`). The wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
+```
+
+The Side trails entry's words, before two were cut:
+
+```text
+Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`).
+): five: pond, kids camp, stone circle, Bigfoot's cave, bear; a find each, +200. `destplan.js`, `destinations.js`; `destinations.test`.
 ```

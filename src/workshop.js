@@ -479,7 +479,7 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 #wsView.drag { cursor: grabbing; }
 #wsBack { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); pointer-events: auto; cursor: pointer; font: inherit; font-size: 14px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); background: rgba(16, 12, 9, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 999px; padding: 0 20px; height: 44px; backdrop-filter: blur(8px); }
 #wsHint { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); font-size: 12px; color: var(--dim); letter-spacing: 0.06em; pointer-events: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
-#wsPanel { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); max-height: calc(100% - 20px); width: min(372px, 45vw); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; text-align: left; background: rgba(18, 13, 9, 0.74); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+#wsPanel { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); max-height: calc(100% - 20px); width: min(440px, 52vw); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; text-align: left; background: rgba(18, 13, 9, 0.74); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
 #wsPanel header { display: flex; align-items: center; justify-content: space-between; }
 #wsPanel h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 #wsPanel h2 em { font-style: normal; color: var(--accent); }
@@ -492,30 +492,36 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 #wsPb { cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; min-width: 76px; height: 44px; padding: 0 14px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #wsPb[aria-checked="true"] { background: var(--accent); color: #1a1208; border-color: var(--accent); }
 #wsSens { display: flex; gap: 4px; }
-#wsSens button { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; min-width: 58px; height: 44px; padding: 0 8px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#wsSens button { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; min-width: 54px; height: 44px; padding: 0 8px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #wsSens button[aria-checked="true"] { background: var(--accent); color: #1a1208; border-color: var(--accent); }
-.wsGrid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
-.wsGrid button { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; cursor: pointer; border-radius: 11px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--c); box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.22), inset 0 4px 8px rgba(255, 255, 255, 0.12); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.wsGrid button.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--accent), inset 0 -6px 10px rgba(0, 0, 0, 0.22); }
-.wsGrid button.sel::after { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, 0.55); }
-.wsGrid button.char { grid-column: span 2; aspect-ratio: auto; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); }
-.wsGrid button.char.sel::after { display: none; }
+/* Touch targets: each swatch is a 44 px wide, 44 px tall button (40 tall under 340 px of height: see the media query) with
+   NO look of its own; the colour is the .sw inside it, a few px smaller, so the neighbours' hit areas touch and never overlap
+   (docs/features/workshop.md, "Swatch hit areas"). */
+.wsGrid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0; }
+.wsGrid button { position: relative; min-width: 0; height: 44px; padding: 0; cursor: pointer; background: none; border: 0; display: block; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.wsGrid .sw { position: absolute; inset: 3px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 11px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--c); box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.22), inset 0 4px 8px rgba(255, 255, 255, 0.12); }
+.wsGrid button.sel .sw { border-color: #fff; box-shadow: 0 0 0 2px var(--accent), inset 0 -6px 10px rgba(0, 0, 0, 0.22); }
+.wsGrid button.sel .sw::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, 0.55); box-sizing: content-box; }
+.wsGrid button.char { grid-column: span 2; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); }
+.wsGrid button.char.sel .sw::after { display: none; }
 .wsGrid button.char.sel { outline: none; }
 /* a colour not found yet (boardstyle.js unlocks, world/finds.js): dimmed, a padlock; a tap shows where it lies */
-.wsGrid button.locked { filter: saturate(0.45) brightness(0.5); border-style: dashed; border-color: rgba(255, 255, 255, 0.28); box-shadow: none; }
-.wsGrid button.locked::before { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 8px; margin: -2px 0 0 -5px; border-radius: 2px; background: #fff; }
-.wsGrid button.locked::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 5px; margin: -8px 0 0 -4px; border: 2px solid #fff; border-bottom: 0; border-radius: 4px 4px 0 0; background: transparent; }
+.wsGrid button.locked .sw { filter: saturate(0.45) brightness(0.5); border-style: dashed; border-color: rgba(255, 255, 255, 0.28); box-shadow: none; }
+.wsGrid button.locked .sw::before { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 8px; margin: -2px 0 0 -5px; border-radius: 2px; background: #fff; }
+.wsGrid button.locked .sw::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 5px; margin: -8px 0 0 -4px; border: 2px solid #fff; border-bottom: 0; border-radius: 4px 4px 0 0; background: transparent; }
 .wsLabel b.hint { color: var(--accent); white-space: normal; text-align: right; }
 .wsCount { font-size: 11px; letter-spacing: 0.06em; color: var(--dim); text-transform: none; }
 @media (max-height: 340px) {
-  #wsPanel { width: min(320px, 40vw); gap: 5px; padding: 8px 12px 10px; }
+  #wsPanel { width: min(468px, 55vw); gap: 5px; padding: 8px 12px 10px; }
   #wsPanel h2 { font-size: 16px; }
   #wsReset { height: 28px; }
-  .wsGrid { gap: 5px; }
+  .wsGrid { grid-template-columns: repeat(10, 1fr); } /* 20 and 18 swatches: two rows each, 44 wide, 40 tall (292 px has no room for 44) */
+  .wsGrid button { height: 40px; }
   #wsBack { height: 38px; }
   #wsHint { display: none; }
 }
 @media (max-aspect-ratio: 1/1) {
+  .wsGrid { grid-template-columns: repeat(7, 1fr); }
   #wsPanel { left: 12px; right: 12px; width: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; max-height: 58%; }
   #wsHint { display: none; }
   #wsTuneBox { left: auto; right: 12px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 52px); padding: 0 0 0 14px; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; border-radius: 22px; }
@@ -535,7 +541,7 @@ function buildUI() {
     <div id="wsView" aria-label="Drag to look around the board"></div>
     <button id="wsBack" aria-label="Back to the title screen">&#8249; Back</button>
     <div id="wsHint">Drag to look around · pinch or scroll to zoom</div>
-    <div id="wsTuneBox" role="group" aria-label="Board tuning"><span class="wsTuneHead">Board tuning</span><div class="wsTune"><span id="wsPbLabel">Pushback warning</span><button id="wsPb" role="switch" aria-checked="true" aria-labelledby="wsPbLabel" title="The buzz and rumble as you near the nosedive. Off: silent. The board itself does not change.">On</button></div><div class="wsTune wsSensRow"><span id="wsSensLabel" title="How much the right stick steers. Normal is how it always was. Keyboard and the speed stick do not change.">Board sensitivity</span><div id="wsSens" role="radiogroup" aria-labelledby="wsSensLabel">${SENS_HTML}</div></div></div>
+    <div id="wsTuneBox" role="group" aria-label="Board tuning"><span class="wsTuneHead">Board tuning</span><div class="wsTune"><span id="wsPbLabel">Pushback warning</span><button id="wsPb" role="switch" aria-checked="true" aria-labelledby="wsPbLabel" title="The buzz and rumble as you near the nosedive. Off: silent. The board itself does not change.">On</button></div><div class="wsTune wsSensRow"><span id="wsSensLabel" title="How much the right stick steers. Normal is how it always was. Keyboard and the speed stick do not change.">Sensitivity</span><div id="wsSens" role="radiogroup" aria-labelledby="wsSensLabel">${SENS_HTML}</div></div></div>
     <div id="wsPanel">
       <header><h2>The <em>Workshop</em></h2><button id="wsReset" title="Rail guards in your rider's colour, black bumpers">Reset</button></header>
       <div class="wsLabel"><span>Rail guards</span><b id="wsRailName"></b></div>
@@ -603,10 +609,13 @@ export class Workshop {
       const b = document.createElement('button');
       b.dataset.v = value;
       b.title = b.ariaLabel = name;
+      const sw = document.createElement('span'); // the colour you see; the button around it is the 44 px hit area
+      sw.className = 'sw';
+      b.appendChild(sw);
       if (value !== CHARACTER) b.style.setProperty('--c', value);
       else {
         b.className = 'char';
-        b.textContent = 'Rider';
+        sw.textContent = 'Rider';
         b.title = b.ariaLabel = "Your rider's own colour";
       }
       b.addEventListener('click', () => {
@@ -794,6 +803,14 @@ export class Workshop {
   }
 
   /** Draw one frame of the workshop to the canvas. */
+  /** After a lost WebGL context: the room's reflections (a PMREM render target three cannot refill) made again. */
+  restore() {
+    if (!this.scene) return;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; // (the old one died with the old context)
+    pmrem.dispose();
+  }
+
   render() {
     if (!this.scene) return;
     const r = this.renderer;

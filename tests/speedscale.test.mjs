@@ -50,7 +50,10 @@ const BEFORE = [
   // (re-taken 2026-12-10, "Straights": this ride runs the first great lake's shore, which now has swells, rollers and
   // a rock and two roots: the board is the same, the ground under it moved; was 40.18882832544635, -4.551178634007492,
   // 3905.964663294643, 9.007875515827822, -0.23860354668786155, 372.26907211251637, null, null, 17, 4)
-  [[3600, 25, 40, 2.3], [40.452728043839876, -4.54067456124952, 3904.9422661268413, 8.883557351320091, -0.25076546299942226, 371.27081946052425, null, null, 17, 5]],
+  // (re-taken 2026-12-12, "Shore bends": the shore now has an S on each leg and a tighter bend back, so the line under
+  // the board moved again (no fall, 17 jumps as before, 6 bonks for 5); was 40.452728043839876, -4.54067456124952,
+  // 3904.9422661268413, 8.883557351320091, -0.25076546299942226, 371.27081946052425, null, null, 17, 5)
+  [[3600, 25, 40, 2.3], [41.53381785230242, -4.5323396477696, 3901.0168695546763, 9.285348797784565, -0.25852828416120577, 366.98692994543825, null, null, 17, 6]],
 ];
 test('the board itself is as it was: four autopilot rides end where they did before the speed scale', () => {
   for (const [[start, mph, secs, jumpEvery], want] of BEFORE) {

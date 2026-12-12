@@ -32,6 +32,13 @@ file it has seen on the device, so a later visit downloads only the page and a s
 hashes, a visit after a publish only the files that changed, and the game opens offline once it
 has been played. `?nosw` switches it off.
 
+Memory wins (`src/memwins.js`): once on the GPU, the characters' decoded pictures, the sign
+atlas's canvas and the grown trees' geometry arrays are let go (about 120 MB of CPU copies on a
+ride with two friends), and a WebGL context the device takes away (a phone or iPad short of
+memory) is refilled from what is kept: the ride pauses, "Graphics restored" shows, and nothing is
+drawn blank. `?memwins=0` turns all of it off for a comparison; the build line says `memwins`
+when it is on.
+
 ### On a phone
 
 Sound starts when you tap **Ride** and plays even with an iPhone's ring/silent switch set to
@@ -60,7 +67,7 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 | `C` | Next camera view: Closest, Normal, Far, Farthest (kept on the device; a press also drops any zoom) |
 | Mouse drag / wheel | Look around / zoom |
 | `B` (hold) | Look behind: the camera cuts to the front of the board looking back, and straight back when you let go |
-| `X` | Quick stop and step off: moving, the tail slams down and scrapes while the motor brakes (about 1.8 s from 25 mph, never a fall) and the front foot comes off just before the board stops; stopped, steps off at once; off, press again (or push the stick) to step back on. Stood still for a moment, every rider steps off by themselves, front foot down on the heel side, hands on hips (Trooper and Bolt: beside the nose, their own move); every ride starts that way (`docs/features/step-off.md`) |
+| `X` | Quick stop and step off: moving, the tail slams down and scrapes while the motor brakes (about 1.8 s from 25 mph, never a fall by itself; the slam locks the steering like a dragging tail, so steer hard in it and you go down) and the front foot comes off just before the board stops; stopped, steps off at once; off, press again (or push the stick) to step back on. Stood still for a moment, every rider steps off by themselves, front foot down on the heel side, hands on hips (Trooper and Bolt: beside the nose, their own move); every ride starts that way (`docs/features/step-off.md`) |
 | `G` | Taunt the friends: they say so and race you at their own pace (22 to 25 mph in Redwood, 25.5 to 28.4 in Skyline, where one behind you rides flat out to catch up; slower in the bends, a short burst to 29 mph when you close in), all out: nobody stops for a steep, and they ease only at a drop's lip and in a boulder garden. If you go down they ride on, and you have to catch up. Press again and they are friendly again. Every ride starts friendly; solo, nothing (`docs/features/taunt.md`) |
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen |
@@ -166,7 +173,7 @@ ends it; five to seven falls at 15 to 20 mph will too. Run out and the ambulance
 **The HUD**: speed top centre; top left the segment timer, battery and distance, health, and your
 top speed this ride and best ever on this device (TOP / BEST; a new best gets a note). The battery
 gives about 20 miles cruising at 18 mph (faster is less). What people say shows as a subtitle.
-On a TV or big monitor the HUD scales up with the screen (1x on phones, up to 2.5x at 4K).
+On a TV or big monitor the HUD scales up with the screen (1x on phones, up to 2.5x at 4K); so do the launch page and the title-screen menus (1x on phones, 1.6x at 1080p, up to 2.8x at 4K). No onewheel in the game has a fender, the strangers' included.
 
 **Segment times**: each place on the trail ("Mountain 2", 520 m of map each) and every long steep,
 grand hill, rut section, flow section, boulder garden, trail split, long bridge and the Sidewinder
@@ -174,16 +181,18 @@ is timed start to finish. Falls cost time; a restart inside a stretch, riding ba
 the ambulance means no time. Bests and last times are kept on the device; the **Times** screen
 lists them.
 
-**Stoke: points and miles**: your own points this ride, beside the distance (never compared with
+**Stoke: points and miles**: your own points this ride, right under the speed (never compared with
 the friends'): 1 for every 10 m of trail you have not ridden yet this ride (back and forth does not
 count twice), ten times that on a side trail, 10 / 25 / 50 a bonk, a clean landing off a jump or a
 ledge, style points riding high up a berm's wall at speed, and 100 to 300 for riding a skills
-feature end to end. Nothing is ever taken away, a fall included. The pause screen shows this ride's
+feature end to end. The number pops when it grows and each gain is named beside it ("+25 bonk").
+A fall costs a tenth of this ride's points (at most 250 a fall). The pause screen shows this ride's
 points and miles, the lifetime miles on this device and your best ride.
 
 **Finds**: rail guards and bumpers lying on the trail, each a colour for the Workshop. Two lie about
-200 m in; the rest are down the side trail, behind cabins, by a great lake's dock, at the end of a
-boulder garden, by a long bridge and at a mountain lookout, out to about 30 km. Ride over one to
+200 m in; the rest are spread out along the trail, at least 400 m apart (five down the side trail; one behind
+each cabin; by a great lake's dock, at a mountain lookout, before a boulder garden or a trail split, at the foot of a
+steep drop, past a brush run or a ford, by a long bridge), out to about 31 km. Ride over one to
 pick it up (a faint column of its colour marks it from a distance).
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (full by 30 mph);
@@ -211,7 +220,8 @@ to bonk (`node tools/straights.mjs --legs` lists them).
 with an island. The trail rides round the lake's end in one long arc past a dock and rowboat, reeds
 and lily pads, ducks and geese, a beach, a sailboat, somebody fishing and a cabin. Those long shore rides
 were the trail's only long straights, so the shore now rolls in gentle swells, with a set of rollers or two
-and a couple of rocks and roots to bonk.
+and a couple of rocks and roots to bonk, and bends: an S round a point on each leg and a tighter turn
+back toward the route, with the water following the trail round them.
 
 **The Sierra Sidewinder** (a real downhill near South Lake Tahoe, rebuilt from its GPS track): 1.4 km
 falling the real 91 m through eleven bermed switchbacks, with its benches and 20% chutes, among tall
@@ -288,7 +298,7 @@ itself is a rainbow and the ground stays painted all the way through, about 1.3 
 back to dirt after the trees have come back. Only a look, nothing to hit. On the trip a herd of deer, foxes, rabbits
 and the odd turkey or squirrel runs along beside you, on both sides, ten times the animals of the
 ordinary forest, none of them frightened. Riding into the giants the world turns Low-poly (unless you
-launched in Low-poly already): the trees, the mushrooms, rocks, stumps and logs fold into paper and the
+launched in Low-poly, Cartoon or Pixar: those keep their own look): the trees, the mushrooms, rocks, stumps and logs fold into paper and the
 sky, haze and light become the Low-poly's, and they turn back at the exit, before the ground does.
 Next: the friends' talk. Start at "Mushroom field"; `?trip=1` lays one just ahead of the start,
 `?trip=0` none, `?tripscale=<n>` how much they grow, `?tripgo[=m]` starts m past the first trip's gate
@@ -537,9 +547,9 @@ the X Bot in a white shell with glowing joints, Ranger the Ready Player Me chara
 hat and buffalo-check flannel, Pixie is Michelle with a violet pixie cut; **HowLau**
 (`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit from a photo; his pullover, helmet and pads are modelled in Blender (`tools/rider_howlau_blender.py` writes `tools/data/howlau_parts.json`).
 
-The voices are recorded speech: six of the riders' first lines are Suno speech takes; Pixie, Ranger and
-HowLau, every rider's later lines and every stranger's and passer-by's voice are ElevenLabs takes, cut into sprites by `tools/voices.mjs`.
-Check the Suno and ElevenLabs terms for the plan they were made on before redistributing them.
+The voices are recorded speech, every one an ElevenLabs take (`eleven_v4`), cut into sprites by `tools/voices.mjs`. The first lines of
+Michelle, Trooper, Gent, Rootbeer, Bolt and the Mannequin were first made with Suno speech and were re-recorded in ElevenLabs on 2026-12-12 (the
+old audio stays in each sprite file as unused bytes; `docs/voices.md`). Check the ElevenLabs terms for the plan they were made on before redistributing them.
 The animals, the hikers, bikers, rangers and other riders on the trail (`src/world/critters.js`,
 `src/world/folk.js`) and every other sound (`src/audio.js`) are made in code: nothing of them is
 downloaded or borrowed.

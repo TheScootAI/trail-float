@@ -34,6 +34,7 @@ import { DESTS } from './destplan.js';
 import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns, tutorialField, trailFlowSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
 import { KIT } from '../styles.js';
+import { memwins, imageBytes } from '../memwins.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -572,8 +573,8 @@ function paintTutorial(g, kind) {
   lines.forEach((line, k) => fit(line, n > 2 ? 27 : 30, y0 + k * lh, 194));
 }
 
-function paintAtlas() {
-  const cv = document.createElement('canvas');
+/** The atlas painted on `cv` (a new canvas, or the same one again after a lost context: Signs.restore). */
+function paintAtlas(cv = document.createElement('canvas')) {
   cv.width = ATLAS_W;
   cv.height = ATLAS_H;
   const g = cv.getContext('2d');
@@ -694,9 +695,22 @@ function paintAtlas() {
   g.scale(SCALE, SCALE);
   paintTutorial(g, BRIDGE);
   g.restore();
-  const tex = new THREE.CanvasTexture(cv);
+  return cv;
+}
+
+/** The atlas as a texture. Memory wins (memwins.js, B): its canvas (33 MB) is shrunk to one pixel once on the GPU. */
+function atlasTexture() {
+  const tex = new THREE.CanvasTexture(paintAtlas());
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  if (memwins.on) {
+    tex.onUpdate = () => {
+      const cv = tex.image;
+      if (cv.width <= 1) return;
+      memwins.freed.signCanvas += imageBytes(cv.width, cv.height);
+      cv.width = cv.height = 1; // (the same canvas: repainted on a restore)
+    };
+  }
   return tex;
 }
 
@@ -774,7 +788,7 @@ export class Signs {
     this.group = new THREE.Group();
     this.group.name = 'signs';
     scene.add(this.group);
-    const map = paintAtlas();
+    const map = (this.atlas = atlasTexture());
     // The paint also glows a little by itself: a sign that goes dark under the canopy cannot be read.
     this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.45 });
     this.postMaterial = new THREE.MeshLambertMaterial({ color: KIT === 'pixar' ? 0x9a5f34 : 0x5e4527 });
@@ -803,6 +817,13 @@ export class Signs {
     this.instanced = instanced;
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
+  }
+
+  /** After a lost WebGL context: paint the atlas again if its canvas was let go (memwins), for three to upload. */
+  restore() {
+    if (this.atlas.image.width > 1) return;
+    paintAtlas(this.atlas.image);
+    this.atlas.needsUpdate = true;
   }
 
   update(camera) {

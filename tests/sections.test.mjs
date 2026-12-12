@@ -322,7 +322,9 @@ test('the ground is shaped wherever nothing is really in the way: by a great lak
     L.setSection(null);
     return r;
   };
-  for (const s of [3800, 3850, 3900]) {
+  // (from 3820: since the shore bends the way out's bend back is tighter and the banks stand 14 m further out, so the
+  // water is 26 to 54 m from the trail at 3780 to 3800, inside a curve's band; it was 3800, 3850, 3900)
+  for (const s of [3820, 3850, 3900]) {
     assert.equal(lay({ id: 'h', s, dy: 2, span: 20 }, 'height').applied.height, 1, 'a hill at ' + s);
     assert.equal(lay({ id: 'c', s, dx: 4, span: 20 }, 'curve').applied.curve, 1, 'a curve at ' + s);
   }

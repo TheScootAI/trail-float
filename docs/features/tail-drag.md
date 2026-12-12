@@ -89,8 +89,12 @@ committed descent and ordinary trail z 380 on, x / z / yaw / v identical).
   of "Lean forward — tail dragging", for 1.5 s after the last try, only while the lock is on): the warn line, not a
   toast, so a friend's `steepScrape` subtitle cannot hide it.
 - Commit and the scrape stops: 0.2 s on the lock lets go and the turn eases back.
-- The quick stop's slam (`QS_SCRAPE`) does not lock the turn: a quick stop never falls (`step-off.md`), and blocking
-  the steer through a quick stop into a bend is a change to the stop itself. Left for the owner to call.
+- The quick stop's slam locks the turn too (the owner, 2026-12-12: "Should the quick-stop slam lock steering? - Yes";
+  until then it did not: "a quick stop never falls ... Left for the owner to call"). `sim.slamLive` (the slam down past
+  `QS_LOCK` 0.5, the board rolling over `QS_END`) is the lock's second onset beside `tailLive`; the band narrows by
+  `tailScrape` (the face's or the slam's drag); the strain, the bail (cause 'tail', `tailTurnFall`) and the hint are the
+  same; `tailTurnSlam` says the lock is the slam's (HUD: "Tail slammed: no turning"; the fall: "Turned in a quick stop —
+  the slam locks it"). With the stick still it never falls; stopped, nothing is locked. `tests/stepoff.test.mjs`.
 - In stick travel at Normal (steer = stick^1.6): the band is about half the stick (42 % at a full scrape), the bail
   about 73 %. Gentle tops out at 0.55 of steer: only the sustained strain throws a Gentle rider. Keyboard steering is
   full (1.0) at once: a key held through the grace and about 0.1 s more is a fall (since 2026-12-12: 0.3 s and 0.2 s more, and never while W / Up is held as well).
@@ -273,7 +277,7 @@ committed descent raises `dropin` first and a stopped one never does.
 ## Rules that must not break
 
 - Player only (`sim.tailDrag`); off, the step is the old one exactly (friends' hashes, the section check).
-- No turning while the face's scrape is on (`TAIL_TURN_*`), and a hard try is a fall; never from the quick stop's slam.
+- No turning while the face's scrape or the quick stop's slam is on (`TAIL_TURN_*`, `QS_LOCK`), and a hard try is a fall; the slam with the stick still never falls.
 - No scrape on ordinary trail or a mountain's legs at the autopilot's pace (`tools/grades.mjs --over 0.37` lists only
   stretches shorter than `TAIL_ONSET`; `tools/tailride.mjs` shows none).
 - A tail fall costs more than an ordinary fall of that speed and never more than a nosedive, never a knockout alone.

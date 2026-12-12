@@ -107,6 +107,26 @@ test('HUD scale: 1 for anything with a short side up to 500 px (the phones, ever
   assert.equal(scaleAt(3840, 100), 1, 'a letterbox sliver is not a big screen');
 });
 
+// Menu scale on big screens (the owner, on a TV: "The text in the top left does not scale with screen size.  I am testing on my tv"):
+// the launch page and the title-screen menus zoom by --ui-scale, 1 for every phone and small tablet.
+const UI_STEPS = [...HTML.matchAll(/@media \(min-width: (\d+)px\) and \(min-height: (\d+)px\) \{ :root \{ --ui-scale: ([\d.]+); \} \}/g)].map((m) => ({ w: +m[1], h: +m[2], s: +m[3] }));
+const uiAt = (w, h) => UI_STEPS.reduce((s, st) => (w >= st.w && h >= st.h ? st.s : s), 1);
+test('menu scale: 1 on every phone (menu.md sizes included), rising with the short side, the overlays zoom by it', () => {
+  assert.ok(UI_STEPS.length >= 6, 'the steps are there');
+  for (const [w, h] of [[844, 390], [874, 292], [390, 664], [667, 375], [932, 430], [500, 900], [699, 699]]) assert.equal(uiAt(w, h), 1, `${w} x ${h}`);
+  let last = 1;
+  for (const st of UI_STEPS) {
+    assert.equal(st.w, st.h, 'keyed on the short side');
+    assert.ok(st.s > last && st.s <= 3, `step ${st.w}: ${st.s} rises, within the cap`);
+    last = st.s;
+  }
+  // the menu always lays out in at least about 600 css px of short side: no big-screen step gets ahead of the phone height tiers
+  for (const st of UI_STEPS) assert.ok(st.w / st.s >= 600, `step ${st.w} lays out in ${Math.round(st.w / st.s)} px`);
+  assert.ok(uiAt(1920, 1080) >= 1.6 && uiAt(1280, 720) >= 1.1, '1080p well over 1.5, 720p a little bigger');
+  assert.equal(uiAt(3840, 100), 1, 'a letterbox sliver is not a big screen');
+  assert.match(HTML, /#launch, #menu, #times, #rideOver \{ zoom: var\(--ui-scale\); \}/, 'the launch page and the menus take it');
+});
+
 test('HUD scale: every HUD size is calc(N px * var(--hud-scale)); at scale 1 each N is today\'s px value', () => {
   const sizes = {
     '.meta': { 'font-size': 13, gap: 14, 'margin-top': 8 },
@@ -123,6 +143,9 @@ test('HUD scale: every HUD size is calc(N px * var(--hud-scale)); at scale 1 eac
     '#air': { 'font-size': 15 },
     '#air.say': { 'font-size': 16 },
     '#tut span': { 'font-size': 13 },
+    '.speed #pts': { 'font-size': 14 },
+    '.speed #ptsAdd': { 'font-size': 12, 'margin-left': 8 },
+    '.speed .ptsrow': { height: 17, 'margin-top': 1 },
   };
   for (const [sel, props] of Object.entries(sizes)) {
     const body = ruleOf(sel);
@@ -161,4 +184,47 @@ test('the tail drag lines: steering while it drags says "commit to turn"; a fall
   assert.equal(warn(), 'Turned with the tail down — commit first');
   sim.tailTurnFall = false;
   assert.equal(warn(), 'Tail drag — commit and lean forward');
+  // the quick stop's slam locks it too (the owner, 2026-12-12: "Should the quick-stop slam lock steering? - Yes")
+  Object.assign(sim, { crashed: false, crashCause: '', faceScrape: 0, tailScrape: 1, tailTurnLock: 0.2, tailTurnTry: 1, tailTurnSlam: true });
+  assert.equal(warn(), 'Tail slammed: no turning');
+  Object.assign(sim, { crashed: true, crashCause: 'tail', tailTurnFall: true });
+  assert.equal(warn(), 'Turned in a quick stop — the slam locks it');
 });
+
+// The owner, 2026-12-12: "The points should be up under the mph so you know they are happening."
+test('the points sit under the speed (top centre), not in the top-left cluster; a rise pops them, a fall\'s cost dips them', () => {
+  const speed = HTML.slice(HTML.indexOf('<div class="speed">'), HTML.indexOf('<div class="tl">'));
+  assert.ok(speed.includes('id="pts"') && speed.includes('id="ptsAdd"'), 'inside .speed');
+  const tl = HTML.slice(HTML.indexOf('<div class="tl">'), HTML.indexOf('<div id="hint">'));
+  assert.ok(!tl.includes('id="pts"'), 'no longer beside the distance');
+  assert.match(HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.speed #pts\.tick/, 'reduced motion: no scale');
+  const classes = new Set();
+  const pts = { hidden: true, textContent: '', offsetWidth: 0, classList: { add: (c) => classes.add(c), remove: (...cs) => cs.forEach((c) => classes.delete(c)), toggle() {} } };
+  const add = { textContent: '', classList: { on: false, bad: false, add(c) { this[c] = true; }, remove(c) { this[c] = false; }, toggle(c, v) { this[c] = !!v; } } };
+  const h = Object.create(Hud.prototype);
+  h.el = { pts, ptsAdd: add };
+  h.last = {};
+  h.points(0);
+  assert.ok(!pts.hidden && pts.textContent === '0 pts' && classes.size === 0, 'a fresh ride: no animation');
+  h.points(1);
+  assert.ok(classes.has('tick'), 'a distance point: a tick');
+  h.points(26);
+  assert.ok(classes.has('pop') && !classes.has('tick'), 'a bonk: a pop');
+  h.points(1234);
+  assert.equal(pts.textContent, '1,234 pts');
+  h.points(1111);
+  assert.ok(classes.has('drop'), 'a fall\'s cost: the drop');
+  classes.clear();
+  h.points(1111);
+  assert.equal(classes.size, 0, 'unchanged: nothing');
+  h.points(0);
+  assert.equal(classes.size, 0, 'back to 0 (a new ride): nothing');
+  h.points(null);
+  assert.ok(pts.hidden, 'null hides them');
+  h.pointsDelta('-37 pts', true, 10);
+  assert.ok(add.textContent === '-37 pts' && add.classList.on && add.classList.bad);
+  h.pointsDelta('+25 bonk', false, 10);
+  assert.ok(add.textContent === '+25 bonk' && add.classList.on && !add.classList.bad);
+  clearTimeout(h.ptsTimer);
+});
+
