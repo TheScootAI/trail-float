@@ -383,3 +383,7 @@ Feel (how hard it is by hand, up or down), frame rate, sound, touch and gamepad:
 ## Rules that must not break (moved from CLAUDE.md, 2026-12-12)
 
 Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.
+
+## Camp obstacles are solid (2026-12-12)
+
+The owner, with a screenshot of the camp's log benches: "I can go through the obstacles in the camp site." The four benches round the fire and the pond's bench had no collider (only the tables, flagpole and stones did). `destplan.js` `bench()` now makes each solid along its 1.8 m length (three circles, 0.34 m, top 0.5 m) and the fire pit a 0.95 m circle. A bench that would lie across the dirt path to the find is left out (`clearOf`), so the way in stays open (the destinations test rides it). Test: `tests/destinations.test.mjs` (last test).

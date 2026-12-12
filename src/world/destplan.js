@@ -114,6 +114,15 @@ export function sceneLayout(q) {
     return rec;
   };
   const solid = (p, r, top, kind = 'rock') => L.solids.push({ x: p.x, z: p.z, r, top, kind });
+  // a log bench (destinations.js 'logbench': 1.8 m long, 0.44 wide, lying along its local x, which is (cos yaw, -sin yaw) in the world): solid along its length (the owner, of the camp: "I can go through the obstacles in the camp site.")
+  const bench = (a, b, yaw) => {
+    const c = F.at(a, b);
+    const yw = F.yaw(yaw);
+    const at = [-0.6, 0, 0.6].map((k) => ({ x: c.x + k * Math.cos(yw), z: c.z - k * Math.sin(yw) }));
+    if (!at.every((p) => clearOf(p.x, p.z, 0.34))) return; // (one across the dirt path to the find is left out: it is solid now, and the way in stays open)
+    prop('logbench', a, b, yaw);
+    for (const p of at) solid(p, 0.34, 0.5);
+  };
   const animal = (species, a, b, wander, size = 1) => {
     const p = F.at(a, b);
     L.animals.push({ id: `${q.id}:${L.animals.length}`, species, x: p.x, z: p.z, yaw: rng() * 6.283, size, wander, seed: hash2i(seedOf(q.id), L.animals.length, 911) });
@@ -159,8 +168,7 @@ export function sceneLayout(q) {
       const rr = pr * (0.3 + 0.55 * rng());
       prop('lily', Math.sin(ang) * rr, pb + Math.cos(ang) * rr, rng() * 6.283, { s: 0.7 + 0.5 * rng(), bloom: rng() < 0.35 });
     }
-    prop('logbench', -2.6, 5.4, Math.PI / 2 + 0.25);
-    solid(F.at(-2.6, 5.4), 0.3, 0.45);
+    bench(-2.6, 5.4, Math.PI / 2 + 0.25);
     // trees framing the far side, a few bushes
     for (let i = 0; i < 7; i++) {
       const ang = Math.PI * (0.55 + 0.9 * (i / 6)) + (rng() - 0.5) * 0.2;
@@ -186,9 +194,10 @@ export function sceneLayout(q) {
       L.cabins.push(c);
     });
     prop('firepit', 0, 6);
+    solid(F.at(0, 6), 0.95, 0.4); // (its ring of stones and the logs of the fire)
     for (let i = 0; i < 4; i++) {
       const ang = (i / 4) * Math.PI * 2 + 0.4;
-      prop('logbench', Math.sin(ang) * 2.4, 6 + Math.cos(ang) * 2.4, ang + Math.PI / 2);
+      bench(Math.sin(ang) * 2.4, 6 + Math.cos(ang) * 2.4, ang + Math.PI / 2);
     }
     const flag = prop('flagpole', 5.6, 3.4);
     solid(flag, 0.12, 7);

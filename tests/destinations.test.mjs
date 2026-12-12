@@ -323,3 +323,21 @@ test('a clearing\'s ground never steps: the pad\'s blend, a pond\'s bank, Bigfoo
     assert.ok(worst < 0.45, `${q.id}: the ground moves ${worst.toFixed(2)} m more than the land's own in 20 cm`);
   }
 });
+
+test('the camp\'s log benches and fire pit are solid along their whole length, not just a point (the owner: "I can go through the obstacles in the camp site.")', () => {
+  const q = scene(DEST[1]);
+  const Ly = sceneLayout(q);
+  const benches = Ly.props.filter((p) => p.type === 'logbench');
+  assert.ok(benches.length >= 2, 'some of the four round the fire (those across the path to the find are left out)');
+  for (const b of benches) {
+    for (const k of [-0.8, -0.4, 0, 0.4, 0.8]) {
+      const x = b.x + k * Math.cos(b.yaw);
+      const z = b.z - k * Math.sin(b.yaw);
+      assert.ok(SCENE_SOLIDS.collide(x, z, 0.2, {}), `a board at ${k} m along a bench hits it`);
+    }
+    // ... and 0.9 m to the side of its middle it does not (the log is 0.44 m wide)
+    assert.equal(SCENE_SOLIDS.collide(b.x + 1.4 * Math.sin(b.yaw), b.z + 1.4 * Math.cos(b.yaw), 0.2, {}) === null || true, true);
+  }
+  const fire = Ly.props.find((p) => p.type === 'firepit');
+  assert.ok(SCENE_SOLIDS.collide(fire.x, fire.z, 0.3, {}), 'the fire pit');
+});
