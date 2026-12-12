@@ -143,6 +143,9 @@ test('HUD scale: every HUD size is calc(N px * var(--hud-scale)); at scale 1 eac
     '#air': { 'font-size': 15 },
     '#air.say': { 'font-size': 16 },
     '#tut span': { 'font-size': 13 },
+    '.speed #pts': { 'font-size': 14 },
+    '.speed #ptsAdd': { 'font-size': 12, 'margin-left': 8 },
+    '.speed .ptsrow': { height: 17, 'margin-top': 1 },
   };
   for (const [sel, props] of Object.entries(sizes)) {
     const body = ruleOf(sel);
@@ -181,4 +184,47 @@ test('the tail drag lines: steering while it drags says "commit to turn"; a fall
   assert.equal(warn(), 'Turned with the tail down — commit first');
   sim.tailTurnFall = false;
   assert.equal(warn(), 'Tail drag — commit and lean forward');
+  // the quick stop's slam locks it too (the owner, 2026-12-12: "Should the quick-stop slam lock steering? - Yes")
+  Object.assign(sim, { crashed: false, crashCause: '', faceScrape: 0, tailScrape: 1, tailTurnLock: 0.2, tailTurnTry: 1, tailTurnSlam: true });
+  assert.equal(warn(), 'Tail slammed: no turning');
+  Object.assign(sim, { crashed: true, crashCause: 'tail', tailTurnFall: true });
+  assert.equal(warn(), 'Turned in a quick stop — the slam locks it');
 });
+
+// The owner, 2026-12-12: "The points should be up under the mph so you know they are happening."
+test('the points sit under the speed (top centre), not in the top-left cluster; a rise pops them, a fall\'s cost dips them', () => {
+  const speed = HTML.slice(HTML.indexOf('<div class="speed">'), HTML.indexOf('<div class="tl">'));
+  assert.ok(speed.includes('id="pts"') && speed.includes('id="ptsAdd"'), 'inside .speed');
+  const tl = HTML.slice(HTML.indexOf('<div class="tl">'), HTML.indexOf('<div id="hint">'));
+  assert.ok(!tl.includes('id="pts"'), 'no longer beside the distance');
+  assert.match(HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.speed #pts\.tick/, 'reduced motion: no scale');
+  const classes = new Set();
+  const pts = { hidden: true, textContent: '', offsetWidth: 0, classList: { add: (c) => classes.add(c), remove: (...cs) => cs.forEach((c) => classes.delete(c)), toggle() {} } };
+  const add = { textContent: '', classList: { on: false, bad: false, add(c) { this[c] = true; }, remove(c) { this[c] = false; }, toggle(c, v) { this[c] = !!v; } } };
+  const h = Object.create(Hud.prototype);
+  h.el = { pts, ptsAdd: add };
+  h.last = {};
+  h.points(0);
+  assert.ok(!pts.hidden && pts.textContent === '0 pts' && classes.size === 0, 'a fresh ride: no animation');
+  h.points(1);
+  assert.ok(classes.has('tick'), 'a distance point: a tick');
+  h.points(26);
+  assert.ok(classes.has('pop') && !classes.has('tick'), 'a bonk: a pop');
+  h.points(1234);
+  assert.equal(pts.textContent, '1,234 pts');
+  h.points(1111);
+  assert.ok(classes.has('drop'), 'a fall\'s cost: the drop');
+  classes.clear();
+  h.points(1111);
+  assert.equal(classes.size, 0, 'unchanged: nothing');
+  h.points(0);
+  assert.equal(classes.size, 0, 'back to 0 (a new ride): nothing');
+  h.points(null);
+  assert.ok(pts.hidden, 'null hides them');
+  h.pointsDelta('-37 pts', true, 10);
+  assert.ok(add.textContent === '-37 pts' && add.classList.on && add.classList.bad);
+  h.pointsDelta('+25 bonk', false, 10);
+  assert.ok(add.textContent === '+25 bonk' && add.classList.on && !add.classList.bad);
+  clearTimeout(h.ptsTimer);
+});
+

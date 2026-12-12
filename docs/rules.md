@@ -952,6 +952,8 @@ Original "Must not break" lines moved out of CLAUDE.md word for word:
 
 Must not break: points only go up (a fall costs nothing); player only; finds from place records, none in a trip, tutorial, section, Sidewinder; starters, Rider swatch open.
 
+(Superseded 2026-12-12: the owner answered "Should a fall ever cost points? - Yes": a fall now costs a share of the ride's points, `stoke.js` `fallCost`; `docs/features/stoke.md`, `docs/features/decisions.md`.)
+
 Must not break: pickers read place records, `smoothBase`, curvature only; from 10.7 mph a wall climbed across a groove throws; over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); friends never bail.
 ## Moved (skillend): Must not break lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the owner's "go off the end" quote)
 
@@ -1001,3 +1003,17 @@ CLAUDE.md's HUD-scale entry as it stood before the menu scale was added (verbati
 ```text
 - **The HUD scales on big screens** (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."): `--hud-scale` (`index.html`), phones unchanged; new HUD sizes are `calc(N px * var(--hud-scale))`. `tests/hud.test.mjs`; `hud-scale.md`.
 ```
+## Moved (decisions): from CLAUDE.md (2026-12-12, verbatim, to make room for the owner's answers in `docs/features/decisions.md`)
+
+The rule stays in CLAUDE.md ("Rules that keep it working"); its list of files is here, as it stood:
+
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+
+Lines of an older CLAUDE.md (016e1e6) that later merges had reworded, kept here word for word for `tools/docs_diff.mjs`:
+
+```text
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to 32. Uphill maybe 28"; the buzz is now 28, see Pushback below): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same). **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.25 times the wall clock (of 1.5: "that is too fast.  I think you did 1.5x from what we had?  try 1.25") (`main.js` `tick`); numbers untouched. `speedscale.test`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved, shown on the build line when not the default; `speed.md`. Feel pass ("I think you should take a pass.  Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.  And then the physics for everything should feel right."): hikers, bikers, animals keep the wall clock, onewheelers the world's; a board in the air and a fall keep the wall clock (`BoardSim.pace`); on the ground the world's. `speed.md` "Feel pass".
+Then "Hitting the skill obstacles from the side should result in a bail.": `SIDE_CRASH`.
+Then "If you go off an obstacle without pressing jump you should fall": `DROP_FALL_H`.
+```
+

@@ -9,7 +9,7 @@ import { setTripDebug, tripZone, tripAt, trailTrips, tripState } from './world/t
 import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
-import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
+import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
 import { STYLE_NAME, DEFAULT_STYLE, KIT } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
 // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
@@ -322,7 +322,7 @@ async function boot() {
   if (quality.msaa > 0 && KIT !== 'pixar') for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
   if (KIT !== 'pixar') await texturesReady(protos); // (the Pixar style draws no photo)
   const forest = new Forest(scene, renderer, protos, quality);
-  forest.tripTurn = KIT !== 'lowpoly' && !TUTORIAL; // a mushroom trip turns the look to Low-poly's paper (tripKit below), unless it is Low-poly already; giants in every style
+  forest.tripTurn = KIT !== 'lowpoly' && !ART && !TUTORIAL; // a mushroom trip turns the look to Low-poly's paper (tripKit below), unless it is Low-poly already or Cartoon / Pixar (ART: the owner, 2026-12-12, no; they keep their own look); giants in every style
 
   hud.progress(0.62, 'Laying the trail');
   await nextFrame();
@@ -435,8 +435,9 @@ async function boot() {
   function stepStoke(dt) {
     const f = readFrame(sim, stokeWorld, stokeF, stokeSc, rider.fall.active);
     const ev = stoke.step(dt, f);
-    if (ev.kind === 'skill' || ev.kind === 'landing') hud.toast(`+${ev.points} ${ev.label}`, 1400);
-    else if (ev.kind === 'berm') hud.toast(`+${ev.points} berm`, ev.done ? 1100 : 900);
+    // (the points' changes beside them, under the speed: the owner, "The points should be up under the mph so you know they are happening.")
+    if (ev.kind === 'skill' || ev.kind === 'landing') hud.pointsDelta(`+${ev.points} ${ev.label}`, false, 1800);
+    else if (ev.kind === 'berm') hud.pointsDelta(`+${ev.points} berm`, false, ev.done ? 1400 : 900);
     // a find within reach: unlocked and saved at once
     const got = f.crashed ? null : findAt(sim.x, sim.z, takenFind);
     if (got) {
@@ -469,7 +470,7 @@ async function boot() {
   function stokeLine() {
     const m = hud.metric;
     const side = stoke.sideM >= 10 ? ` (side trail ${distText(stoke.sideM, m)})` : '';
-    return `${pointsText(stoke.points)} pts · ${distText(stoke.rideM, m)}${side} · lifetime ${distText(odometer.lifetime(stoke), m)} · best ${pointsText(Math.max(odometer.best, stoke.points))} pts`;
+    return `${pointsText(stoke.points)} pts · ${distText(stoke.rideM, m)}${side} · lifetime ${distText(odometer.lifetime(stoke), m)} · best ${pointsText(odometer.bestWith(stoke))} pts`;
   }
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
@@ -950,12 +951,15 @@ async function boot() {
 
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
-    stoke.fell(); // (nothing paid is lost: a landing or a skills pass not yet paid is not)
+    // (a landing or a skills pass not yet paid is not; while the points count a fall costs stoke.js fallCost of them:
+    // the owner, 2026-12-12, "Should a fall ever cost points? - Yes"; shown beside the points under the speed)
+    const lost = stoke.fell(stokeOn());
+    if (lost > 0) hud.pointsDelta(`-${pointsText(lost)} pts`, true);
     if (cause === 'rut') hud.toast('Rutted!', 1400);
     if (cause === 'pileup') hud.toast(sim.pileStruck ? `Knocked down by ${riderLabel(friends.slots[sim.pileInto]?.name || '')}` : `${sim.pileBump ? 'Collision!' : 'Pile-up!'} Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
-    chatter.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? sim.pileInto : undefined, bump: cause === 'pileup' && sim.pileBump, struck: cause === 'pileup' && sim.pileStruck });
+    chatter.event({ type: 'crash', who: 'player', cause, slam: cause === 'tail' && sim.tailTurnSlam, into: cause === 'pileup' ? sim.pileInto : undefined, bump: cause === 'pileup' && sim.pileBump, struck: cause === 'pileup' && sim.pileStruck });
     cutLine();
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance
@@ -1016,8 +1020,9 @@ async function boot() {
     else rumble.play('hop', 0.6 + 0.4 * charge);
     if (bonk > 0.3) {
       const tier = bonk > 0.75 && charge > 0.9 ? 'max' : bonk > 0.75 ? 'big' : 'bonk';
-      const pts = stokeOn() ? stoke.bonk(tier) : 0; // (stoke.js BONK_POINTS: the points ride on the bonk's own toast)
-      hud.toast((tier === 'max' ? 'Max bonk!' : tier === 'big' ? 'Bonk!' : 'Bonk') + (pts ? `  +${pts}` : ''), 700);
+      const pts = stokeOn() ? stoke.bonk(tier) : 0; // (stoke.js BONK_POINTS: shown beside the points, under the speed)
+      hud.toast(tier === 'max' ? 'Max bonk!' : tier === 'big' ? 'Bonk!' : 'Bonk', 700);
+      if (pts) hud.pointsDelta(`+${pts} bonk`);
       chatter.event({ type: 'bonk', who: 'player' });
     }
   };

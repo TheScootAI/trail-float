@@ -14,8 +14,15 @@ colour and hint), `src/world/findmeshes.js` (draws them), `src/boardstyle.js` (s
 
 - **Personal and local.** The player's own points, on this device; never the friends' (they have no Stoke) and never
   compared with them: "Friends, not a race" stands. No leaderboard, no positions.
-- **Points only go up.** No combo, no banking, no multiplier that a fall resets. **A fall costs nothing** already earned;
-  it only cancels what was waiting to pay (a landing not yet ridden away from, a skills pass not finished).
+- **A fall costs a share of the points** (the owner, 2026-12-12: "Should a fall ever cost points? - Yes"; until then
+  points only went up and a fall cost nothing already earned). No combo, no banking, no multiplier that a fall resets.
+  A fall (the player's `onCrash` while the points count: any cause, a pile-up too) takes `fallCost(points)`:
+  `FALL_SHARE` 0.1 of this ride's points, rounded, at most `FALL_CAP` 250 a fall, never more than there are (so never
+  below zero; under 5 points a fall costs nothing). 37 from 370, 250 from 2,500 and up. It also cancels what was waiting
+  to pay, as before (a landing not yet ridden away from, a skills pass not finished). `stoke.lost` / `stoke.falls` count
+  them. Shown beside the points under the speed: "-37 pts" (red), the number dipping red. The best ride is the ride's
+  points as they stand (`Odometer.bestWith`: the best before this ride, or this ride's points now), so a fall after a
+  peak takes its cost off the record too; the pause line's "best" reads the same.
 - **Game time**: `stepStoke` gets the world's dt (`worldDt(dt, SCALE)`), as the sim does. Physics is untouched: Stoke reads
   `sim` (x, z, v, grounded, crashed, onTrail, deck) and the callbacks main.js already had.
 - **Only riding the endless trail**: `state === 'riding'`, not the title screen's backdrop, the tutorial, a trail-editor
@@ -25,9 +32,9 @@ colour and hint), `src/world/findmeshes.js` (draws them), `src/boardstyle.js` (s
 | --- | --- | --- |
 | distance | 1 point / 10 m of trail (`M_PER_POINT`) | new trail only: a `Coverage` of the main trail parameter, in metres (`trailLength`); a stretch pays once a ride, either way (riding switch, turning round). A jump of over `JUMP_S` 12 in a frame (a respawn, a checkpoint, a mountain's other leg) rebases without paying. Only on the tread (`sim.onTrail` > 0.3) and moving (> 0.5 m/s). |
 | side trail | x `SIDE_TRAIL_MULT` 10 its own metres | while on its tread (more than 3 m from the main trail, within its half width + 0.35 m); its metres along (`u`) covered once a ride. Change the constant to 5 for the first idea. Entering it toasts "Side trail ×10". |
-| bonk | `BONK_POINTS` 10 / 25 / 50 | the HUD's own tiers (Bonk / Bonk! / Max bonk!), on the same toast: "Bonk!  +25". |
+| bonk | `BONK_POINTS` 10 / 25 / 50 | the HUD's own tiers (Bonk / Bonk! / Max bonk!) on the bonk's toast; "+25 bonk" beside the points. |
 | landing | 5 x round((10 + 25 air + 15 drop) / 5) | a jump of 0.35 s and more (wall clock), paid `CLEAN_HOLD` 0.5 s after touchdown with no fall; "drop" if it came down 0.4 m or more below the take-off (a ledge), else "air". |
-| berm | `BERM_PER_M` 0.5 a metre at the crest (0.67 of it at `BERM_Q_MIN`) | grounded, 8 mph and more, between 0.35 and 1.05 of the way up a wall (`surfaceHeight` `out.q`) at least 0.35 m tall (`out.b`). Every berm counts: the trail's, a flow section's, a pump track's and its circuit, a berm jump's. `BERM_CAP` 20 a wall a ride (a wall is `round(s / 30)` and its side), so back and forth on one pays no more. A running "+12 berm" toast, its total when the pass ends (0.3 s off the wall). |
+| berm | `BERM_PER_M` 0.5 a metre at the crest (0.67 of it at `BERM_Q_MIN`) | grounded, 8 mph and more, between 0.35 and 1.05 of the way up a wall (`surfaceHeight` `out.q`) at least 0.35 m tall (`out.b`). Every berm counts: the trail's, a flow section's, a pump track's and its circuit, a berm jump's. `BERM_CAP` 20 a wall a ride (a wall is `round(s / 30)` and its side), so back and forth on one pays no more. A running "+12 berm" beside the points, its total when the pass ends (0.3 s off the wall). |
 | skills feature | `SKILL_POINTS` by kind | on its timber (`sim.deck`) from within `SKILL_END` 1.2 m of one end to within it of the other, never off it longer than 0.4 s, no fall, then 0.5 s ridden away; once a pass (back and forth on it without leaving pays once); at any speed. |
 
 Skills features, end to end:
@@ -56,8 +63,16 @@ trail: 24 points (2.5 m of main trail would have paid none).
 ride). Every read and write in try / catch; saved every 20 s riding, on pause, on a new ride and when the page is hidden.
 This ride's distance is every metre moved (`rideM`, both ways), unlike the points.
 
-**HUD**: this ride's points beside the distance in the top-left cluster (`#pts`, accent colour, `--hud-scale` like the
-rest; hidden where Stoke is off). The existing distance is unchanged. **Pause**: the line under the steps reads "Paused ·
+**HUD**: this ride's points on a line of their own right under the speed, top centre (the owner, 2026-12-12: "The
+points should be up under the mph so you know they are happening."; before that they sat beside the distance in the
+top-left cluster): `#pts` inside `.speed` (`index.html`), accent colour, 14 px times `--hud-scale`, hidden where Stoke is
+off. A rise pops the number (`hud.js` `points`: `PTS_POP` 5 or more at once a big pop, less, the distance's point every
+10 m, a small tick), a fall's cost dips it red; every change is named beside it for a moment (`#ptsAdd`,
+`hud.pointsDelta`): "+25 bonk", "+150 beam", "+40 air", "+12 berm", "-37 pts" (red). Those used to be centre toasts
+(`hud.toast`), which a subtitle held back; the bonk keeps its own "Bonk!" toast. CSS animations only; with reduced
+motion a glow. It sits between the speed and the warn line (`#warn` starts 26 px under the digits), clear of the pause
+button (top right) and the TOP / BEST line (top left); checked at 844 x 390, 874 x 292 and 390 x 664. The distance is
+unchanged. **Pause**: the line under the steps reads "Paused ·
 128 pts · 1.42 mi (side trail 0.12 mi) · lifetime 54.30 mi · best 2,310 pts" (units follow `tf-units`).
 
 ## Finds
