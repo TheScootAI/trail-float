@@ -1022,4 +1022,8 @@ Then "If you go off an obstacle without pressing jump you should fall": `DROP_FA
 ```text
 **Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+## Moved (shorebends): the Straights entry's second line from CLAUDE.md (2026-12-12, verbatim, before the lake shores were bent)
+
+```text
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
 ```

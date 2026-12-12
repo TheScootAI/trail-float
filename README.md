@@ -213,7 +213,8 @@ to bonk (`node tools/straights.mjs --legs` lists them).
 with an island. The trail rides round the lake's end in one long arc past a dock and rowboat, reeds
 and lily pads, ducks and geese, a beach, a sailboat, somebody fishing and a cabin. Those long shore rides
 were the trail's only long straights, so the shore now rolls in gentle swells, with a set of rollers or two
-and a couple of rocks and roots to bonk.
+and a couple of rocks and roots to bonk, and bends: an S round a point on each leg and a tighter turn
+back toward the route, with the water following the trail round them.
 
 **The Sierra Sidewinder** (a real downhill near South Lake Tahoe, rebuilt from its GPS track): 1.4 km
 falling the real 91 m through eleven bermed switchbacks, with its benches and 20% chutes, among tall

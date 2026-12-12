@@ -188,7 +188,7 @@ Details: `sidewinder.md`.
 Details: `great-lakes.md`.
 
 ### Straights
-(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots, bends. `land.js` "Straights", "Shore bends"; `straights.test`.
 Details: `straights.md` (rules there).
 
 ### Warning signs and tutorial signs
