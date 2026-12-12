@@ -191,8 +191,8 @@ points and miles, the lifetime miles on this device and your best ride.
 
 **Finds**: rail guards and bumpers lying on the trail, each a colour for the Workshop. A rail guard lies about
 200 m in, a bumper about 800 m in, two more down the first side trail; the rest are spread out along the main trail,
-at least 900 m apart (one behind each cabin; by a great lake's dock, at a mountain lookout, before a boulder garden or a
-trail split, at the foot of a steep drop, past a brush run or a ford, by a long bridge), out to about 48 km. Ride over one to
+at least 900 m apart (never two behind one cabin; by a great lake's dock, at a mountain lookout, before a boulder garden or a
+trail split, at the foot of a steep drop, past a brush run or a ford, by a long bridge), out to about 48 km, and five more at the end of the destination trails (below). Ride over one to
 pick it up (a faint column of its colour marks it from a distance).
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (full by 30 mph);
@@ -344,7 +344,7 @@ to it. `?tail=0` turns it off (`docs/features/tail-drag.md`).
 
 **Ruts.** Every couple of km 25 to 60 m of tread is worn into ruts that sway, cross or fork. Ride a
 groove and it is smooth up to 15 mph (faster, you wobble into the side and fall); cross them faster
-than about 8 mph and the board rocks, harder and it throws you ("Rutted!"). The first is about 7.2 km
+than about 8 mph and the board rocks; climb a groove's wall across it from about 11 mph, or rock it hard enough, and it throws you ("Rutted!"). The first is about 7.2 km
 in (`?z=5345`).
 
 **Signs and solid things.** A brown trail sign stands about 30 m before every sharp corner (a U-turn
@@ -405,7 +405,7 @@ They talk, in Onewheel lingo: "Yard sale!", "Send it!", "Nice bonk!", a warning 
 nosedive sometimes gets a nod to Bart Miller, the most famous nosedive in onewheeling (`?bart=1`
 every time, `?bart=0` never). Rootbeer has a catch phrase ("I am Rootbeer... Rootbeer Float. Get
 it?", once a session, at a random moment) and, as your rider, a made-up song about the ruts. Every few minutes the riders on the ride
-have one of 56 short conversations (`?convo=0` off, `?convo=N` plays the N-th soon; who is who:
+have one of 59 short conversations (`?convo=0` off, `?convo=N` plays the N-th soon; who is who:
 `docs/features/voices.md`, "Cast"). It stays sparse so the trail is still what you hear.
 
 ## How it works
@@ -443,7 +443,7 @@ have one of 56 short conversations (`?convo=0` off, `?convo=N` plays the N-th so
 `controls.js` (control modes), `hud.js`, `health.js`, `stoke.js` (points, odometer) and
 `world/finds.js` / `findmeshes.js` (the finds), `ambulance.js` / `rideover.js`, `segments.js` /
 `times.js`, `audio.js` (everything you hear is synthesised, the tyre's grit grain by grain, except
-the recorded voices), `chatter.js` (who says what, when), `pileup.js`, `tutorial.js`, `workshop.js`
+the recorded voices and the menu music, `menumusic.js`), `chatter.js` (who says what, when), `pileup.js`, `tutorial.js`, `workshop.js`
 and `boardstyle.js`, `styles.js` (art styles), `post.js`, `quality.js`, `adapt.js` (load shedding, and the one-time low frame rate note: still under 32 fps once nothing is left to shed, it suggests a lower Detail; `?lowfps=1` previews it).
 Every module has a line in `CLAUDE.md`'s Layout.
 
@@ -471,7 +471,8 @@ Every module has a line in `CLAUDE.md`'s Layout.
 
 `CLAUDE.md` is the developer guide (the owner's decisions, rules, a short entry per feature and
 which doc to read for which job); `docs/features/` has each feature's full write-up and the rest of
-`docs/` the long versions, history and measurements. `tools/docs_diff.mjs` checks a reshuffle of the
+`docs/` the long versions, history and measurements; `docs/conventions.md` is how work is done here
+(and why), `docs/next.md` the open questions. `tools/docs_diff.mjs` checks a reshuffle of the
 guide lost nothing. `.claude/skills/` has `playtest`, `publish`, `add-scanned-asset`, `tune-ride`,
 `voices`, `merge-branch` and `brief-helper`. Scripts, each with `--help`:
 
@@ -553,7 +554,8 @@ Michelle, Trooper, Gent, Rootbeer, Bolt and the Mannequin were first made with S
 old audio stays in each sprite file as unused bytes; `docs/voices.md`). Check the ElevenLabs terms for the plan they were made on before redistributing them.
 The animals, the hikers, bikers, rangers and other riders on the trail (`src/world/critters.js`,
 `src/world/folk.js`) and every other sound (`src/audio.js`) are made in code: nothing of them is
-downloaded or borrowed.
+downloaded or borrowed. The menu music (`public/assets/music/menu.mp3`) is an ElevenLabs generation
+(`docs/features/menu-music.md`); all audio is made with ElevenLabs only.
 
 Tree generation and the bark and leaf photographs come from
 [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its bark textures are

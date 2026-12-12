@@ -214,7 +214,7 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
 - **The player's character speaks its turns.** This is a deliberate exception to "the player's own character
   only makes noises", like the catch phrase and the rut song: the owner asked for conversations between these
   three, and the player is one of them.
-- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 56) plays conversation N about 5 s into the
+- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 56; 59 since 2026-12-08, 57 to 59 zoned to the mushroom trip) plays conversation N about 5 s into the
   ride (`CONVO.soon`; it only waits for whoever is talking, and still needs its riders and their
   sprites), then the usual cycle. `__tf.chatter.setConvo('3')` does the same in the console.
 - **Tests**: `tests/chatter.test.mjs` (the table; order of turns and the gap; the three in any seat and nobody
@@ -352,7 +352,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   chosen over repeating it every four minutes. A ride of three other riders goes round its 3 or 4 in about a quarter
   of an hour and then hears them again; if that is too repetitive the cure is more conversations per pair (about 80 credits,
   18 kB of sprite and 0.5 MB of decoded sound a line: see the memory note in `docs/voices.md`), not a new rule.
-- **Numbering**: `?convo=N`, N from 1 to 56. Numbers 1 to 10 are the trial's and never move; new conversations go at
+- **Numbering**: `?convo=N`, N from 1 to 56 (59 since 2026-12-08: "Mushroom trip talk" below). Numbers 1 to 10 are the trial's and never move; new conversations go at
   the END of `CONVOS` (a speaker's recorded line i is their i-th turn through the table, so inserting or deleting
   one would shift every later line of its speakers: `tests/chatter.test.mjs` pins the first ten and number 11).
   `?convo=N` plays N about 5 s in if its cast is on the ride (it waits for their sprites to decode, and for them to
