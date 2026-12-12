@@ -3,7 +3,8 @@
 // cabins (structures.js buildCabin), fire, flag, tables, dock and canoes, the stone circle with its chair and glowing
 // board, Bigfoot's cave mouth and footprints, the bear's berries and jumping fish, and every scene's signs.
 //
-// Stream, use, drop (CLAUDE.md): a scene is built when the camera comes within BUILD m of it, one scene a frame, and
+// Stream, use, drop (CLAUDE.md): a scene is built when the camera comes within BUILD m of it, one at a time and BUDGET ms
+// a frame (buildScene is a generator), and
 // thrown away past DROP m. Each is a handful of draw calls: one merged mesh of plain colours, one of things that glow,
 // one per sign's words, the cabins' instanced logs, the fireflies and fish (moved each frame). The boulders, bushes and
 // trees in a clearing are not drawn here: groundcover.js and forest.js take them as they take a side trail's edges.
@@ -18,6 +19,7 @@ import { buildCabin } from './structures.js';
 
 const BUILD = 450; // m from the camera to a clearing's middle when it is built (it lies 90 m and more off the main trail, in the trees)
 const DROP = 600; // m when it is thrown away
+const BUDGET = 3; // ms a frame of building a scene, at most (but one step: the merge, a sign's canvas, a cabin)
 const FONT = '"Trebuchet MS", Verdana, sans-serif';
 
 const _m = new THREE.Matrix4();
@@ -27,7 +29,7 @@ const _s = new THREE.Vector3();
 const _e = new THREE.Euler();
 const _c = new THREE.Color();
 
-/** Collects coloured, placed geometry and merges it into one mesh. */
+/** Collects coloured, placed geometry and merges it into a few meshes (meshes()). */
 class Parts {
   constructor() {
     this.list = [];
@@ -52,14 +54,28 @@ class Parts {
     const s = Math.sin(F.yaw);
     this.add(geo, F.x + lx * c + lz * s, F.y + ly, F.z - lx * s + lz * c, F.yaw + yaw, col, sx, sy, sz, rx, rz);
   }
-  mesh(material) {
-    if (this.list.length === 0) return null;
-    const g = mergeGeometries(this.list);
-    for (const p of this.list) p.dispose();
+  /** Merges what was added into meshes of about `max` vertices each, pushed to `out`: a generator, a merge a step. */
+  *meshes(material, out, max = 3000) {
+    let chunk = [];
+    let n = 0;
+    const flush = () => {
+      const g = mergeGeometries(chunk);
+      for (const p of chunk) p.dispose();
+      g.computeBoundingSphere();
+      out.push(new THREE.Mesh(g, material));
+      chunk = [];
+      n = 0;
+    };
+    for (const g of this.list) {
+      chunk.push(g);
+      n += g.attributes.position.count;
+      if (n >= max) {
+        flush();
+        yield;
+      }
+    }
+    if (chunk.length) flush();
     this.list.length = 0;
-    g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, material);
-    return m;
   }
 }
 
@@ -101,8 +117,11 @@ function signTexture(lines, bg, fg, w = 256, h = 128) {
   return map;
 }
 
-/** Builds scene q: { group, firefly?, fish?, dispose() }. */
-function buildScene(q, material, glow, timber) {
+/**
+ * Builds scene q, a step at a time (a generator: Destinations.update runs it within BUDGET ms a frame, so preparing it
+ * never holds up a frame); returns { group, flies?, fish?, dispose() }.
+ */
+function* buildScene(q, material, glow, timber) {
   const L = sceneLayout(q);
   const P = new Parts(); // plain colours
   const G = new Parts(); // glowing
@@ -132,7 +151,9 @@ function buildScene(q, material, glow, timber) {
   };
   for (const r of L.props) if (r.type === 'stone') stones.set(r.i, r);
 
+  let n = 0;
   for (const r of L.props) {
+    if (++n % 4 === 0) yield;
     const y = gy(r.x, r.z);
     const F = { x: r.x, y, z: r.z, yaw: r.yaw };
     const s = r.s ?? 1;
@@ -206,12 +227,15 @@ function buildScene(q, material, glow, timber) {
         break;
       }
       case 'campsign':
+        yield;
         board(r, 2.6, 0.95, r.text, '#5b3a22', '#f3ead8', 2.4, [-1.3, 1.3]);
         break;
       case 'smallsign':
+        yield;
         board(r, 1.3, 0.62, r.text, '#5b3a22', '#f3ead8', 1.4, [0]);
         break;
       case 'warnsign':
+        yield;
         board(r, 1.5, 0.95, r.text, '#f2c230', '#1d1a14', 2.2, [0]);
         break;
       case 'stone': {
@@ -279,20 +303,27 @@ function buildScene(q, material, glow, timber) {
         P.local(CYL, F, 0, 0.575, 0, 0xc8a070, 0.7, 0.02, 0.7);
         break;
       case 'cave':
-        caveMouth(P, q, r, gy);
+        yield* caveMouth(P, q, r, gy);
         break;
       default:
         break;
     }
   }
-  const pm = P.mesh(material);
-  if (pm) {
+  yield;
+  const made = [];
+  yield* P.meshes(material, made);
+  for (const pm of made) {
     pm.castShadow = pm.receiveShadow = true;
     group.add(pm);
   }
-  const gm = G.mesh(glow);
-  if (gm) group.add(gm);
-  for (const c of L.cabins) group.add(buildCabin(c, timber));
+  yield;
+  made.length = 0;
+  yield* G.meshes(glow, made);
+  for (const gm of made) group.add(gm);
+  for (const c of L.cabins) {
+    yield;
+    group.add(buildCabin(c, timber));
+  }
   // the moving bits: fireflies and fish
   let flies = null;
   if (anim.flies.length) {
@@ -333,7 +364,7 @@ const SHARED = new Set([BOX, CYL, CYL5, CONE, BALL, BALL1, ROCK, DISC]);
  * arch, each point found up the face where the ground is that high, nudged out toward the yard: a hole in the hill
  * from the trail's side, whatever the hill's exact shape.
  */
-function caveMouth(P, q, r, gy) {
+function* caveMouth(P, q, r, gy) {
   const fx = Math.sin(r.yaw); // toward the trail (local +b)
   const fz = Math.cos(r.yaw);
   const base = gy(r.x + fx * 0.6, r.z + fz * 0.6) - 0.05;
@@ -363,7 +394,10 @@ function caveMouth(P, q, r, gy) {
     const a = (u - 0.5) * W;
     const top = Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)) * 0.45 + 0.55; // (an arch: straight sides, a round top)
     const row = [];
-    for (let j = 0; j <= NT; j++) row.push(pt(a, (j / NT) * top));
+    for (let j = 0; j <= NT; j++) {
+      row.push(pt(a, (j / NT) * top));
+      yield; // (each point is 18 looks at the ground)
+    }
     grid.push(row);
   }
   for (let i = 0; i < NA; i++) {
@@ -406,6 +440,7 @@ export class Destinations {
     this.built = new Map(); // trail index -> built scene
     this._near = [];
     this.time = 0;
+    this.job = null; // the scene being built: { k, it } (buildScene's steps)
   }
 
   update(camera, dt = 0) {
@@ -418,13 +453,24 @@ export class Destinations {
         this.built.delete(k);
       }
     }
-    this._near.length = 0;
-    for (const q of sideScenes(z - BUILD, z + BUILD, this._near)) {
-      if (this.built.has(q.trail) || Math.hypot(q.x - x, q.z - z) > BUILD) continue;
-      const b = buildScene(q, this.material, this.glow, this.timber);
-      this.built.set(q.trail, b);
-      this.group.add(b.group);
-      break; // (one a frame)
+    if (this.job) {
+      // a few of its steps a frame, BUDGET ms at most, then it joins the scene whole (450 m off, behind the trees)
+      const t0 = performance.now();
+      let r;
+      do r = this.job.it.next();
+      while (!r.done && performance.now() - t0 < BUDGET);
+      if (r.done) {
+        this.built.set(this.job.k, r.value);
+        this.group.add(r.value.group);
+        this.job = null;
+      }
+    } else {
+      this._near.length = 0;
+      for (const q of sideScenes(z - BUILD, z + BUILD, this._near)) {
+        if (this.built.has(q.trail) || Math.hypot(q.x - x, q.z - z) > BUILD) continue;
+        this.job = { k: q.trail, it: buildScene(q, this.material, this.glow, this.timber) }; // (one at a time)
+        break;
+      }
     }
     for (const b of this.built.values()) this._animate(b);
   }

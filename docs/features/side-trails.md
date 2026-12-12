@@ -344,10 +344,15 @@ Berry bushes round the clearing (red and blue berries), a pool 3.6 m across wher
 at you). The find, Red bumpers.
 
 ### Cost
-Built when the camera is within 450 m of a clearing's middle, one a frame, dropped past 600 m (`destinations.js`
-`BUILD` / `DROP`); a clearing is 90 m and more off the main trail behind trees, so it appears in the trees, not in
-view. Each is one merged mesh of plain colours, one of glowing things, one plane per sign, the cabins' instanced logs,
-an instanced mesh of fireflies or fish. The trail's own table and edges are made a step a frame from 2600 m ahead
+Built when the camera is within 450 m of a clearing's middle, one at a time over a few frames (`buildScene` is a
+generator: `BUDGET` 3 ms a frame, a step being 4 props, a sign, a cabin, a point of the cave's mouth or a merge of
+3000 vertices), dropped past 600 m (`destinations.js` `BUILD` / `DROP`); a clearing is 90 m and more off the main
+trail behind trees, so it appears in the trees, not in view. Measured (headless Chromium, this machine; median of 5):
+the worst frame of a build 1.8 to 6 ms (it was 4 to 22 ms built in one frame). Each is a few merged meshes of plain
+colours (the pond 6, 5150 triangles; the camp the most, 12400 with its cabins), one of glowing things, one plane per
+sign, the cabins' instanced logs, an instanced mesh of fireflies or fish. `tools/gpucost.cjs --q high --time day
+--views 5943,8351` with and without them: at the pond's z no change (out of view), at the camp's +4 draw calls,
++5000 triangles. The trail's own table and edges are made a step a frame from 2600 m ahead
 (`sideWarm`), the edges' free-space search through a 4 m spatial hash.
 
 ### What cannot be verified here
