@@ -3,6 +3,12 @@
 The owner (2026-11-30): "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over."
 Then: "And then the ambulance carts you off when you run out." (of health: `docs/features/health.md`).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over."; then superseded by health: "make it so falling at max speed just does a lot of damage, not instant kill anymore": only a fall that empties the health meter sends it.
+- **Then**: "When you are out of health and laying on the ground, you should be able to rotate the camera around." (look around while knocked out).
+- **Why never a nosedive alone**: the owner's 2026-12-01 change; a single bad crash is costly, not the end.
+
 ## 2026-12-01: a nosedive no longer sends it by itself
 
 The owner: "make it so falling at max speed just does a lot of damage, not instant kill anymore".

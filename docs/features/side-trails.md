@@ -13,6 +13,12 @@ roots, edge boulders and logs drawn), `forest.js` (the edge trees and bushes), `
 TRAIL face), `fauna.js` / `passersby.js` (keep off it). Test: `tests/sidetrail.test.mjs`. Tool:
 `node tools/where.mjs sidetrail`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust" (narrower, technical; the test from 873 m to 1024 m); then "for the side trail the trail is good, but there is no reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force you to stay on it." (things on the sides); then destinations, "so if there are reasons to take sidetrails to get the bonus items then you can add them anywhere.  they should be pretty long to get to the reward.  Be fun to take a side trail down to a pond with a bunch of flowers and animals around it and get a new rail guard color.  Things like that.   Maybe another one is taking a long trail into the forrest to find a kids camp of a bunch of cabins, a lake etc.   Another one ends in a weird scene.  One ends at a cave where big foot lives.  One with the bear. etc.  Can have some fun with these!" (long trails to a reward: a find each, +200 on arrival).
+- **Why hooked at `land.js`'s wrappers only**: the base world and the main tread stay bit for bit; a side trail's rocks never enter `trailObstacles` (the physics' and the drawing's shared list).
+- **Open questions**: below and `docs/next.md` (difficulty, a segment, a checkpoint, friends following).
+
 ## What "873 m" and "1024 m" are
 
 The pause screen's build line reads `z 873 m` (`main.js`: `BUILD_TEXT + ' · z ' + Math.round(trailS())`):

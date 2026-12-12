@@ -5,6 +5,12 @@ species, two generated individuals each, made with the generator "Kusabana") and
 them into cheap cards so the meadows get more varied, realistic flowers and grasses at the same or
 lower GPU cost. After the prototype: "The new plants look great", "and do what you want with the plants".
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: more varied, realistic meadow flowers at the same or lower GPU cost; after the prototype "The new plants look great" and "and do what you want with the plants".
+- **The licence**: no written grant found; using them is the owner's call (below).
+- **The 20 to 30% share**: reason not recorded beyond the screenshots' verdict below.
+
 ## Licence: no written grant found; the owner's call
 
 - No licence, copyright or credit text on the catalog page, the home page or in the site's script

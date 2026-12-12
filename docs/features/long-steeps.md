@@ -18,6 +18,13 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
 `rutSpeed`, `RUT_HOLD`), `world/ruts.js`, `world/signs.js` (LONG STEEP); tests
 `tests/longsteep.test.mjs`, `tests/ruts.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines."; then "The rutty section looks good, but that is where if I go into the rut that should cause me to fall."
+- **Tried and rejected**: the first long steep was too gentle (the owner's second quote); the ruts at first only slowed and rocked the board, then a groove became a fall.
+- **The numbers come from the owner**: a wall climbed across a groove throws from 10.7 mph (the owner: "make 10mph be the limit before falling instead of 8mph"; it was 8, Redwood at 10 changing lines fell 34 of 34); over 15 mph in a groove is a fall ("you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure.").
+- **Friends never bail in ruts**: a rule since 2026-12-01; reason not recorded.
+
 ## Long steeps
 
 - **Shape**, in metres of trail from the lip (`t`, through an arc-length table in the record, `d.S`):

@@ -4,6 +4,12 @@ The full write-up for the v0 desktop trail editor prototype. Paths are from the 
 
 The owner (2026-12-02): "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game."
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "What about making a trail editor that i could actually make some of these sections myself?", "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game." (a prototype that must not touch the game); then trees ("Can I place trees as well?"), pump circuits ("i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I want to be able to edit everything in the editor.") and grand hills ("I want to be able to make the adjustments in the editor, test ride it and then give you the new values though.  That is what the editor is for"): the editor is how the owner hands over numbers ("Copy values for Claude").
+- **Why "steep" is 18 m over 30 m**: the owner climbed it ("I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; "Check that, make it 18!  I just got up an 18 with enough speed!"): `SECTION_GRADE_WARN` 1.07; never use mountain-grade defaults.
+- **Why the game never imports `editor/`**: it is a prototype that may be thrown away.
+
 ## What exists
 
 A strictly additive desktop editor served by the existing Vite dev server at `/editor/` (`editor/index.html`). It reads the real generated world from `src/world/land.js` and the six feature planners (read-only, default endless trail) and lets the author place, move, inspect, validate, and export features along an existing trail zone as a plain JSON "section file" (`trailfloat-section` v0).

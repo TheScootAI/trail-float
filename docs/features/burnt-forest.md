@@ -16,6 +16,11 @@ traffic and animals are exactly as they were. Code: `src/world/burnplan.js` (whe
 ground tint), `src/world/groundcover.js` (no plants), `src/checkpoints.js` (`burn`),
 `src/segments.js` (`burn`); `tests/burn.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m" (400 m, the owner's number); then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple." (`hopeFlowers`, 2 to 12).
+- **Why a look only**: the ground, physics, friends and traffic are exactly as they were; only pictures, checkpoints and segments read `burnplan.js`.
+
 ## A burn
 
 - **Record** (`trailBurns(s0, s1)`, `node tools/where.mjs burn`): `{ g, a0, a, b, b0, s, len,

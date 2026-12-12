@@ -4,6 +4,11 @@ The owner (2026-11-30): "Also I need a way to start at different checkpoints so 
 
 Code: `src/checkpoints.js` (pure: no three.js, no DOM), `main.js` (`homeS`, `startPick`, `pickStart`, `resetTo`), `index.html` (`#startPick` in the Settings step); `tests/checkpoints.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time." (testing areas without riding to them); then "Have an option for the section selection for random so I can start at a random spot"; never a mushroom field at random ("you should never start there."); picking it by hand stays ("Should picking the mushroom checkpoint by hand stay allowed? - Yes").
+- **Places come from the pickers only** (no ground sampling): the project-wide rule that everything reads the pickers' place records (`docs/conventions.md`); for checkpoints specifically, reason not recorded.
+
 ## What the player sees
 
 The title screen's step 3 (Settings) has a **Start at** row: `‹ Start ›`, and once a kind is picked a

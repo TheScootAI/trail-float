@@ -6,6 +6,12 @@ The owner (2026-12-01): "There should be some spots where there is a boulder at 
 
 Code: `src/world/bermjumps.js` (where, the shape, the plain tread beside it), `src/world/land.js` (`groundHeight` adds the shape, `ordinary`'s gates read `jumpHold`, `dirtDistance`, `treadFree`), `src/world/groundcover.js` (the boulder's scan), `src/world/skillplan.js` and `src/world/passersby.js` (keep off), `src/checkpoints.js` (Start at "Berm jump"), `tools/where.mjs bermjump`. Tests: `tests/bermjump.test.mjs`, with `tests/bermjump-ride.mjs` (rides one at any speed, nose first or switch, either way along it).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air" then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse."
+- **Why on the outside of the bend, off the tread**: it is a spot you choose (ride the berm's line out of the corner), never something a rider on the tread meets by surprise (`JUMP_IN` 0.9 m keeps it off the 0.8 m tread).
+- **One jump per berm at most**: reason not recorded.
+
 ## What it is
 
 At the end of some berms, on the **outside** of the bend where the wall dies away, a line of packed

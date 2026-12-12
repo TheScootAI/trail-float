@@ -2,6 +2,12 @@
 
 The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions already made). The owner's decision and quotes also stay in CLAUDE.md, which wins if the two ever disagree. Paths are from the repository root.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's numbers** (2026-11-29, a real GT-S): beep 22, buzz (28 since the owner's "change the haptic buzz pushback sound to start at 28mph."), nosedive 30, 32 down, 28 up.
+- **Why a speed scale and not faster numbers**: the owner picked "Real speed up 1.5x, numbers stay" (the numbers are the real board's); 1.5 was "too fast", so 1.25. Scaling the ground motion inside the sim was tried and rejected (8.5 times the jumps, every jump 2.25 times as far: "Why this and not the others", below).
+- **The feel pass**: hikers, bikers and animals keep the wall clock; onewheelers the world's (the owner's "Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.").
+
 ## Speed numbers (Onewheel GT-S)
 
   - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback

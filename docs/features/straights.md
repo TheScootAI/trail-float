@@ -8,6 +8,12 @@ Code: `land.js` "Straights" (`straightLake`, `shoreStraight`, `shoreLift`, `shor
 `rawProfile` and `makeObstacle`; `tools/straights.mjs`; `tests/straights.test.mjs`. Pins moved: `tests/greatlake.test.mjs`
 (the shore's level, the ground-step bound), `tests/speedscale.test.mjs` (the ride from 3600).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "there are a few long stretches that are straight and kinda boring" then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few"
+- **How the straights were found**: measured, not assumed (below): only the great lakes' shores (and later the mountain legs) are long and straight; the ordinary wander is never straight.
+- **The bends waited** on the owner (bending a shore moves a great lake's plan, dock finds and pinned hashes); they were built on 2026-12-12 ("Shore bends").
+
 ## What is straight (measured, not assumed)
 
 `node tools/straights.mjs` lists every run of 300 m of trail or more with no bend tighter than 30 m radius (the

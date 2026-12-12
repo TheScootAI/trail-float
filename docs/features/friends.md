@@ -78,6 +78,13 @@ file downloaded once; friends' files start after the player's own). Things learn
   calls and 62k triangles on Low.
 - **Long bridges** (2026-12-01): on a long bridge's 2.5 m deck friends ride single file down the middle and nobody passes (`deckHold` in `buddy.js`, from 20 m before the deck to 8 m after). Side by side, `separate` pushed a friend over the edge into the river. `docs/features/long-bridges.md`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: friends on an adventure, not a race (CLAUDE.md "Friends, not a race"): "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it"; "the other riders should just slow a bit here and there to let me get in front"; "Don't let riders clip through each other".
+- **Tried and changed**: friends that only closed at `V_DRIFT` were always way back ("other riders are not able to get in front of me anymore.  they are always way back.": `LEFT_BEHIND`); friends capped at 27 mph could not keep up ("I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a ceiling 1 mph under the nosedive); all starting at once looked robotic ("When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode": `START_DELAY_MAX` 5 s, the owner's number).
+- **Why distances are metres of trail** (`trailLength`), never `s` or z: a metre of z on a switchback is several of trail.
+- **Why real `BoardSim`s**: the friends ride the same physics as the player, so they fall, wobble and slow for the same reasons.
+
 ## Any number of friends (2026-12-05)
 
 The owner: "can you make it so I can select as many friends as I want to ride with me.  I want to see how it performs."

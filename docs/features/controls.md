@@ -4,6 +4,17 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
 
 Every riding control is listed in the game: **Controls** on the title screen's Ride step (and paused), one table in `padnav.js` `controlsHelp` (the owner, 2026-12-03: "need to add what the controls are to the start screen and anywhere else we have controls listed"; `menu.md`). A control added or moved changes there, in `README.md` and in the settings step's short lists (`index.html` `.keys`).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **Sticks do speed and steering, nothing else**: the owner tried sticks moving the camera and called it "nuts" (CLAUDE.md, Sticks). One mapping for gamepad and touch (`Input._sticks()`).
+- **Curved steering** (`STEER_EXPO`): the linear stick was "a tad too sensitive".
+- **Jump on R2, look back on R1**: the owner's PS5 controller (CLAUDE.md quotes); never RB for jump.
+- **Look behind is a hard cut**: "for the reverse camera just have it swtich to reverse, not spin around" (the 0.25 s swing was jarring).
+- **Redwood (Easy)**: first a 13 mph hold, then a 10 / 15 / 20 mph speed picker, both superseded by the owner's "It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." (`REDWOOD_MAX` 25: under the 28 mph buzz and the 30 mph nosedive). Gentler steering for Redwood was tried and reverted ("That steering change to redwood makes it to hard to turn.  Revert it"). No rock wobble on Redwood (the owner).
+- **Slow turns** (`lowTurn`, under 10 mph): "When under 10mph it turns way to sharply".
+- **Camera views**: four steps on the D-pad, the owner's ("Want it to just be a 4 step change when you pressed up and down on the dpad").
+- **Bonks**: the owner's own description of a real bonk (CLAUDE.md "Jumping"); the release is the jump; the windows (0.14 s before to 0.1 s after) and `SW_HZ` 2.2 (the wobble was "like a spaz" faster) are tuned to the owner's reports.
+
 ## Sticks and touch
 
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`. **A touch can never stick** (the owner: "Sometime the stick won't appear and i can't turn"): a lost pointerup left a stale id in the stick's slot and every later touch was ignored; now a new touch replaces the occupant in Redwood (one stick) or one silent for 1.2 s in Skyline, and `Input.reset()` (pause, start, blur, pagehide, hidden page, `lostpointercapture`, no finger left on the document) frees both sticks and the jump button.

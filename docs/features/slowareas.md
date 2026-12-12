@@ -24,6 +24,12 @@ from the trail so it is not easy to just go around all the boulders."
 Then (2026-12-01): "make the rock boulder sections twice as long, they are great" (see "Twice as long" below). And, of the
 levers that report listed: "And loosening the garden spacing still feels like it would help" ("Loosened", below).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.", then corrected: "For the stream crossing the rocks need to be closer together all the way across like you could actually ride over them. And I can drive full throttle into them and i just slow down, but i should crash if I don't go like 12mph or less through it is what I meant. They are areas that require slowdown, not force slowdown. Same for any other areas you added for slow down spots." ("They are areas that require slowdown, not force slowdown").
+- **Tried and rejected**: speed limits and drag in splits and gardens ("the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."; "again, the boulders are forcing me to slow down.  Just let me go through there.  The boulders will make me crash if I can't control myself"); walls of boulders either side ("couple more boulders in the trail in the boulder section.  You built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out from the trail so it is not easy to just go around all the boulders."): scattered far out instead. Nothing drags now; going too fast is a crash risk only (`SLOW_CRASH`).
+- **Numbers from the owner**: `CRASH_ROCK` 2.4 m/s ("i hit a boulder and just bounced off of it.  Was like 9mph"); gardens twice as long ("make the rock boulder sections twice as long, they are great"); spacing loosened 80 to 146 m ("And loosening the garden spacing still feels like it would help").
+
 ## Require, not force (`SLOW_CRASH`)
 
 - Nothing in a slow area slows a board by itself any more: `ISLAND_DRAG` is gone (the island is off-tread

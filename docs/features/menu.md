@@ -7,6 +7,12 @@ The owner, 2026-11-29, with a screenshot of the old one-screen title (portrait i
 bars showing): "We need to rethink the selection process here. I am fine with it being the rider
 selection step, the friends selection step, the ride settings step and then Let's Ride!"
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "We need to rethink the selection process here. I am fine with it being the rider selection step, the friends selection step, the ride settings step and then Let's Ride!" Four steps: rider, friends, ride settings, Let's Ride.
+- **Why it must fit without scrolling** at 390 x 664, 844 x 390 and 874 x 292: the owner plays on a phone held sideways (about 844 x 390), and in a browser with bars (874 x 292); 44 px targets for thumbs.
+- **Returning players open on step 4** (their picks are saved): reason not recorded beyond that.
+
 ## What it is
 
 The title screen (`#menu` in `index.html`) shows one step at a time over the 3D backdrop (the

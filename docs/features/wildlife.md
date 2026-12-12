@@ -94,6 +94,12 @@ decides, `world/critters.js` is the models and poses, `world/wildlife.js` draws;
   than 1 dB. Nobody has heard them.
 - Ride up to the world's own animals with the default friends (`playtest`, "Wildlife") and log distances from the camera before believing a radius. Lessons from building it (history): `docs/lessons.md`, "Wildlife".
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Add some animals. Deer, a bear, squirrels, etc."; then "Add bigfoot as an animal" (rare: a glimpse in the trees or crossing far ahead).
+- **On the mushroom trip** they run alongside, many of them (the owner, `mushroom-trip.md`).
+- **The species mix and rates**: reason not recorded.
+
 ## Bigfoot
 
 The owner (2026-12-05): "Add bigfoot as an animal". The rare one: a glimpse, not an encounter.

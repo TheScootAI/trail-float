@@ -23,6 +23,12 @@ Both, for the player; the step-off alone (a look) for the friends. Redwood and S
 Then (2026-12-05): "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making
 the front food slam down." (See "Riding switch" below.)
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes."; then the slam and foot forward ("The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool."), the heel side ("i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts."), the trailing foot riding switch ("When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making the front food slam down.") and the slam's steering lock ("Should the quick-stop slam lock steering? - Yes").
+- **Kept as signature moves**: the backwards step-off for Trooper and Bolt (the owner offered it).
+- **Rules**: a look only; the quick stop never falls or nosedives by itself (hill 13 is the pinned exception, `docs/next.md`); mirrored by `travelSign`.
+
 ## What happens
 
 "Front" and "back" below are for riding forward. A quick stop riding switch swaps them end for end ("Riding switch").

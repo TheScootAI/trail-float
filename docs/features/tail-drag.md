@@ -11,6 +11,14 @@ falls are going down these and also the most satisfying moments of riding one ou
 A first version, meant to be tuned by feel. Nothing here (feel, the sound, the rumble, the frame rate) has been checked
 on a device: there is no GPU, speaker or controller in the build environment.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right." and "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out." It is meant to be hard and the most satisfying thing to ride out.
+- **Then**: no turning with the tail down: "when your tail is dragging you should not be able to turn.  if you try a little it just won't turn and if you try a little harder then you will bail"; and loosened: "For the gran hill now I am tail dragging and then just falling.  Need to loosen up how long you can tail drag before falling a bit and check to make sure if i am pressing forward I am lifting the tail.  It could also just be a bit to steep, but want to check the first two things first" (`TAIL_RATE` 1 to 0.6, `TAIL_SLOW` 2 to 0.67, `TAIL_TURN_GRACE` 0.15 to 0.3 s, `TAIL_TURN_TIME` 0.25 to 0.4 s, `TAIL_TURN_COMMIT`: pushing forward is committing).
+- **The player only** (`sim.tailDrag`): the friends are bit for bit as before, so the feature cannot make them fall.
+- **The quick stop's slam locks steering too**: the owner's answer, "Should the quick-stop slam lock steering? - Yes" (`decisions.md`).
+- **Why the numbers**: the onset and lock values were tuned by measured rides (below, "Loosened"); the 37% threshold is where the board's tail meets flat ground (`TAIL_TOUCH`, measured from the board model).
+
 ## How it works
 
 `physics.js` "Tail drag" (its header comment is the specification; the numbers are exported constants there).

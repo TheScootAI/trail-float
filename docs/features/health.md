@@ -5,6 +5,12 @@ The owner (2026-11-30): "And i think we have a "health" meter. The more you fall
 There was no health meter before this. Everything below the quote is our design; the owner set only
 the three rules in it (more falls, more damage; faster falls, more damage; the ambulance at 0).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out."
+- **Damage scales with the fall's speed**; a 30 mph+ nosedive is never a knockout alone (the ambulance's 2026-12-01 rule).
+- **Healing**: our choice, the owner did not say (below, "Healing"); its rates: reason not recorded beyond that section.
+
 ## Rules that must not break
 
 - **One path.** Damage is taken in `main.js` `sim.onCrash`, the player's `BoardSim` only, while

@@ -9,6 +9,12 @@ A small procedural layer on the solved riding pose, for the player and both frie
 goofy too. No clips, no assets, nothing in the physics: the board, `sim.preload` and the landing crouch
 are untouched and add on top as before.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do."
+- **Rules**: a look only; the hips only drop; off in turns, air, falls and preload. Reason not recorded beyond "visual only".
+- **The amplitudes** (`MOTION`): reason not recorded beyond "a little".
+
 ## Code
 
 - `src/rider/idle.js` (no three.js, no DOM): `RiderMotion`, one per rider, and the constants `MOTION`.

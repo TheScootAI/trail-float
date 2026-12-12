@@ -7,6 +7,12 @@ pattern."
 "Friends, not a race" stays the default: race mode is only ever on because the player pressed the taunt, every new ride
 starts friendly, and no timer, positions or score are added.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern." Friendly stays the default; racing is only ever on because the player pressed the taunt.
+- **Tried and rejected**: racing friends that matched the player's speed ("We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.": the spring to the player's speed, `RACE_SURGE` / `RACE_BACK`, removed); then friends at max speed that could not be caught ("The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": their own pace, `RACE_PACE`); then too slow against a Skyline player ("in Race mode even with all the riders they are not keeping up.  I am going around 25-28 and staying out in front of them all.": `RACE_PACE_OPEN`); a wider passing line (1.3 m) was tried and dropped.
+- **Race rules from the owner**: "Also, when we are in Race mode no one should stop for the steeps or anything.  It is all out."; "if we are in race mode and the rider goes down, the other racers should not stop, they should just keep going" (racers do not wait).
+
 ## The button
 
 - Gamepad **LB / L1** (standard index 4; L on a Nintendo pad) while riding: `padnav.js` ACTIONS.riding `lb: 'taunt'`. It is

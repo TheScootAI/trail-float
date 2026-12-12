@@ -11,6 +11,12 @@ colour and hint), `src/world/findmeshes.js` (draws them), `src/boardstyle.js` (s
 (`stepStoke`, the hooks on `onPop` / `onLand` / `onCrash`, pause), `hud.js` `points()`, `workshop.js` (locked swatches),
 `audio.js` `pickup()`. Tests: `tests/stoke.test.mjs`, `tests/finds.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well." (10x, finds that unlock Workshop colours, no achievements or lore); "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end".
+- **Changed by the owner**: finds spread out ("The lime bumpers came way to close to the first found item. Need to space these finds out so it takes a while to find them all"; and one find a cabin); a fall costs points ("Should a fall ever cost points? - Yes": until then points only went up); the readout under the mph ("The points should be up under the mph so you know they are happening.").
+- **`FALL_SHARE` 0.1, `FALL_CAP` 250, `ARRIVE_POINTS` 200**: the assistant's picks when the owner said yes; reason not recorded.
+
 ## Design
 
 - **Personal and local.** The player's own points, on this device; never the friends' (they have no Stoke) and never

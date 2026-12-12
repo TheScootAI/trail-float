@@ -133,6 +133,12 @@ only draws the ones within 170 m.
     reaches. Not verifiable here: how it feels on the phone, and whether a hit near the edge looks
     right at speed (the screenshots were taken at 15 mph, software GL).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: warning: "when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk"; the look: "make the trail signs look like hiking trail signs. Brown and white"; solid panels: "And if the rider hits a sign and not just the sign post they should go down."
+- **Tried and changed**: the tutorial signs were 6.5 m apart at first, then "have the signs be much further apart" and "spread out some more"; the first warning signs were yellow diamonds, replaced by brown and white park panels, enlarged from 0.75 x 1.05 m to 1.0 x 1.4 m because brown is hard to see at 28 m (measured).
+- **`SIGN_RADIUS` 16.5 m** follows the physics constants (how far ahead a rider needs to read it at speed); a sign spot slides, never dropped, so every bend that needs a warning keeps one.
+
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants (the test holds it); left and right are tested by riding, not reasoned; a sign spot slides, it is never dropped; post and panel are one geometry in `land.js` for mesh, boards and bodies (friends and traffic keep clear: `signLane`).

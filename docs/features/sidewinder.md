@@ -105,6 +105,13 @@ switchbacks that only goes down, every one a berm.
   at 15, and at 20 mph 1.4 m off at the worst (on a wall; off the tread 2% of the time), no
   wipe-out at any of them.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: a real trail the owner loves, "the best onewheel trail", rebuilt from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"
+- **Superseded**: the separate ride is gone from the menu: "Remove the option for endless ride and sidewinder.  It is always endless trail" `?course=sidewinder` stays as a developer switch only.
+- **Why it carries on into the endless trail**: a seamless loop back to the top would be a step in the riding surface, which is never allowed (`docs/rules.md`).
+- **Why the switchbacks use their own numbers (`SW_G`)**: it is a mountain's zigzag reused; the GPX's own grades (`docs/measurements.md`) set them, not the mountains' defaults.
+
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land beyond lies lower by its `fall` (`datum(z)`, z alone); `setCourse` runs before anything samples the land (a change reloads).

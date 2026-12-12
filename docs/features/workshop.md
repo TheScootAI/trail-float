@@ -33,6 +33,12 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     in the shadow pass (+4 with two friends, measured). Touch dragging and phone frame rate in
     the workshop were not checked (software GL only).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: the Workshop (CLAUDE.md "The Workshop" quote); board tuning (the pushback warning off switch, the owner's idea); board sensitivity ("I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity.") and steering by the stick's side only ("Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved.").
+- **Why colours unlock by finds**: a reason to go down side trails (`stoke.md`); two standard colours to start.
+- **Riders collide moved** to the Friends step (the owner).
+
 ## CLAUDE.md's short version before the controller (kept verbatim)
 
     Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).

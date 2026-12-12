@@ -10,6 +10,11 @@ long river), `src/world/signs.js` (the LONG BRIDGE sign), `src/rider/buddy.js` (
 `src/checkpoints.js` (Start at "Long bridge"), `tools/where.mjs` (`longbridge`, `bridgesign`);
 `tests/longbridge.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!" (the plank sound); then "oh I can just go off the side of bridges.  THe railings do nothing." (solid rails, one geometry).
+- **Why the deck never steps** (`onDeck`): the riding surface must never step along the trail (`docs/rules.md`).
+
 ## What it is
 
 Every `LB_EVERY` (24) place slots from `LB_FIRST` (36) the river is a broad one, `2 * w` across where the

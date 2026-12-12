@@ -157,6 +157,13 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
 
 Owner (2026-12-03): "The rangers should always speak.  i would rather have less of them if we need than have them be quiet.  Same with Karins.  If there are to many Karins or Rangers yelling I will tell you to reduce them." A ranger's or Karen's shout (`chatter.js` `shout`, `always`) has no cooldown and no quiet gap and waits `SHOUT_WAIT` 8 s for a free moment; fewer of them is the knob (`P_RANGER`, `P_WAITING_KAREN`), not quieter ones.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail". Sparse, random, never solid, never in the way: life on the trail, not obstacles.
+- **Tuned by the owner**: "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (so a first-time player learns there are voices); "The rangers should always speak"; "Make sure karins are not to close together.  Had two within 100m of each other" (`KAREN_GAP` 600 m).
+- **Onewheelers hold 32 mph** (the owner's "The NPCs that pass by on the onewheel need to maintain like 32mph", in CLAUDE.md): a passing onewheeler that could be caught looked bad.
+- **Tried and rejected**: a full rider model (board and shadows) for passers-by, far too heavy; and fenders on their boards (the owner: no onewheel has a fender).
+
 ## Origin (moved from CLAUDE.md)
 
 - Other people on the trail (decision): hikers, mountain bikers, kids on bikes, other onewheelers both ways; rangers and a "Karen" hiker who tell you off: sparse, random, never solid, never in the way. Their lines are one table (`SHOUTS` in `passersby.js`), the recordings made from that text.

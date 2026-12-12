@@ -3,6 +3,12 @@
 The owner (2026-12-02): "i can't remember if we fixed this, but i think the collision with objects (rocks,
 boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall."
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall." (the body as well as the board); then "I was able to ride right through all these objects.   All objects like these should be collisions" (every solid drawn collides; the audit below); then "And the collisions with other riders is better, but now a little to forgiving.  I keep running into them and nothing happens.  I also hit a rock and just bounced off.  Not all rocks, there is some condition that causes it" (a rock that bounced the board off, fixed: `CRASH_ROCK` 2.4 m/s applies).
+- **`BODY_CRASH` 2.4 m/s**: the same as a boulder's crash speed, about 5.4 mph; reason for the exact value not recorded beyond matching `CRASH_ROCK`.
+- **Not added, on purpose**: a long bridge's rails for the body, a short bridge's stub posts (left for the owner), overhead signboards (below).
+
 ## What collided before
 
 `BoardSim._advance` (`src/rider/physics.js`) tested one thing against solids: the board's footprint, a

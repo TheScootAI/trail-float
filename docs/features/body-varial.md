@@ -11,6 +11,11 @@ misfired into spins). So the jump is only a jump again (a tap hops, a hold prelo
 lip-hops, exactly as on a plain board), and the varial has its own button: **Trick**, gamepad B / Circle, key V, the touch
 Trick button.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed." (switch stance, left stick reversed: harder at speed).
+- **Tried and rejected**: the quick tap of jump (`VARIAL_TAP` 0.18 s): "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button should be the trick button." It is the Trick button (Circle / B) now.
+
 ## What happens
 
 1. **The press.** Trick (`main.js` `doTrick` -> `sim.trick()`) is taken at the next step (`trickDue`), once per press (it

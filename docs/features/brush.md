@@ -13,6 +13,12 @@ bushes), `src/world/trees.js` (the `brush` prototype), `src/rider/physics.js` (`
 `src/rider/buddy.js`, `src/world/passersby.js`, `src/world/fauna.js`, `src/world/skillplan.js`,
 `src/audio.js` (`_brush`), `src/hud.js`; `tests/brush.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "We should have a section of trail that runs through bushes that are chest high. This happens. A longish section too so we feel lost in it. Hard to tell what is coming up and not a lot of room for error. Can just be smooth sailing through it through, no logs or rocks.": lost in it, little room for error, smooth sailing (no logs or rocks).
+- **Why 1.2 to 1.6 m**: chest high on a 1.74 m rider, as asked; leaves from 0.95 m off the centre line so the 0.8 m tread stays clear.
+- **The run length (200 to 300 m)**: "A longish section too"; the exact range: reason not recorded.
+
 ## A run
 
 - **Record** (`trailBrush(s0, s1)`, `node tools/where.mjs brush`): `{ a0, ra, a, b, rb, b0, s, len,

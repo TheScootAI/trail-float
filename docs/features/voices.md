@@ -149,6 +149,14 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
   bank. `tests/chatter.test.mjs`. A fall (`onCrash`) cuts the song off mid-line (`Chatter.songCut`, `Sound.stopSong()`, the subtitle cleared), so the ouch is not held behind its 9 s. It relies on `sim.inRuts` (physics.js). Recording: `docs/voices.md`.
 
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "dialog voices for things like when people fall to make comments and such, or fun noises when people bonk etc. Use all the onewheel lingo" (CLAUDE.md "Voices"), with onewheel lingo; later recorded conversations ("Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails.") and "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination." The backgrounds of Rootbeer, HowLau and Gent are the owner's; everyone else's are invented, so nothing may be invented about Rootbeer or HowLau (real people).
+- **Tried and changed**: the Trooper and the Mannequin swapped ("I feel the mannequin voice and the trooper voices are reversed"); the rut song cut short ("redo the rut song.  Cut out the whole last part from the Rootbeer part.") and limited ("Don't sing the rut song more than once every 10 minutes."); the catch phrase always at the start became random and once ("rootbeer seems to always say his line at the start.  Want to make it random and only said once."); gummy bears out ("Change that gummy bears line it sounds to childish. Need something more for the dude onewheelers"); Suno takes re-recorded in ElevenLabs (all audio is ElevenLabs only).
+- **Why lines decode one at a time** (`voiceslice.js`): "Can you load the lines while they are riding, play them when ready and then discard them?" (stream, use, drop: whole decoded sprites cost about 40 MB each).
+- **Why a sprite may be 3,000,000 B**: Gent and Michelle had run out of room under 2,000,000 B; the owner: "Voice caps can always be raised."
+- **Bart Miller**: a real person: no jokes about his injuries, nothing invented or insulting (`docs/rules.md`).
+
 ## The rut song at most once every 10 minutes (2026-12-01)
 
 The owner: "Don't sing the rut song more than once every 10 minutes." `COOLDOWN.rutsong` is 600 s (it was 60), on top of once per rut section.
