@@ -64,7 +64,8 @@ words = words.filter((w) => {
 // word the voice changed does not slip every later line by a word, as counting words did. With the script spoken word
 // for word it gives exactly what counting gave. A line whose heard words are not its script is printed.
 const norm = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
-const lines = SCRIPTS[name].lines.slice(+first);
+// VOICE_TAKE_LINES (a JSON array of texts): the take speaks exactly these (voice_add.mjs redo: lines re-recorded in place)
+const lines = process.env.VOICE_TAKE_LINES ? JSON.parse(process.env.VOICE_TAKE_LINES) : SCRIPTS[name].lines.slice(+first);
 const sc = []; // per script letter: its line
 lines.forEach((line, i) => {
   for (const ch of norm(line)) sc.push({ ch, i });

@@ -21,7 +21,13 @@
 //       in the decoded result and add its { t, d, text } to voices.json under its event. Checks: the old part
 //       of the sprite decodes to the same samples, every new line is found where it was put, nobody else's
 //       entry changed, no old line moved. An existing D/<take>.align.json is used as it is (a cut made by hand).
-//   prompt also takes --tags <json>: { "<line index in the take>": "tag" }, a direction tag per line (the
+//   node tools/voice_add.mjs redo <id> --dir D --take K --lines 0-21,34 --words W [--dry-run]
+//       RE-RECORD lines that already have an entry, in place: the take (made with `prompt --lines 0-21,34`, the
+//       same --take K) speaks exactly those script lines in that order. Cut on a real transcription W, levelled
+//       and joined to the END of the sprite as `append` does (the old part is byte for byte the same), then
+//       each line's existing voices.json entry gets the new { t, d, text } (same event, same position); the old
+//       audio stays in the sprite unused. Checks as `append`, and that no other entry moved.
+//   prompt also takes --lines <list> (script line indices, "0-21,34": a redo take) and --tags <json>: { "<line index in the take>": "tag" }, a direction tag per line (the
 //       others get --tag or the style); kept as tools/data/voice_takes/<take>.tags.json.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, statSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -67,12 +73,20 @@ function speaker(id) {
   return s;
 }
 
+/** "0-21,34" -> [0, 1, ..., 21, 34] */
+function parseLines(spec) {
+  return spec.split(',').flatMap((p) => {
+    const [a, b = a] = p.split('-').map(Number);
+    return Array.from({ length: b - a + 1 }, (_, k) => a + k);
+  });
+}
+
 function prompt(o) {
   const id = o._[1];
   const s = speaker(id);
   const from = +(o.from || 0);
   const to = o.to ? +o.to : s.lines.length;
-  const lines = s.lines.slice(from, to);
+  const lines = o.lines ? parseLines(o.lines).map((j) => s.lines[j]) : s.lines.slice(from, to);
   const voice = parseVoice(EL_VOICES[id]);
   const tag = o.tag ?? defaultTag(s.style);
   const tags = o.tags ? JSON.parse(readFileSync(o.tags, 'utf8')) : {};
@@ -264,6 +278,101 @@ function append(o) {
   console.log(`size ${id}.mp3: ${sizeBefore} -> ${statSync(sprite).size} bytes`);
 }
 
+/** Re-record existing lines in place (see the header): like append, but each entry is replaced, not added. */
+function redo(o) {
+  const id = o._[1];
+  const s = speaker(id);
+  const dir = o.dir;
+  const dry = !!o['dry-run'];
+  if (!dir || !o.take || !o.lines) throw new Error('redo: --dir <takes dir> --take K --lines 0-21,34');
+  const idx = parseLines(o.lines);
+  const prefix = takePrefix(id);
+  const take = join(dir, takeName(prefix, +o.take));
+  const events = s.events ?? EVENTS;
+  const texts = idx.map((j) => s.lines[j]);
+  const sprite = join(root, 'public/assets/voices', id + '.mp3');
+  const before = JSON.parse(readFileSync(INDEX, 'utf8'));
+  // script line j -> its place in voices.json: the event's list, at the number of earlier lines of that event
+  const slot = (j) => ({ ev: events[j], k: events.slice(0, j).filter((e) => e === events[j]).length });
+  const words = o.words || (existsSync(take + '.words.json') ? take + '.words.json' : null);
+  const cut = o.cut || 'gaps'; // gaps: on the [long pause]s (hoots do not transcribe); the words are a cross-check
+  if (cut === 'words' && !words) throw new Error(`redo --cut words needs a real transcription: ${take}.words.json`);
+  const reworded = new Set(o.reworded ? parseLines(o.reworded) : []);
+  console.log(`redo ${id}: ${idx.length} lines from ${take}.mp3 to the end of ${sprite}`);
+  process.env.VOICE_TAKE_LINES = JSON.stringify(texts);
+  if (existsSync(take + '.align.json')) console.log(`using the cut already in ${take}.align.json`);
+  else if (cut === 'gaps') run(process.execPath, ['tools/voices_cut_gaps.mjs', id, take + '.mp3', take + '.align.json', words || '', '0'], false);
+  else run(process.execPath, ['tools/voices_align_el.mjs', id, words, take + '.align.json', '0', take + '.mp3'], false);
+  const got = JSON.parse(readFileSync(take + '.align.json', 'utf8')).map(([start, end]) => ({ start, end }));
+  if (got.length !== texts.length) throw new Error(`the cut has ${got.length} lines, the redo ${texts.length}`);
+  // every slot must hold the line it replaces, unless that line was reworded on purpose (--reworded)
+  idx.forEach((j) => {
+    const { ev, k } = slot(j);
+    const old = before[id].lines[ev]?.[k];
+    if (!old) throw new Error(`${id}: no voices.json entry ${ev}[${k}] for script line ${j}`);
+    if (old.text !== s.lines[j] && !reworded.has(j)) throw new Error(`${id} line ${j}: voices.json has "${old.text}", the script "${s.lines[j]}": wrong slot, or pass --reworded ${j}`);
+  });
+  const pcm = decode(take + '.mp3');
+  const segs = got.map((l, i) => {
+    const lo = Math.max(l.start - PRE, i ? (got[i - 1].end + l.start) / 2 : 0);
+    const hi = Math.min(l.end + POST, i < got.length - 1 ? (l.end + got[i + 1].start) / 2 : pcm.length / SR);
+    return level(tighten(pcm.slice(Math.floor(lo * SR), Math.ceil(hi * SR)), s.keep?.[idx[i]]));
+  });
+  const gap = Math.floor(GAP * SR);
+  const all = new Float32Array(segs.reduce((n, x) => n + gap + x.length, gap));
+  const offs = [];
+  let at = gap;
+  for (const seg of segs) {
+    offs.push(at);
+    all.set(seg, at);
+    at += seg.length + gap;
+  }
+  const add = join(dir, `${id}.redo.mp3`);
+  const out = join(dir, `${id}.joined.mp3`);
+  const list = join(dir, `${id}.concat.txt`);
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '56k', add], { input: Buffer.from(all.buffer) });
+  writeFileSync(list, `file '${sprite}'\nfile '${add}'\n`);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', out], { encoding: 'utf8' });
+  if (r.status) throw new Error('ffmpeg concat failed: ' + r.stderr);
+  const was = decode(sprite);
+  const now = decode(out);
+  let differ = 0;
+  for (let k = 0; k < was.length; k++) if (was[k] !== now[k]) differ++;
+  console.log(`old part of the sprite: ${was.length} samples, ${differ} differ after the join`);
+  let bad = differ > 0;
+  const shifts = new Set();
+  const after = JSON.parse(JSON.stringify(before));
+  segs.forEach((seg, i) => {
+    const hit = locate(now, seg, was.length + offs[i], 4000);
+    const e = { t: +(hit.pos / SR).toFixed(3), d: +(seg.length / SR).toFixed(3), text: texts[i] };
+    shifts.add(hit.pos - was.length - offs[i]);
+    if (hit.score < 0.7 || shifts.size > 1 || hit.pos < was.length - gap) bad = true;
+    const { ev, k } = slot(idx[i]);
+    const old = after[id].lines[ev]?.[k];
+    if (!old) throw new Error(`${id}: no voices.json entry ${ev}[${k}] for script line ${idx[i]}`);
+    console.log(`  ${String(idx[i]).padStart(3)} ${ev}[${k}] was t ${old.t} d ${old.d} "${old.text}" -> t ${e.t} d ${e.d} match ${hit.score.toFixed(3)}  ${e.text}`);
+    after[id].lines[ev][k] = e;
+  });
+  if (bad) throw new Error('the join does not check out: nothing written');
+  if (dry) return console.log(`dry run: ${out} not copied, voices.json not written`);
+  const sizeBefore = statSync(sprite).size;
+  copyFileSync(out, sprite);
+  after[id] = { file: after[id].file, level: spriteLevels(sprite), lines: after[id].lines };
+  writeFileSync(INDEX, JSON.stringify(after, null, 1) + '\n');
+  for (const f of [take + '.align.json', words, o.tags].filter(Boolean)) {
+    const to = join(SAVED, f === o.tags ? takeName(prefix, +o.take) + '.tags.json' : f.split('/').pop());
+    console.log(`copy ${f} -> ${to}`);
+    copyFileSync(f, to);
+  }
+  const others = changedOthers(before, after, [id]);
+  console.log(others.length ? `WARNING other entries changed: ${others.join(', ')}` : 'other speakers: unchanged');
+  const redone = new Set(idx.map((j) => { const { ev, k } = slot(j); return `${ev}#${k}`; }));
+  const d = lineDiff(before[id], after[id]);
+  const strays = d.moved.filter((m) => !redone.has(m.split(':')[0]));
+  console.log(`${id}: ${d.added} new lines, ${d.moved.length} changed (${redone.size} redone), ${strays.length} others moved, ${d.gone.length} gone`);
+  console.log(`size ${id}.mp3: ${sizeBefore} -> ${statSync(sprite).size} bytes`);
+}
+
 const o = opts(process.argv.slice(2));
 const cmd = o._[0];
 try {
@@ -274,7 +383,8 @@ try {
   else if (cmd === 'fetch') fetchTake(o);
   else if (cmd === 'build') build(o);
   else if (cmd === 'append') append(o);
-  else throw new Error(`unknown command ${cmd} (prompt | fetch | build | append)`);
+  else if (cmd === 'redo') redo(o);
+  else throw new Error(`unknown command ${cmd} (prompt | fetch | build | append | redo)`);
 } catch (e) {
   console.error('voice_add: ' + e.message);
   process.exit(1);

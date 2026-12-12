@@ -1,4 +1,5 @@
-// Friends' voices: cut one Suno speech take per character into its lines and pack them into
+// Friends' voices (every line now ElevenLabs; the first 22 of six riders were Suno takes until 2026-12-12, then re-recorded in place:
+// tools/voice_add.mjs redo, docs/voices.md): cut one speech take per character into its lines and pack them into
 // a mono sprite, public/assets/voices/<character>.mp3, indexed by public/assets/voices/voices.json.
 //
 // How the takes were made (2026-11-28, the Suno connector's speech-create): one generation per
@@ -49,8 +50,8 @@ export const EVENTS = [
 ];
 
 // ElevenLabs voice of each character's continuation take (lines 22 on). The first 22 lines of
-// michelle, trooper, gent, rootbeer, bolt and mannequin are Suno takes, so for them this is a
-// different voice picked to suit (Suno downloads had run out); pixie, ranger and howlau are the
+// michelle, trooper, gent, rootbeer, bolt and mannequin were Suno takes until 2026-12-12 (their first lines are now re-recorded
+// in this same voice, tools/voice_add.mjs redo); pixie, ranger and howlau are the
 // same voice throughout.
 export const EL_VOICES = {
   michelle: 'Lana - Young & Lively (0zj1iWvloMkAXydIFsJR)',
@@ -119,7 +120,7 @@ export const SCRIPTS = {
     lines: ['Whoa, nosedive! You all right?', 'Ha! Yard sale!', 'Shake it off, buddy. Float on.', "Snail bail! We've all been there.", 'Splash! Little wet, huh?', "Oof! I'm okay, I'm okay!", 'Ate it! Ran with the devil and lost.', 'Nice bonk!', 'Clean bollie, buddy!', 'Bonk!', 'Send it!', 'Big air! So floaty!', 'Look at you go! Send it!', 'All right, you lead for a bit!', "Wait up, I'm coming!", 'Feel that pushback? Ease off.', "Let's float.", 'Oof!', 'Ugh!', 'Hup!', 'Hah!', 'Woo-hoo!'],
   },
   bolt: {
-    style: 'cheerful enthusiastic robot sidekick, bright synthetic voice, brisk short lines with short pauses (Suno)',
+    style: 'cheerful enthusiastic robot sidekick, bright synthetic voice, brisk short lines with short pauses (the first take was Suno; re-recorded in ElevenLabs 2026-12-12)',
     lines: ['Whoa! Nosedive detected! Are you okay?', 'Yard sale! Parts everywhere!', 'Recalibrate and float on, friend!', 'Snail bail! Velocity was insufficient!', 'Splash! Water is not rated for this board!', "Ow! Sensors say I'm fine!", 'Ate it! Ran with the devil, and lost!', 'Bonk detected! Excellent!', 'Bollie! Perfect execution!', 'Bonk!', 'Send it!', 'Maximum float achieved!', "You're sending it! Go, go, go!", 'You lead! I will follow!', 'Wait for me! Rolling!', 'Pushback! Ease off the nose!', "Let's float!", 'Oof!', 'Bzzt!', 'Hup!', 'Hah!', 'Woo-hoo!'],
   },
   ranger: {
@@ -173,7 +174,8 @@ for (const [name, song] of Object.entries(SONGS)) {
 // ranger.3, pixie.3, howlau.4, trooper.3 = the Mannequin). The sprites were NOT rebuilt from the takes: the lines were
 // appended to the mp3 (node tools/voice_add.mjs append: docs/voices.md). THE SCRIPT IS THE SPRITE'S ORDER: what was
 // recorded later comes later here, so conversations 1 to CONVO_FIRST come before the pile-up lines, and any written
-// after those are recorded later still (below them).
+// after those are recorded later still (below them). EXCEPTION (2026-12-12): the lines re-recorded in place (REDONE below, tools/voice_add.mjs
+// redo) keep their script position but sit at the END of the sprite, after everything else.
 export const CONVO_FIRST = 53; // conversations recorded before the pile-up lines
 const convoEvents = (name, lines) => {
   SCRIPTS[name].events = [...(SCRIPTS[name].events ?? EVENTS), ...lines.map(() => 'convo')];
@@ -203,6 +205,29 @@ for (const c of Object.keys(BART_LINES)) {
 for (const name of CONVO_SPEAKERS) {
   const more = convoLines(name, CONVO_FIRST, CONVO_TRIP);
   if (more.length) convoEvents(name, more);
+}
+// Lines RE-RECORDED in place (2026-12-12, tools/voice_add.mjs redo; docs/voices.md): the first 22 lines of the six riders whose
+// oldest takes were Suno (Gent's "Chin up" line 2 was already ElevenLabs), and the gummy-bear lines (Michelle's taunt and snack-check
+// lines, her and Gent's conversation 17). Script indices per speaker. Their audio is at the END of the sprite, after every other
+// line, so tests that read the sprite's order (tests/chatter.test.mjs) leave these out.
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+export const REDONE = {
+  michelle: [...range(0, 21), 34, 46, 67, 74],
+  gent: [0, 1, ...range(3, 21), 52, 53],
+  rootbeer: range(0, 21),
+  trooper: range(0, 21),
+  bolt: range(0, 21),
+  mannequin: range(0, 21),
+};
+/** The voices.json slots (`event#k`) of a speaker's re-recorded lines. */
+export function redoneSlots(name) {
+  const seen = {};
+  const out = new Set();
+  (SCRIPTS[name].events ?? EVENTS).forEach((e, i) => {
+    const k = (seen[e] = (seen[e] ?? -1) + 1);
+    if (REDONE[name]?.includes(i)) out.add(`${e}#${k}`);
+  });
+  return out;
 }
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
@@ -247,9 +272,9 @@ export const TAUNT_LINES = {
     tauntOffReply: ['Splendid. Civilised once more.', 'Quite right. Gently does it.', 'Phew. My hat nearly flew off.'],
   },
   michelle: {
-    tauntOn: ["Race you! I'm keeping count!", 'Loser buys the gummy bears!', "Come on, let's see you send it!"],
+    tauntOn: ["Race you! I'm keeping count!", 'Loser buys the burritos after the ride!', "Come on, let's see you send it!"],
     tauntOff: ["Okay, okay. Friendly ride again.", "Fine, I'll stop counting. For now.", "Truce! Let's just float."],
-    tauntOnReply: ["Oh, it's on! I'm counting!", "You're going down!", 'Gummy bears say I win!'],
+    tauntOnReply: ["Oh, it's on! I'm counting!", "You're going down!", 'Burritos say I win!'],
     tauntOffReply: ['Okay! But I was winning.', 'Truce! For now.', 'Fine. Back to fun mode!'],
   },
   pixie: {

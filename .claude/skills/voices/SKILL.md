@@ -74,6 +74,9 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
   feature in a line; a pair's conversation also plays with a silent third rider along. A second conversation for a
   pair changes numbers `tests/chatter.test.mjs` names (the pairs in its one-conversation test). Sprites are held compressed and decoded a line at a time (`src/voiceslice.js`); each stays at or
   under 3,000,000 B (`tests/chatter.test.mjs`, `docs/features/voices.md` "Sprite size").
+- **Redo lines that already exist** (a new voice for them, or reworded text): `prompt --lines 0-21,34` for the take, then `node tools/voice_add.mjs redo <id> --dir <dir> --take K
+  --lines 0-21,34 [--reworded 34] --cut words` (a real transcription; hand-set `[start, end]` in `<take>.align.json` for noises) joins the new audio to the END of the
+  sprite and replaces those entries in place (same event and position). The old audio stays in the file unused. Take number K: one more than the highest saved for that file prefix.
 - Nobody can hear the result here: say so; `node tools/soundlevel.cjs` only checks levels.
 - **Never run `node tools/voices.mjs --help`**: it wipes `public/assets/voices/voices.json` to `{}`. If it happens, `git checkout` the file (and any sprite) and redo the append.
 

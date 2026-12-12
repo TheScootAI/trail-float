@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { SCRIPTS } from './voices.mjs';
 
 const [name, audio, out, wordsFile, firstLine = '0'] = process.argv.slice(2);
-const lines = SCRIPTS[name]?.lines.slice(+firstLine);
+const lines = process.env.VOICE_TAKE_LINES ? JSON.parse(process.env.VOICE_TAKE_LINES) : SCRIPTS[name]?.lines.slice(+firstLine); // (VOICE_TAKE_LINES: voice_add.mjs redo)
 if (!lines) throw new Error(`${name}: no such speaker`);
 const SR = 44100;
 const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', audio, '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });

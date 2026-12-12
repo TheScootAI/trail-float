@@ -224,10 +224,10 @@ export const CONVOS = [
     ['trooper', 'A little. Do not tell the others.'],
   ],
   [
-    ['michelle', 'Gent, want a gummy bear?'],
-    ['gent', 'A bear? Made of gum? How extraordinary.'],
+    ['michelle', 'Gent, burrito after the ride? My treat.'],
+    ['gent', 'A burrito? Is that a sort of sandwich?'],
     ['michelle', 'Just try one. Trust me.'],
-    ['gent', 'Good heavens. I shall need the whole bag.'],
+    ['gent', 'Good heavens. I shall need a second one.'],
   ],
   [
     ['michelle', 'I am keeping count of your controlled dismounts.'],
@@ -442,7 +442,7 @@ export const CONVOS = [
   ],
   [
     ['mannequin', 'Okay, snack check. What did everybody bring?'],
-    ['michelle', 'Gummy bears. Obviously.'],
+    ['michelle', 'Burritos. Obviously.'],
     ['pixie', 'I brought cookies shaped like stars!'],
     ['mannequin', 'I brought nothing, dudes. Please share.'],
     ['michelle', 'Every single time.'],

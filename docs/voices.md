@@ -14,7 +14,7 @@ them; the current balance is in `CLAUDE.md`.
   the trail traffic `hikerf` `hikerm` (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and
   `wheeler` (10). **ElevenLabs budget** (account usage read 2026-11-29): creator tier, 6,958 of 128,620
   characters used this month, 121,662 left, next refill 2026-12-29; the running figures quoted below are
-  as each batch was recorded. The first 22 lines of michelle, trooper, gent, rootbeer, bolt and mannequin are Suno speech takes (pixie, ranger and howlau are ElevenLabs throughout, `EL_VOICES`), cut by
+  as each batch was recorded. The first 22 lines of michelle, trooper, gent, rootbeer, bolt and mannequin were Suno speech takes until 2026-12-12 (re-recorded in ElevenLabs: "Re-record the first lines" below; pixie, ranger and howlau are ElevenLabs throughout, `EL_VOICES`), cut by
   `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
   indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). The Trooper and the Mannequin swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES` in `tools/voices.mjs` builds the Trooper from the deadpan-robot takes and the Mannequin from the skater-dude takes. Change a line in
@@ -623,5 +623,55 @@ Lively" (0zj1iWvloMkAXydIFsJR), `eleven_v4`, one take each, each line with the s
   `tripHuge` -19.7 / -1.6). The speaker's loudness `level` was re-measured with the append (a 0.1% change).
 - **Cost**: 619 credits (account 81,339 -> 81,958 of 128,620; 46,662 left).
 - Nobody has heard them.
+
+## Re-record of the Suno first lines, and the gummy bears (2026-12-12)
+
+The owner (2026-12-05): "Forget we ever used suno.  Eleven labs is all we should be using from now on", and "Change that gummy bears line it
+sounds to childish. Need something more for the dude onewheelers" (done first for the trailer only).
+
+- **Gummy bears out, burritos in** (after the ride, nothing about drinking): Michelle's taunt `tauntOn[1]` "Loser buys the gummy bears!" ->
+  "Loser buys the burritos after the ride!" and `tauntOnReply[2]` "Gummy bears say I win!" -> "Burritos say I win!" (`tools/voices.mjs`
+  `TAUNT_LINES`, the reply was not on the owner's list but is the same joke); conversation 17 (Michelle, Gent, `CONVOS` in `src/chatter.js`, turn
+  structure unchanged, still four turns, Michelle's second turn untouched): "Gent, want a gummy bear?" -> "Gent, burrito after the ride? My treat." /
+  "A bear? Made of gum? How extraordinary." -> "A burrito? Is that a sort of sandwich?" / "Good heavens. I shall need the whole bag." ->
+  "Good heavens. I shall need a second one."; conversation 51 (snack check) Michelle: "Gummy bears. Obviously." -> "Burritos. Obviously."
+  (Gent's and Michelle's cast notes in `docs/features/voices.md` follow.)
+- **Re-record of the first 22 lines** of Michelle, Trooper, Gent (21: his "Chin up" line 2 was already ElevenLabs), Rootbeer, Bolt and the Mannequin,
+  same words, each speaker's established voice (`EL_VOICES`, `eleven_v4`, default settings, one generation each, the first line's tag carries the
+  character as in the conversation takes, every other line one short delivery tag, `[long pause]` after each): Michelle "Lana" `0zj1iWvloMkAXydIFsJR`,
+  Trooper "Sigma Centauri" `bAq8AI9QURijOtmeFFqT`, Gent "Timothy Pemberton Smythe" `qkG6pQFWpZTnYnoQZGFs`, Rootbeer "Mason Reed" `8PwhAQYisogJcn6egCE6`,
+  Bolt "Retro Robot" `ZEcx3Wdpj4EvM8PltzHY`, Mannequin "Jerry B." `rHWSYoq8UlV0YIBKMryp`. Michelle's take also carries the four gummy lines (26 lines),
+  Gent's the two (23). Take files (`tools/data/voice_takes/`, tags, words and cuts kept; mp3s are on the flows): `michelle.14`, `gent.12`, `rootbeer.13`,
+  `mannequin.10` (the Trooper), `bolt.9`, `trooper.10` (the Mannequin).
+- **Tool**: `node tools/voice_add.mjs redo <id> --dir D --take K --lines 0-21,34 [--reworded 34] --cut words`, with `prompt --lines` for the take:
+  levels each line like `append`, joins them to the END of the sprite (old part byte for byte the same: 0 samples differ), and REPLACES each line's
+  voices.json entry in place (same event, same position; every other entry and every other speaker unchanged; a guard stops it when a slot does not hold
+  the line it replaces, unless `--reworded`). The superseded Suno segments stay in the files unused (the Suno takes' mp3s are long gone, so a rebuild is
+  not possible); a later compaction of the sprites could drop them (about 300 kB each) but would move every `t`.
+- **Flows and credits** (take / transcription): Michelle `HG6utHV9pRFaT19Gkh52` 611 / 324, Gent `TcuLZx8JSL7k4VzghUSY` 580 / 359, Rootbeer
+  `RMnX75irJlrat7FKPgg5` 498 / 312, Trooper `UCaRDpHWGQ4dmjfTnP5Z` 486 / 297, Bolt `kjf1XZMiQcTCBKoYdm5a` 544 / 337, Mannequin `bc24bdNWAvsIclo8gcBs` 499 / 315:
+  **5,162 credits** in all (3,218 takes, 1,944 transcriptions; account 81,958 -> 87,120 of 128,620, 41,500 left).
+- **Checked** (real transcription of each take, scribe v1): every line was said word for word apart from the spelling "bollie" (heard "bally" / "bolly" in all six
+  takes, as before), Michelle's "Ooh." (heard "Oof"), Bolt's "Pushback" (heard "Push back"), the Trooper's "Woo. Hoo." (heard "Woo. Phew."), the Mannequin's
+  "Agh!" / "Hyah!" ("Ah." / "Hee-yah."); no direction tag was spoken. The noises (Oof, Hup, the laugh, the whoop) do not transcribe reliably, so the cuts for
+  lines 17 to 21 were set by hand from `silencedetect` (-40 dB) and the word times (`<take>.align.json`): the `[whooping]` tag produced a whoop BEFORE the
+  spoken one in most takes ("Woo! Tally ho!", "Woo-hoo, woo-hoo", "Woo-hoo ... Yee-haw"): only the spoken one is cut; the laugh line is the short laugh
+  the tag produced (Gent: two "ha"s; Michelle, Rootbeer: one burst). Bolt's take has no "Oof" word: its cut is the grunt and the sound after it (52.97 to 54.21 s); his "You lead! I will follow!" came out as "Yeah, you lead. I will follow." and the cut starts after the "Yeah" (43.48 s, a -31 dB dip).
+- **Loudness** (RMS dB of the cut lines in the sprite, mean and range; `VOICE_RMS` normalisation, `tools/voice_levels.mjs` on the whole sprite):
+
+| speaker | new lines | their RMS | the speaker's other lines |
+| --- | --- | --- | --- |
+| Michelle | 26 | -18.7 (-20.6 to -16.3) | -19.1 (-22.0 to -16.8) |
+| Trooper | 22 | -19.6 (-22.8 to -16.4) | -19.3 (-23.6 to -16.3) |
+| Gent | 23 | -18.6 (-22.4 to -16.0) | -18.6 (-22.3 to -16.3) |
+| Rootbeer | 22 | -18.8 (-23.3 to -16.4) | -19.0 (-23.3 to -16.3) |
+| Bolt | 22 | -19.1 (-21.9 to -16.3) | -19.3 (-25.0 to -16.4) |
+| Mannequin | 22 | -18.0 (-21.3 to -16.5) | -18.3 (-21.5 to -16.3) |
+
+  Peaks -1.4 to -1.7 dB everywhere, the sprites' `level` re-measured (changes of 0.5 to 1%).
+- **Sizes** (bytes, before -> after): michelle 2,071,446 -> 2,412,474; trooper 1,488,132 -> 1,751,263; gent 2,104,360 -> 2,459,102; rootbeer 1,965,754 -> 2,247,719;
+  bolt 1,581,389 -> 1,908,520; mannequin 1,610,829 -> 1,915,469. All under the 3,000,000 cap; 1,872,637 bytes more across the six (a ride downloads only
+  the sprites of the riders on it: +263 to +355 kB each).
+- Nobody has heard any of it: the new first lines sit beside their older ElevenLabs lines in the same voice now, so the voice no longer changes within a speaker.
 
 **Audio generation is ElevenLabs only (owner, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on").** Speech, sound effects and music all go through the ElevenLabs connector (`mcp__ElevenLabs__*`); do not use the Suno tools. The menu music is `eleven_music_v2_5`: `docs/features/menu-music.md`.

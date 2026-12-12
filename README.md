@@ -531,9 +531,9 @@ the X Bot in a white shell with glowing joints, Ranger the Ready Player Me chara
 hat and buffalo-check flannel, Pixie is Michelle with a violet pixie cut; **HowLau**
 (`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit from a photo; his pullover, helmet and pads are modelled in Blender (`tools/rider_howlau_blender.py` writes `tools/data/howlau_parts.json`).
 
-The voices are recorded speech: six of the riders' first lines are Suno speech takes; Pixie, Ranger and
-HowLau, every rider's later lines and every stranger's and passer-by's voice are ElevenLabs takes, cut into sprites by `tools/voices.mjs`.
-Check the Suno and ElevenLabs terms for the plan they were made on before redistributing them.
+The voices are recorded speech, every one an ElevenLabs take (`eleven_v4`), cut into sprites by `tools/voices.mjs`. The first lines of
+Michelle, Trooper, Gent, Rootbeer, Bolt and the Mannequin were first made with Suno speech and were re-recorded in ElevenLabs on 2026-12-12 (the
+old audio stays in each sprite file as unused bytes; `docs/voices.md`). Check the ElevenLabs terms for the plan they were made on before redistributing them.
 The animals, the hikers, bikers, rangers and other riders on the trail (`src/world/critters.js`,
 `src/world/folk.js`) and every other sound (`src/audio.js`) are made in code: nothing of them is
 downloaded or borrowed.

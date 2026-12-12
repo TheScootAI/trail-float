@@ -1017,3 +1017,9 @@ Then "Hitting the skill obstacles from the side should result in a bail.": `SIDE
 Then "If you go off an obstacle without pressing jump you should fall": `DROP_FALL_H`.
 ```
 
+## Moved from CLAUDE.md (2026-12-12, verbatim, to make room)
+
+```text
+**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
+**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+```
