@@ -317,6 +317,17 @@ const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
 // Table: docs/features/controls.md "Low-speed turning".
 export const LOW_TURN_V = 4.47; // m/s (10 mph): no change at or above this
 export const LOW_TURN_RATE = 1.0; // rad/s at full stick, on the tread, from a standstill to a walk: the strength (higher: sharper)
+// EXPERIMENT (the owner: "if I am rolling slow and going left and right it is less sensitive to turns. But if I lean forward it is more sensitive. In real life that is how we do a quick spin around is to drive the corner of the board down"):
+// below 10 mph, the turn rate is scaled by lowLean: ROLL_TURN of it with the stick alone, up to SPIN_TURN of it with the lean at its full, fading to 1 at 10 mph.
+export const ROLL_TURN = 0.45;
+export const SPIN_TURN = 2.4;
+export const SPIN_MAX = 3.2; // rad/s: the quickest spin
+export function lowLean(speed, thr) {
+  const t = Math.min(1, speed / LOW_TURN_V);
+  const sm = t * t * (3 - 2 * t);
+  const g = ROLL_TURN + (SPIN_TURN - ROLL_TURN) * Math.min(1, Math.abs(thr));
+  return g + (1 - g) * sm;
+}
 /** The low-speed turning factor (0..1] at `speed` m/s (either way: riding switch is the same): monotone, 1 from LOW_TURN_V up. */
 export function lowTurn(speed) {
   if (speed >= LOW_TURN_V) return 1;
@@ -1485,7 +1496,8 @@ export class BoardSim {
       const tt = -Math.sign(toX) * bank; // > 0: the bank is behind this turn
       const cap = Math.max(grip * BANK_MIN_GRIP, (G * (mu + tt)) / (1 - mu * Math.min(tt, BANK_MAX)));
       const slow = this.lowTurn ? lowTurn(speed) : 1; // (the player's board: 1 from 10 mph up)
-      const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1)) * slow;
+      let rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1)) * slow;
+      if (this.lowTurn && speed < LOW_TURN_V) rate = Math.min(rate * lowLean(speed, this.thr), SPIN_MAX); // EXPERIMENT (branch slowturn): rolling slow = calm turns, leaning in = a quick spin
       this.yawRate = -steerEff * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.faceScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
       if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(steerEff)) * this.v) / Math.max(this.v * this.v, 4);
