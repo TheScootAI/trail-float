@@ -46,7 +46,7 @@ function skinned(material, bones, depth) {
 }
 
 // Clothes: [shirt, trousers, hat, pack] for walkers; [jersey, shorts, helmet, frame] on bikes;
-// [jacket, trousers, helmet, fenders] on boards.
+// [jacket, trousers, helmet, (unused: boards have no fender)] on boards.
 const HIKER_SHIRTS = [0x2f6d8c, 0xb5452e, 0x6f8a3a, 0xd9b34a, 0x7b4f8e, 0xe2ddd0, 0x34505e, 0xc86f4a];
 const HIKER_PANTS = [0x5b5446, 0x3b4250, 0x7a6a52, 0x2f3a33, 0x8a7d66];
 const HIKER_HATS = [0xcdbb8e, 0x9a3a2e, 0x2c5a7a, 0x4f6a3a, 0xe8e2d2];
@@ -67,7 +67,6 @@ const KID_FRAMES = [0xff3b30, 0x007aff, 0x34c759, 0xaf52de, 0xff9500, 0x5ac8fa];
 const OW_JACKETS = [0xd8a419, 0xc2376e, 0x2a9d8f, 0xe76f51, 0x3d405b]; // never the friends' teal and moss or the player's orange
 const OW_PANTS = [0x2b2d33, 0x3b4250, 0x5a4a3a];
 const OW_HELMETS = [0x1e1f22, 0xf4f4f0, 0xd23b2b, 0xf2c230];
-const OW_FENDERS = [0x1d1e20, 0x2b78c8, 0xd23b2b, 0x8b3fb8, 0x2fa36b];
 
 const _m = new THREE.Matrix4();
 const _pm = new THREE.Matrix4();
@@ -184,7 +183,7 @@ export class Traffic {
     else if (a.karen) cols = [pickOf(KAREN_TOPS, h, 1), pickOf(KAREN_PANTS, h, 7), pickOf(KAREN_HATS, h, 41), pickOf(KAREN_PACKS, h, 233)];
     else if (a.kind === 'hiker') cols = [pickOf(HIKER_SHIRTS, h, 1), pickOf(HIKER_PANTS, h, 7), pickOf(HIKER_HATS, h, 41), pickOf(PACKS, h, 233)];
     else if (a.kind === 'kids') cols = [pickOf(KID_JERSEYS, h, 1), pickOf(SHORTS, h, 7), pickOf(KID_HELMETS, h, 41), pickOf(KID_FRAMES, h, 233)];
-    else if (a.kind === 'onewheel') cols = [pickOf(OW_JACKETS, h, 1), pickOf(OW_PANTS, h, 7), pickOf(OW_HELMETS, h, 41), pickOf(OW_FENDERS, h, 233)];
+    else if (a.kind === 'onewheel') cols = [pickOf(OW_JACKETS, h, 1), pickOf(OW_PANTS, h, 7), pickOf(OW_HELMETS, h, 41), 0x1d1e20];
     else cols = [pickOf(JERSEYS, h, 1), pickOf(SHORTS, h, 7), pickOf(HELMETS, h, 41), pickOf(FRAMES, h, 233)];
     for (let k = 0; k < 4; k++) {
       _c.setHex(cols[k]); // (into the working, linear space, as the vertex colours)

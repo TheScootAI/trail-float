@@ -35,3 +35,8 @@ each corner element is `max(calc(N px * scale), --hud-ox, env(safe-area-inset-*)
 ## Not scaled
 
 The title / menu screens (own fit rules, see `menu.md`).
+
+
+## Menus on a big screen
+
+Now scaled too, by their own `--ui-scale` (the launch page, the title-screen steps, Times, Ride over): `menu.md`, "Big screens". It does not follow `--hud-scale`: the menu steps are gentler (about short side / 620) because the menu's phone tiers read the real viewport.

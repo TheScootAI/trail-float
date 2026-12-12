@@ -71,3 +71,16 @@ Normal is the old fixed curve bit for bit. The left stick, keyboard, friends and
 ## Right stick steers by X only (2026-12-05)
 
 The owner: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved." `radial()` applied the dead zone to the stick's 2D length and rescaled along the vector, so Y shrank X. Steering now reads `gp.axes[2]` alone through an axial dead zone (`axial()`, 0.18, rescaled so full X is still 1); with Y at 0 it is identical to before. The right stick's `rx` / `ry` (look-around, knocked out; the Workshop camera) and the left stick (lean, menus) still use `radial()`: the left stick's X leaks into the lean the same way, left alone because the owner only reported the right stick. The touch right stick already used X only. `tests/input.test.mjs`.
+
+
+## Swatch hit areas (2026-12-12)
+
+The colour grid (9 across, 20 and 18 swatches) measured 33 px a swatch at 844 x 390 and 28 px at 874 x 292, under the 44 px tap rule. Each swatch is now a transparent `<button>` that is the hit area, with the colour drawn by a `.sw` span inside it (3 px in each side, so neighbours never overlap and the look is the old one, a little bigger). Sizes (`workshop.js` CSS):
+
+| viewport | panel | grid | hit area |
+| --- | --- | --- | --- |
+| landscape, over 340 px high (844 x 390) | `min(440px, 52vw)` | 9 across | 45.7 x 44 px, the visible swatch about 40 x 38 |
+| 340 px high and under (874 x 292) | `min(468px, 55vw)` | 10 across, two rows each | 44.4 x **40** px |
+| held upright (390 x 664) | full width | 7 across | 48 x 44 px |
+
+Real 44 x 44 does not fit at 292 px of height (header, two labels and four rows leave about 160 px for the rows), so there the hit area is 44 wide and 40 tall: the one exception, and still twice the old 28. Narrower landscape screens than 844 (667 x 375: cells 35 px wide) shrink the width; the height stays 44. The wider panel needed room: the Board tuning card's "Board sensitivity" label is now "Sensitivity" and its buttons 54 px minimum, so the card (left) ends at x 390, clear of the panel at 844 x 390 (393). `tests/boardstyle.test.mjs` pins the numbers. Screenshots at 844 x 390, 874 x 292, 390 x 664 and 667 x 375; touch not tried.

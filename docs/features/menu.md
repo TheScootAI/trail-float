@@ -177,3 +177,22 @@ From "Title screen steps":
 
 ## Launch page tightened for four tiles (2026-12-07)
 The owner, with a TV screenshot (about 1000 x 460 CSS px at 2x): "Can tighten this up now that there are less options." The sideways-phone layout (`max-height: 480px`, wide) was a 0.8fr / 1.2fr grid sized for six tiles, leaving a big gap. Now `auto auto` columns, centred (`justify-content: center`), gap `clamp(24px, 5vw, 72px)`, the tile block 296 px wide, growing to `clamp(296px, 34vw, 372px)` from 360 px high. Order, focus rows and keys are unchanged. Checked at 1000 x 460, 1160 x 480, 844 x 390, 874 x 292 (no scroll).
+
+
+## Big screens (2026-12-12)
+
+The owner, on a TV: "The text in the top left does not scale with screen size.  I am testing on my tv" (the HUD half is `hud-scale.md`; the launch page and these menus were still fixed px, small at 1080p).
+
+`index.html` sets `--ui-scale` on `:root` in steps keyed on the SHORT side of the viewport (like `--hud-scale`), and `#launch, #menu, #times, #rideOver { zoom: var(--ui-scale); }`:
+
+| short side (CSS px) | scale | | short side | scale |
+| --- | --- | --- | --- | --- |
+| up to 699 (every phone, either way, and a small tablet) | 1 | | 1100 (1080p is 1.6) | 1.75 |
+| 700 | 1.1 | | 1250 | 2 |
+| 800 | 1.3 | | 1440 | 2.3 |
+| 900 | 1.45 | | 1700 (4K 2160) | 2.8 |
+| 1000 | 1.6 | | | |
+
+About short side / 620: whatever the screen, the menu lays out in a viewport of 600+ short-side CSS px (`tests/hud.test.mjs` pins `w / scale >= 600`). That matters because the phone tiers (`max-height: 480px`, `340px`, `min-aspect-ratio`) read the REAL viewport, not the zoomed one, so a step must never lay the menu out in less room than the roomy (untiered) layout was made for. At scale 1 nothing changes: 390 x 664, 844 x 390 and 874 x 292 are the same pixels as before (screenshots compared). `zoom` is standard CSS now (Chrome, Safari, Firefox 126+); a browser without it shows the old small menu. In a zoomed overlay `getBoundingClientRect` and `clientWidth` are in zoomed units (the overlay fills the viewport: `clientWidth` is viewport / scale); nothing in the game reads them for these screens.
+
+Checked headless at 1920 x 1080 (launch page, Rider, Settings, Ride steps) and at the three phone sizes; touch and a real TV were not. The Workshop is its own screen and has its own sizes (`workshop.md`).

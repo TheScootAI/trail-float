@@ -107,6 +107,26 @@ test('HUD scale: 1 for anything with a short side up to 500 px (the phones, ever
   assert.equal(scaleAt(3840, 100), 1, 'a letterbox sliver is not a big screen');
 });
 
+// Menu scale on big screens (the owner, on a TV: "The text in the top left does not scale with screen size.  I am testing on my tv"):
+// the launch page and the title-screen menus zoom by --ui-scale, 1 for every phone and small tablet.
+const UI_STEPS = [...HTML.matchAll(/@media \(min-width: (\d+)px\) and \(min-height: (\d+)px\) \{ :root \{ --ui-scale: ([\d.]+); \} \}/g)].map((m) => ({ w: +m[1], h: +m[2], s: +m[3] }));
+const uiAt = (w, h) => UI_STEPS.reduce((s, st) => (w >= st.w && h >= st.h ? st.s : s), 1);
+test('menu scale: 1 on every phone (menu.md sizes included), rising with the short side, the overlays zoom by it', () => {
+  assert.ok(UI_STEPS.length >= 6, 'the steps are there');
+  for (const [w, h] of [[844, 390], [874, 292], [390, 664], [667, 375], [932, 430], [500, 900], [699, 699]]) assert.equal(uiAt(w, h), 1, `${w} x ${h}`);
+  let last = 1;
+  for (const st of UI_STEPS) {
+    assert.equal(st.w, st.h, 'keyed on the short side');
+    assert.ok(st.s > last && st.s <= 3, `step ${st.w}: ${st.s} rises, within the cap`);
+    last = st.s;
+  }
+  // the menu always lays out in at least about 600 css px of short side: no big-screen step gets ahead of the phone height tiers
+  for (const st of UI_STEPS) assert.ok(st.w / st.s >= 600, `step ${st.w} lays out in ${Math.round(st.w / st.s)} px`);
+  assert.ok(uiAt(1920, 1080) >= 1.6 && uiAt(1280, 720) >= 1.1, '1080p well over 1.5, 720p a little bigger');
+  assert.equal(uiAt(3840, 100), 1, 'a letterbox sliver is not a big screen');
+  assert.match(HTML, /#launch, #menu, #times, #rideOver \{ zoom: var\(--ui-scale\); \}/, 'the launch page and the menus take it');
+});
+
 test('HUD scale: every HUD size is calc(N px * var(--hud-scale)); at scale 1 each N is today\'s px value', () => {
   const sizes = {
     '.meta': { 'font-size': 13, gap: 14, 'margin-top': 8 },

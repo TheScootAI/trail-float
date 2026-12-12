@@ -972,3 +972,19 @@ From "Trail skills features", as it stood before the owner's "go off the end" qu
 ```text
 Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 ```
+
+
+## Moved (cleanup): Must not break lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the fender and TV-menu quotes)
+
+From "Long steeps and rut sections" and "Trail traffic" (also in `docs/features/long-steeps.md`, `traffic.md`):
+
+```text
+Must not break: see `long-steeps.md`; friends never bail.
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
+```
+
+CLAUDE.md's HUD-scale entry as it stood before the menu scale was added (verbatim):
+
+```text
+- **The HUD scales on big screens** (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."): `--hud-scale` (`index.html`), phones unchanged; new HUD sizes are `calc(N px * var(--hud-scale))`. `tests/hud.test.mjs`; `hud-scale.md`.
+```
