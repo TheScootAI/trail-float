@@ -106,7 +106,7 @@ out more": **one find a cabin**, and no two finds within 400 m of each other any
 way to close to the first found item. Need to space these finds out so it takes a while to find them all": the start guard
 (Orange, z 188) is alone at the start; the first bumper (Lime, kind `early`, z 805, 617 m on, on the main trail) is the
 second find in plain sight, the side trail keeps two (Teal and Pink, 147.5 m apart along it), and 28 lie along the main
-trail, **at least 924 m apart** (tested: 900), 1.2 km on average, the kinds mixed (never the same twice running), bumper
+trail (23 since five went to the destinations, below), **at least 924 m apart** (tested: 900), 1.2 km on average, the kinds mixed (never the same twice running), bumper
 and guard alternating, no colour twice in a part. The first is 918 m past Lime. Where the world has nothing to stand at (the
 mushroom trips at z 2360, 14840, 27320, 39800 and the Sidewinder's downhill) the gap is longer: 2 km at the most. A far find
 costs no more to lay than a near one (steep 60 ms at z 25,000+, cabin 34 ms, ford 6 ms, the rest cached with their place
@@ -122,30 +122,51 @@ records; a split, garden or brush anchor looks 400 m either side of its z).
 | 6 | `lake:7:bumper` | bumpers | Yellow | lake | 3589 | 4.6 | By a great lake's dock |
 | 7 | `splitpre:2:rail` | rail guards | Blue | splitpre | 4994 | 6.6 | Before a trail split |
 | 8 | `steep:11:bumper` | bumpers | Graphite | steep | 6123 | 7.9 | At the foot of a steep drop |
-| 9 | `lookout:14:rail` | rail guards | Sky | lookout | 7276 | 9.4 | At a mountain lookout |
-| 10 | `gardenpre:4:bumper` | bumpers | Coral | gardenpre | 8408 | 10.6 | Before a boulder garden |
-| 11 | `lake:19:rail` | rail guards | Forest | lake | 9828 | 12.6 | By a great lake's dock |
+| 9 | ~~`lookout:14:rail`~~ | rail guards | Sky | lookout | 7276 | 9.4 | At a mountain lookout (dropped for `dest:pond`) |
+| 10 | ~~`gardenpre:4:bumper`~~ | bumpers | Coral | gardenpre | 8408 | 10.6 | Before a boulder garden (dropped for `dest:camp`) |
+| 11 | `lake:19:rail` | rail guards | Purple (was Forest) | lake | 9828 | 12.6 | By a great lake's dock |
 | 12 | `ford:21:bumper` | bumpers | Sand | ford | 10941 | 15.2 | Past a stream ford |
-| 13 | `cabin:23L:rail` | rail guards | Copper | cabin | 11982 | 15.0 | Behind a cabin |
+| 13 | ~~`cabin:23L:rail`~~ | rail guards | Copper | cabin | 11982 | 15.0 | Behind a cabin (dropped for `dest:stones`) |
 | 14 | `steep:24:bumper` | bumpers | Teal | steep | 12906 | 16.2 | At the foot of a steep drop |
 | 15 | `ford:27:rail` | rail guards | Pink | ford | 14080 | 18.3 | Past a stream ford |
 | 16 | `lake:31:bumper` | bumpers | Mint | lake | 16074 | 22.3 | By a great lake's dock |
-| 17 | `splitpre:8:rail` | rail guards | Purple | splitpre | 17418 | 23.9 | Before a trail split |
+| 17 | ~~`splitpre:8:rail`~~ | rail guards | Purple | splitpre | 17418 | 23.9 | Before a trail split (dropped for `dest:bigfoot`) |
 | 18 | `brush:4:bumper` | bumpers | Plum | brush | 18574 | 25.5 | After a run of tall brush |
 | 19 | `lookout:38:rail` | rail guards | Yellow | lookout | 19761 | 27.5 | At a mountain lookout |
-| 20 | `steep:40:bumper` | bumpers | Orange | steep | 21163 | 28.4 | At the foot of a steep drop |
-| 21 | `lake:43:rail` | rail guards | Graphite | lake | 22310 | 27.6 | By a great lake's dock |
+| 20 | ~~`steep:40:bumper`~~ | bumpers | Orange | steep | 21163 | 28.4 | At the foot of a steep drop (dropped for `dest:bear`) |
+| 21 | `lake:43:rail` | rail guards | Copper (was Graphite) | lake | 22310 | 27.6 | By a great lake's dock |
 | 22 | `ford:45:bumper` | bumpers | Blue | ford | 23401 | 30.5 | Past a stream ford |
 | 23 | `cabin:47L:rail` | rail guards | Mint | cabin | 24443 | 32.0 | Behind a cabin |
 | 24 | `steep:49:bumper` | bumpers | Copper | steep | 25567 | 31.5 | At the foot of a steep drop |
 | 25 | `splitpre:12:rail` | rail guards | Sand | splitpre | 26890 | 37.8 | Before a trail split |
-| 26 | `lake:55:bumper` | bumpers | Red | lake | 28551 | 39.2 | By a great lake's dock |
+| 26 | `lake:55:bumper` | bumpers | Coral (was Red) | lake | 28551 | 39.2 | By a great lake's dock |
 | 27 | `splitpre:14:rail` | rail guards | Plum | splitpre | 29928 | 42.3 | Before a trail split |
 | 28 | `bridge:60b:bumper` | bumpers | Sky | bridge | 31297 | 41.3 | By a long bridge |
 | 29 | `ford:63:rail` | rail guards | Coral | ford | 32780 | 44.0 | Past a stream ford |
 | 30 | `cabin:65L:bumper` | bumpers | Forest | cabin | 33789 | 42.7 | Behind a cabin |
-| 31 | `lookout:68:rail` | rail guards | Lime | lookout | 35367 | 45.4 | At a mountain lookout |
+| 31 | `lookout:68:rail` | rail guards | Sky (was Lime) | lookout | 35367 | 45.4 | At a mountain lookout |
 | 32 | `steep:70:bumper` | bumpers | Purple | steep | 36788 | 48.1 | At the foot of a steep drop |
+| 33 | `dest:pond` | rail guards | Lime | at | 5946 | | At the pond, down a side trail |
+| 34 | `dest:camp` | bumpers | Orange | at | 8346 | | At the kids camp, down a side trail |
+| 35 | `dest:stones` | rail guards | Graphite | at | 12131 | | In the stone circle, down a side trail |
+| 36 | `dest:bigfoot` | rail guards | Forest | at | 18289 | | At Bigfoot's cave, down a side trail |
+| 37 | `dest:bear` | bumpers | Red | at | 20716 | | At the bear's den, down a side trail |
+
+**Destinations (2026-12-12).** The five destination side trails (`side-trails.md` "Destinations") each hold a find
+(`sidetrailplan.js` `sideDestFinds`, added with `addFinds`). For each, the same-part `SPOTS` row nearest it is dropped
+(commented out in `SPOTS`, struck through above) and that row's colour goes to the row that had the destination's, so
+the late rows all stand and there is still one find per locked colour per part (16 + 16): Forest guards (Bigfoot) take
+`splitpre:8`'s Purple to `lake:19`; Graphite guards (stones; `cabin:23L` was 213 m from them) give `lake:43` Copper; Red
+bumpers (bear) take `steep:40` out, and `lake:55` takes the Coral of `gardenpre:4`, dropped for the camp (it stood 94 m
+from the camp's clearing); Lime guards (pond) take `lookout:14` out and give `lookout:68` its Sky. 23 finds stand on the
+main trail, still 924 m apart at the least; across a dropped row guard and bumper may come twice (three places). A
+destination's side trail covers its fork to fork in the gap rule: the longest stretches with no find are beside the pond
+and camp trails (6123 to 7950, 1.8 km) and before Bigfoot's (16074 to 18000, 1.9 km), under 2.2 km (tested). `finds.js`
+`dedupe` still stands an added find over a `SPOTS` one of the same colour and part (that one `replaced`, never laid); the
+test asserts nothing is replaced, so a later re-spread that hands out a destination's colour fails loudly.
+
+Arriving in a destination's clearing (within 0.8 of its radius, `sceneAt`) also pays `ARRIVE_POINTS` 200 once a ride
+(`Stoke.arrived(id)`), toast "Found the pond  +200".
 
 - **start**: about 200 m of trail in, on the tread 0.35 m either side of the centre line, slid forward off the first rocks
   and tutorial signs (never dropped). The autopilot from the trailhead picks the guard up. The first bumper (`early`) is the
@@ -178,7 +199,7 @@ addFinds([{ id: 'pond:1', kind: 'guard', color: 'Teal', z: 12480, across: 18, hi
 // side of its centre line (+ toward +x), or x for a world point (x, z); hint the Workshop's line
 ```
 
-A colour may have more than one find (any of them unlocks it); the Workshop's hint is the first one's. Add the new one to
+One find per colour per part stands: an added find replaces a SPOTS find of the same part and colour (`dedupe`, above); between two added ones the first stands. Add the new one to
 `tests/finds.test.mjs`'s counts and reachability checks.
 
 ## The Workshop

@@ -16,7 +16,7 @@
 import { baseTrailX, baseTrailDX, trailCabins, trailGreatLakes, trailLongBridges, trailSteepDrops, placeAt, trailObstacles, tutorialSigns, getCourse, tutorialField } from './land.js';
 import { trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBrush } from './brushplan.js';
-import { trailSideTrails, sidePoint, sideObstacles, sideDrops } from './sidetrailplan.js';
+import { trailSideTrails, sidePoint, sideObstacles, sideDrops, sideDestFinds } from './sidetrailplan.js';
 import { trailTrips } from './tripplan.js';
 import { PALETTE } from '../boardstyle.js';
 
@@ -47,6 +47,8 @@ export const findHint = (kind) => HINTS[kind] || 'Out on the trail';
 // on the main trail), the side trail's two, then 28 along the main trail, 1.2 km apart on average and never under 920 m
 // (but across a mushroom trip), one per cabin, the kinds mixed (never the same twice running), guard and bumper alternating.
 const SPOTS = [
+  // The five destinations (sidetrailplan.js sideDestFinds) hold a colour each: per destination the same-part row nearest it
+  // is dropped and its colour goes to the row that had the destination's (so the late rows stand: no long gaps).
   ['start', 0, 'rail', 'Orange', 190],
   ['early', 0, 'bumper', 'Lime', 805],
   ['side', 0, 'rail', 'Teal', 889],
@@ -55,29 +57,29 @@ const SPOTS = [
   ['lake', 7, 'bumper', 'Yellow', 3589],
   ['splitpre', 2, 'rail', 'Blue', 4994],
   ['steep', 11, 'bumper', 'Graphite', 6123],
-  ['lookout', 14, 'rail', 'Sky', 7276],
-  ['gardenpre', 4, 'bumper', 'Coral', 8408],
-  ['lake', 19, 'rail', 'Forest', 9828],
+  // ['lookout', 14, 'rail', 'Sky', 7276], (dropped: the nearest guard row to dest:pond (Lime rail))
+  // ['gardenpre', 4, 'bumper', 'Coral', 8408], (dropped: the nearest bumper row to dest:camp (Orange bumper), 94 m from it)
+  ['lake', 19, 'rail', 'Purple', 9828], // (Purple, not Forest: Forest guards are dest:bigfoot's)
   ['ford', 21, 'bumper', 'Sand', 10941],
-  ['cabin', '23L', 'rail', 'Copper', 11982],
+  // ['cabin', '23L', 'rail', 'Copper', 11982], (dropped: the nearest guard row to dest:stones (Graphite rail), 213 m from it)
   ['steep', 24, 'bumper', 'Teal', 12906],
   ['ford', 27, 'rail', 'Pink', 14080],
   ['lake', 31, 'bumper', 'Mint', 16074],
-  ['splitpre', 8, 'rail', 'Purple', 17418],
+  // ['splitpre', 8, 'rail', 'Purple', 17418], (dropped: the nearest guard row to dest:bigfoot (Forest rail))
   ['brush', 4, 'bumper', 'Plum', 18574],
   ['lookout', 38, 'rail', 'Yellow', 19761],
-  ['steep', 40, 'bumper', 'Orange', 21163],
-  ['lake', 43, 'rail', 'Graphite', 22310],
+  // ['steep', 40, 'bumper', 'Orange', 21163], (dropped: the nearest bumper row to dest:bear (Red bumper))
+  ['lake', 43, 'rail', 'Copper', 22310], // (Copper, not Graphite: Graphite guards are dest:stones')
   ['ford', 45, 'bumper', 'Blue', 23401],
   ['cabin', '47L', 'rail', 'Mint', 24443],
   ['steep', 49, 'bumper', 'Copper', 25567],
   ['splitpre', 12, 'rail', 'Sand', 26890],
-  ['lake', 55, 'bumper', 'Red', 28551],
+  ['lake', 55, 'bumper', 'Coral', 28551], // (Coral, not Red: Red bumpers are dest:bear's)
   ['splitpre', 14, 'rail', 'Plum', 29928],
   ['bridge', '60b', 'bumper', 'Sky', 31297],
   ['ford', 63, 'rail', 'Coral', 32780],
   ['cabin', '65L', 'bumper', 'Forest', 33789],
-  ['lookout', 68, 'rail', 'Lime', 35367],
+  ['lookout', 68, 'rail', 'Sky', 35367], // (Sky, not Lime: Lime guards are dest:pond's)
   ['steep', 70, 'bumper', 'Purple', 36788],
 ];
 
@@ -187,7 +189,11 @@ function anchor(kind, which, i, zHint) {
     }
     case 'at': {
       // a find added by addFinds: at main trail parameter z, `across` m to the side of its centre line (+x side
-      // positive), or at a world point (x, z) when x is given
+      // positive), or at a world point (x, z) when x is given, or where its `at()` says (asked only now: a destination's)
+      if (which.at) {
+        const p = which.at();
+        return p ? { x: p.x, z: p.z, s: which.z } : null;
+      }
       if (Number.isFinite(which.x)) return { x: which.x, z: which.z, s: which.z };
       return { ...onTrail(which.z, which.across || 0), s: which.z };
     }
@@ -214,17 +220,36 @@ export function allFinds() {
   if (LIST) return LIST;
   LIST = SPOTS.map(([kind, which, part, name, zHint], i) => {
     const hex = PALETTE.find((p) => p.name === name).hex;
-    return { id: `${kind}:${which}:${part}`, i, kind, which, part, hex, name, hint: findHint(kind), zHint, laid: false, gone: false, x: NaN, z: NaN, s: NaN, u: null, side: -1 };
+    return { id: `${kind}:${which}:${part}`, i, kind, which, part, hex, name, hint: findHint(kind), zHint, laid: false, gone: false, replaced: null, x: NaN, z: NaN, s: NaN, u: null, side: -1 };
   });
+  addFinds(sideDestFinds()); // the destinations at the end of the long side trails (sidetrailplan.js, destplan.js)
   return LIST;
+}
+/**
+ * One find per colour per part, whatever the table says: where an added find (addFinds: a destination's) has the colour
+ * and part of a SPOTS one, the added one stands and the SPOTS one is dropped (`replaced` names the find that took its
+ * colour; it is `gone` and never laid). Between two added finds of one colour the first added stands. Deterministic, so
+ * a branch that re-spreads SPOTS and one that adds destinations merge without counting colours by hand.
+ */
+function dedupe(list) {
+  const keep = new Map(); // part + hex -> the find that stands
+  for (const f of list) if (f.kind === 'at' && !keep.has(f.part + f.hex)) keep.set(f.part + f.hex, f);
+  for (const f of list) if (f.kind !== 'at' && !keep.has(f.part + f.hex)) keep.set(f.part + f.hex, f);
+  for (const f of list) {
+    const k = keep.get(f.part + f.hex);
+    if (k === f) continue;
+    f.replaced = k.id;
+    f.laid = true;
+    f.gone = true;
+  }
 }
 /**
  * Add finds to the table (a later feature's destination scene, a side trail's end ...). Each spec:
  *   { id (unique, stable: say 'pond:1'), kind: 'guard' | 'bumper' (or part: 'rail' | 'bumper'), color (a PALETTE name or
  *     hex), z (main trail parameter), across (m to the side of the main trail's centre line, + toward +x; default 0)
  *     or x (a world x: then (x, z) is the point itself), hint (the Workshop's line: where to look) }.
- * The colour must be a locked one (boardstyle.js LOCKABLE); a colour may have more than one find (any of them unlocks
- * it). Call before the ride reaches it (at import time is best); a duplicate id is ignored. Returns the records added.
+ * The colour must be a locked one (boardstyle.js LOCKABLE); one find per colour per part stands (dedupe: an added one
+ * replaces the SPOTS one). Call before the ride reaches it (at import time is best); a duplicate id is ignored. Returns the records added.
  */
 export function addFinds(specs) {
   const list = allFinds();
@@ -234,10 +259,11 @@ export function addFinds(specs) {
     const part = sp.part || (sp.kind === 'guard' ? 'rail' : sp.kind === 'bumper' ? 'bumper' : null);
     const pal = PALETTE.find((p) => p.name === sp.color || p.hex === String(sp.color).toLowerCase());
     if (!part || !pal || !Number.isFinite(sp.z)) throw new Error(`finds.js addFinds: a find needs id, kind guard | bumper, a palette colour and z (${JSON.stringify(sp)})`);
-    const f = { id: String(sp.id), i: list.length, kind: 'at', which: { z: sp.z, across: sp.across || 0, x: sp.x }, part, hex: pal.hex, name: pal.name, hint: sp.hint || findHint('at'), zHint: sp.z, laid: false, gone: false, x: NaN, z: NaN, s: NaN, u: null, side: -1 };
+    const f = { id: String(sp.id), i: list.length, kind: 'at', which: { z: sp.z, across: sp.across || 0, x: sp.x, at: sp.at || null }, part, hex: pal.hex, name: pal.name, hint: sp.hint || findHint('at'), zHint: sp.z, laid: false, gone: false, replaced: null, x: NaN, z: NaN, s: NaN, u: null, side: -1 };
     list.push(f);
     added.push(f);
   }
+  dedupe(list);
   return added;
 }
 
@@ -261,8 +287,8 @@ export function lay(f) {
 export const layAll = () => allFinds().map(lay);
 /** May finds be here at all? The endless trail only: not the Sidewinder course nor the tutorial's field (a section: main.js). */
 export const findsOn = () => getCourse() === 'endless' && tutorialField() === null;
-/** The find for (part, hex), or null. */
-export const findFor = (part, hex) => allFinds().find((f) => f.part === part && f.hex === hex) || null;
+/** The find for (part, hex) (the one that stands: never one a destination's replaced), or null. */
+export const findFor = (part, hex) => allFinds().find((f) => f.part === part && f.hex === hex && !f.replaced) || null;
 /** The hint for a locked colour of `part`: where its find lies. */
 export const hintFor = (part, hex) => {
   const f = findFor(part, hex);

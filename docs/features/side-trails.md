@@ -188,8 +188,10 @@ forest, not them), so the colliders are too.
   the side line, facing the way of travel), not on a main leg 50 m away. The restart moves back
   along the line, off a ledge and its landing (`sideRestart`), so a fall on a ledge is not followed by
   another; within 3 m of the main trail (the forks) the restart is the main trail's.
-- **Only on the endless trail**: on the Sidewinder course and in the tutorial's field there are none
-  (`away()` in `sidetrailplan.js`).
+- **Only on the endless trail**: on the Sidewinder course there are none (`away()` in `sidetrailplan.js`). The
+  tutorial's field (x -1429, z 5750) lies 1.3 km off the main trail: no side trail comes within 600 m of it, and they
+  stay while it is laid (the world outside the field is the same with it laid: `tutorial.test`; they were switched
+  off with it until the pond's trail came within that test's 1.5 km).
 - **Friends stay on the main trail.** `buddy.js` rides the main line by `s`; a friend on a 0.9 m tread
   with rocks would need its own line-follower and would block the player. They ride round and the group
   meets again at the far junction (the pump circuit's pattern). While the player is on the side trail,
@@ -261,6 +263,103 @@ Measured 2026-12-10 (after the turn lock was merged, nothing in the trail change
   along, or open the 4 m bend at 40 m), not the lock.
 
 A follower rides the middle of the tread exactly; a hand will not. Expect it to be harder than the table.
+
+## Destinations (2026-12-12)
+
+The owner: "so if there are reasons to take sidetrails to get the bonus items then you can add them anywhere.  they should be pretty long to get to the reward.  Be fun to take a side trail down to a pond with a bunch of flowers and animals around it and get a new rail guard color.  Things like that.   Maybe another one is taking a long trail into the forrest to find a kids camp of a bunch of cabins, a lake etc.   Another one ends in a weird scene.  One ends at a cave where big foot lives.  One with the bear. etc.  Can have some fun with these!"
+
+Five more entries in `SIDE_TRAILS_DEFAULT`, each with a `dest`. Trail 0 (z 872 to 1024) is as it was: its line, tread,
+ledges, rocks, edges, signs and world hash are unchanged (checked against `gamefeel` with a hash of the base world, the
+game world along every trail with the new z ranges skipped, and every trail list).
+
+| id | junctions (z) | tread | clearing (x, z) | find | `?z=` (the first fork's sign) |
+| --- | --- | --- | --- | --- | --- |
+| pond | 5670 / 6230 | 688 m, 10 ledges | (-144, 5943), r 17, pond r 7.5 | Lime rail guards | 5660 |
+| camp | 7950 / 8710 | 896 m, 14 ledges | (-125, 8351), r 22, lake r 11 | Orange bumpers | 7940 |
+| stones | 11910 / 12370 | 601 m, 10 ledges | (158, 12130), r 14 | Graphite rail guards | 11900 |
+| bigfoot | 18000 / 18580 | 705 m, 14 ledges | (-145, 18289), r 12 | Forest rail guards | 17990 |
+| bear | 20410 / 21050 | 794 m, 10 ledges | (175, 20715), r 15, pool r 3.6 | Red bumpers | 20400 |
+
+**Shape.** Each is ridden DOWN from its first fork (`down: 1`: its ledges fall riding a to b; trail 0's `down: -1`
+falls riding b to a, so `down` mirrors the ledge profile, the obstacle clearances, `sideRestart`, the bank, the lip
+boulders and groundcover's lip log). The line bulges 100 to 130 m off the main trail (`bulge`), weaving (`weave`,
+`wave`); the clearing stands at the bulge's apex (`dest.at` 0.5 of its length), `dest.off` m out from the line on the
+side away from the main trail, so it is 90 to 140 m from the main trail, in the trees. No ledge, rock or root within
+`DEST_CLEAR` 16 m of path of it. Then on down to the second fork: **no dead end**; the rider is back on the main trail
+at b, ahead of where they left. The way out climbs back onto the main trail's bench: over the last `OUT_RAMP` 30 m
+the tread leans toward one even ramp (no ledge on it), so Bigfoot's last metres climb 24 %, not 53 % (a cruise stalled
+on them). Friends ride the main trail as for trail 0. Junctions: chosen with
+`tools/destsearch.mjs <z0> <z1>` (every picker's list kept 30 m clear of a junction, no mushroom field or trip, no
+Sidewinder, mountain or great lake on it, `sideTrailProblems` empty, a clearing on gentle dry ground with no boulder,
+cabin or landmark in it); tested in `tests/destinations.test.mjs`.
+
+**The clearing** (`sidetrailplan.js` `sideScene`, `sceneGround`): a level pad at the tread's height where the line
+passes (full to 0.75 r, blended back to the land by r + 7 m), a dirt path (`SPUR_HALF` 0.55 m, painted as tread) from
+the line to the find, a pond basin with a rim where there is one (`sideWater`: land.js's game `waterAt` takes it,
+`baseWaterAt` is what the pickers read, so no picker sees it), Bigfoot's knoll (`destplan.js` `sceneRaise`). The forest
+and the cover keep out of it (`sceneClear`; the camp and the cave yard are bare, `sceneBare`). What stands in it:
+`destplan.js` `sceneLayout(q)`, pure, from a hash of the id (the same on every device and art style): props (drawn by
+`world/destinations.js`), boulders, bushes and trees (added to the trail's edges, so groundcover, forest and slowplan
+take them as theirs), the camp's cabins (`structures.js` `buildCabin`; collided by `cabinCollide`), colliders
+(`SCENE_SOLIDS`, `SCENE_CABINS`: in `BoardSim`'s list in `main.js`, headless the same), the animals and the find.
+The edge boulders collide through `slowplan.js` `boulderCollide` / `boulderCollideAbove`, which now read them
+beside a boulder garden's or a split's z as well (they were skipped there: the camp's and the bear's trails run 100 m
+out beside one: a metre off their tread, 61 % of places met something solid, now 83 to 84 %).
+Nothing laid out stands on the tread (`q.onTread`) or the dirt path.
+
+**Getting there**: within 0.8 of the clearing's radius (`sceneAt`), not falling: `Stoke.arrived(id)` pays
+`ARRIVE_POINTS` 200 once a ride, toast "Found the pond  +200" (`main.js` `stepStoke`). The side trail's x10 distance is
+paid as on trail 0. **The find** (`sideDestFinds`, `finds.js` `addFinds`): at the end of the dirt path; the same-part
+SPOTS row nearest it is dropped and the colours shuffled so each stays one find (`stoke.md` "Destinations").
+
+**The signs**: each fork's SIDE TRAIL sign names the place and how far along the tread (`face: 'sidetrail:<id>:<km>'`,
+painted lazily in `signs.js`): "SIDE TRAIL / THE POND 0.3 KM / FLOWERS · WILDLIFE".
+
+### The pond
+A pond 7.5 m across in the far half of the clearing: 110 flowers in six colours round it (none on the path), reeds at
+the edge (the near shore open), lily pads, some in bloom, a log bench; aspens and pines framing the far side. Residents:
+three deer across the water, two rabbits in the flowers, two squirrels, a turkey. The find, Lime rail guards, at the
+end of the path, on the near shore.
+
+### The kids camp (Camp Wobbly Pines)
+Four kids' cabins in an arc facing a fire pit (glowing embers, four log benches), a flagpole with the camp flag, two
+picnic tables, a lake 11 m across (1.2 m deep) with a dock and two canoes pulled up beside it, a "CAMP / WOBBLY PINES"
+sign on two posts, tall pines all round. Residents: two squirrels, a turkey. The find, Orange bumpers, by the fire.
+
+### The weird scene (the stone circle)
+Ten standing stones in a ring (a gap facing the trail is the way in) with three lintels; in the middle a lone green
+folding chair faces a onewheel stood on its tail, glowing (emissive rails and a pool of its light: it blooms where bloom
+is on); a small sign "WHERE BOARDS / GO TO CHARGE"; fireflies drifting and blinking. No animals. The find, Graphite rail
+guards, between the chair and the board.
+
+### Bigfoot's cave
+A knoll raised in the clearing's far side, its face steep where the mouth is: a dark arch laid on the face (found by
+the ground's own height, so it fits whatever the hill is), a rim of rocks, boulders heaped round it. Eleven big
+footprints lead out of the mouth; a yellow "WARNING / BIGFOOT AREA / DO NOT FEED" sign by the path. Bigfoot himself
+stands at the mouth's edge, tame (`fauna.js` `_tame`): an idle loop, a glance at a rider within 30 m, never alert,
+never running, never in the way (wander 0.5 m). No jump scare, nothing trapping. The find, Forest rail guards, at the
+mouth.
+
+### The bear
+Berry bushes round the clearing (red and blue berries), a pool 3.6 m across where now and then a fish jumps, a stump, a
+"BEAR DEN / GIVE HIM SPACE" sign. The bear ambles among the bushes on the far side, tame as Bigfoot (wander 3.2 m, never
+at you). The find, Red bumpers.
+
+### Cost
+Built when the camera is within 450 m of a clearing's middle, one at a time over a few frames (`buildScene` is a
+generator: `BUDGET` 3 ms a frame, a step being 4 props, a sign, a cabin, a point of the cave's mouth or a merge of
+3000 vertices), dropped past 600 m (`destinations.js` `BUILD` / `DROP`); a clearing is 90 m and more off the main
+trail behind trees, so it appears in the trees, not in view. Measured (headless Chromium, this machine; median of 5):
+the worst frame of a build 1.8 to 6 ms (it was 4 to 22 ms built in one frame). Each is a few merged meshes of plain
+colours (the pond 6, 5150 triangles; the camp the most, 12400 with its cabins), one of glowing things, one plane per
+sign, the cabins' instanced logs, an instanced mesh of fireflies or fish. `tools/gpucost.cjs --q high --time day
+--views 5943,8351` with and without them: at the pond's z no change (out of view), at the camp's +4 draw calls,
++5000 triangles. The trail's own table and edges are made a step a frame from 2600 m ahead
+(`sideWarm`), the edges' free-space search through a 4 m spatial hash.
+
+### What cannot be verified here
+How long they feel by hand, whether the descent is fun, frame rate on the phone, the glow's look with bloom on a real
+GPU, the animals' animation: no GPU, no hands. Screenshots at 844 x 390 (software GL) show each clearing.
 
 ## Open questions for the owner
 

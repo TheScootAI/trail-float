@@ -28,7 +28,8 @@
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Distances to the trail come
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
-import { sideTrailAt } from './sidetrailplan.js';
+import { sideTrailAt, sideScenes } from './sidetrailplan.js';
+import { sceneLayout } from './destplan.js'; // (the animals that live at a side trail's destination: tame, see _tame)
 import { sectionSolid, nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep, inGrandHill, baseWorld, sectionCurved } from './land.js';
 import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
 import { inBrush } from './brushplan.js';
@@ -465,6 +466,43 @@ export class Fauna {
     this.gone = new Set(); // ids of Bigfoots who have vanished this ride: they do not come back
     this.pack = new Map(); // the trip's runners (and those who just peeled off), by id: kept awake wherever they run to
     this.ref = null; // the player on the trail this step, for the runners (_ref)
+    this.residents = new Map(); // the animals living at a destination (destplan.js), awake now, by id
+  }
+
+  /**
+   * Wake or sleep the animals that live at a side trail's destination (destplan.js sceneLayout animals: the pond's deer,
+   * the bear in his berry bushes, Bigfoot at his cave). Tame: they keep to their own idle loop round home and only turn
+   * their heads to a rider (_tame); never alert, never fleeing, never coming at anyone. Woken as their clearing comes
+   * within range, as a cell's animals are.
+   */
+  _residents(me) {
+    for (const [id, a] of this.residents) if (Math.abs(a.homeZ - me.z) > this.range + 40) this.residents.delete(id);
+    for (const q of sideScenes(me.z - this.range, me.z + this.range)) {
+      for (const s of sceneLayout(q).animals) {
+        if (this.residents.has(s.id) || Math.abs(s.z - me.z) > this.range) continue;
+        const a = this._make({ ...s, id: 4e9 + (s.seed >>> 0), side: 1, cx: s.x, cz: s.z, r: 16, alt: 14, dir: 1 }, { alarm: -1 }); // (an animal's id is a number: its pose and its coat's shade are hashed from it; the map keeps the name)
+        a.resident = true;
+        a.wander = s.wander;
+        a.rank = 0;
+        this.residents.set(s.id, a);
+      }
+    }
+    for (const a of this.residents.values()) this.active.push(a);
+  }
+
+  /** A destination's animal (_residents): its idle loop round home, a look at a rider who comes near, nothing else. */
+  _tame(a, dt) {
+    if (a.state !== 'idle') this._idle(a);
+    else if (a.t >= a.dur) this._idle(a);
+    const kind = IDLE_KIND[a.sub] || IDLE_KIND.look;
+    if (kind[1] > 0 && Math.hypot(a.homeX - a.x, a.homeZ - a.z) > a.wander) a.wantYaw = Math.atan2(a.homeX - a.x, a.homeZ - a.z); // (never far from home)
+    let look = 0;
+    if (kind[1] === 0 && a.dr < 30) look = clamp(wrapAngle(Math.atan2(-a.rx, -a.rz) - a.yaw), -1.2, 1.2); // (a glance at you, from where it stands)
+    this._go(a, a.wantYaw, kind[1] * a.sp.walk, dt, 2.5);
+    a.head = damp(a.head, kind[0], 4, dt);
+    a.up = damp(a.up, kind[2], a.species === 'bear' ? 2.2 : 7, dt);
+    a.look = damp(a.look, look, 5, dt);
+    a.flag = damp(a.flag, 0, 8, dt);
   }
 
   /** Wake or sleep Bigfoot near the player. Never woken within BIGFOOT_WAKE of the player (no popping in). */
@@ -591,6 +629,7 @@ export class Fauna {
       this._packUp(me, k0, k1);
     } else for (let k = k0; k <= k1; k++) for (const a of this.cells.get(0, k)) this.active.push(a);
     this._bigfoots(me);
+    this._residents(me);
     for (const a of this.extra) this.active.push(a);
     if (!(dt > 0)) return;
     dt = Math.min(dt, 0.1);
@@ -600,7 +639,8 @@ export class Fauna {
       this._threat(a, riders);
       a.age += dt;
       a.t += dt;
-      if (a.mode === 'air') this._hawk(a, dt);
+      if (a.resident) this._tame(a, dt);
+      else if (a.mode === 'air') this._hawk(a, dt);
       else if (a.species === 'bigfoot') this._bigfoot(a, dt);
       else this._animal(a, dt);
     }
@@ -656,7 +696,7 @@ export class Fauna {
       // that work its edge, anywhere otherwise
       const hx = a.homeX - a.x;
       const hz = a.homeZ - a.z;
-      if (Math.hypot(hx, hz) > a.sp.wander) a.wantYaw = Math.atan2(hx, hz) + (a.rng() - 0.5) * 0.8;
+      if (Math.hypot(hx, hz) > (a.wander ?? a.sp.wander)) a.wantYaw = Math.atan2(hx, hz) + (a.rng() - 0.5) * 0.8;
       else if (a.species === 'squirrel' || a.species === 'fox') {
         nearestTrail(a.x, a.z, _nt);
         a.wantYaw = Math.atan(trailDX(_nt.s)) + (a.rng() < 0.5 ? Math.PI : 0) + (a.rng() - 0.5) * 0.9;

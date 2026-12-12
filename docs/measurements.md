@@ -44,6 +44,7 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 | `node tools/cpuframe.cjs [--q] [--z] [--seconds] [--extra touch=1] [--base URL]` | JavaScript time per frame of each of `present()`'s updates and the simulation (mean, p95, worst) |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
 | `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `flow`, `landmark`, `berm`, `skill`, any `trail*` export) |
+| `node tools/destsearch.mjs <z0> <z1> [--span ..] [--bulge ..] [--why]` | Where a destination side trail could go: junction pairs, bulges and seeds every rule lets stand (`side-trails.md` "Destinations") |
 | `node tools/straights.mjs [--radius R] [--min M]` | The trail's long straights (no bend under R m, default 30, for M m of trail, default 300) and what lies in each: place, held tread, humps, rocks, roots, drops, signs, berms, rise and fall |
 | `node tools/ship.mjs` / `--mark-published` / `--push` | Test, build and print the Artifact `files` map of what changed (`publish`) |
 | `node tools/imgdiff.mjs <dirA> <dirB> [names] [--out DIR]` | Two screenshot sets of the same views: mean difference, share of pixels changed, luminance; difference pictures |

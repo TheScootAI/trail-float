@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { sideObstacles, sideDrops, sideBoulders, sideLogs } from './sidetrailplan.js';
+import { sideObstacles, sideDrops, sideBoulders, sideLogs, sceneClear, sceneBare } from './sidetrailplan.js';
 import { sectionRocks, tutorialField, tutorialFieldCover, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
@@ -887,6 +887,7 @@ export class GroundCover {
       if (skillDistance(x, z) < 0.3) return null; // nor under a skills feature, or in the lanes on and off it
       if (inBrush(x, z)) return null; // nor in a brush run's field: the bushes are all there is (forest.js), no double planting
       if (rockDistance(x, z) < 0.25) return null; // nor inside a boulder (slowplan.js)
+      if (sceneClear(x, z) < 1 && (!thin || sceneBare(x, z))) return null; // nor a prop in a side trail's destination clearing (destplan.js), nor a plant in a bare yard
       if (thin && keep < 1) {
         const k = 1 - (1 - keep) * smoothstep(thinNear[0], thinNear[1], dd);
         if (hash2i(Math.floor(x * 29), Math.floor(z * 29), 3301) / 4294967296 >= k) {
@@ -1212,7 +1213,7 @@ export class GroundCover {
         if (dr.x < x0 || dr.x >= x0 + CELL || dr.z < z0 || dr.z >= z0 + CELL) continue;
         const sc = 1.7 / this.logLength;
         const r = this.logRadius * sc;
-        const yaw = dr.yaw + Math.PI; // (down the trail: the way it falls)
+        const yaw = dr.yaw + (dr.fall > 0 ? 0 : Math.PI); // (down the trail: the way it falls)
         v.set(dr.x + Math.sin(yaw) * 0.3, groundHeight(dr.x, dr.z) + 0.03 - 2 * r, dr.z + Math.cos(yaw) * 0.3);
         yawQ(yaw);
         s.setScalar(sc);

@@ -975,6 +975,30 @@ From "Trail skills features", as it stood before the owner's "go off the end" qu
 Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 ```
 
+## Moved (destinations): two "How the owner works" lines from CLAUDE.md (2026-12-12, verbatim, to make room for the destinations' quote)
+
+```text
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). Trick (the body varial): B / Circle, V, touch (Features). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
+```
+
+```text
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap). Then "the sound is gone until i touch the screen again": pause only mutes. No sound on / off or mute toggle (removed 2026-11-29); "Need a volume slider in settings.": a master volume slider in Settings (`volume.js`). The wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
+```
+
+```text
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The title screen must fit that height (`index.html`); for performance ask for the pause menu's FPS readout. **FPS readout** (the owner: "The fos always says 30 when i turn it on in the game.  And it is not true"): raw rAF timestamps (`fpsmeter.js`). `graphics-pass.md`.
+```
+
+```text
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to 32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js`. **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.25 times the wall clock (of 1.5: "that is too fast.  I think you did 1.5x from what we had?  try 1.25") (`main.js` `tick`); numbers untouched. `speedscale.test`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved, shown on the build line when not the default; `speed.md`. Feel pass ("I think you should take a pass.  Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.  And then the physics for everything should feel right."): hikers, bikers, animals keep the wall clock, onewheelers the world's. `speed.md` "Feel pass".
+```
+
+The headless-pure list as it stood before `destplan.js` joined it:
+
+```text
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+```
+
 ## Moved (spreadfinds): Must not break lines from CLAUDE.md Features (verbatim, to make room for the owner's cabin / spread quote)
 
 Also in the matching `docs/features/` pages:
@@ -1007,7 +1031,7 @@ CLAUDE.md's HUD-scale entry as it stood before the menu scale was added (verbati
 
 The rule stays in CLAUDE.md ("Rules that keep it working"); its list of files is here, as it stood:
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,memwins,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,memwins,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,stoke,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,finds,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan,destplan}.js`.
 
 Lines of an older CLAUDE.md (016e1e6) that later merges had reworded, kept here word for word for `tools/docs_diff.mjs`:
 
@@ -1047,6 +1071,23 @@ As they were before `memwins.js` joined them (CLAUDE.md now lists it in both):
 Moved out of CLAUDE.md word for word (Quick facts):
 
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
+
+## Moved (merge destinations into gamefeel 04000a7): from CLAUDE.md (2026-12-12, verbatim, to keep it under 61,440 bytes)
+
+Three "How the owner works" lines as gamefeel had them (CLAUDE.md keeps every quote in a shorter line):
+
+```text
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The title screen must fit that height (`index.html`); for performance ask for the pause menu's FPS readout. **FPS readout** (the owner: "The fos always says 30 when i turn it on in the game.  And it is not true"): raw rAF timestamps (`fpsmeter.js`). `graphics-pass.md`.
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap). Then "the sound is gone until i touch the screen again": pause only mutes. No sound on / off or mute toggle (removed 2026-11-29); "Need a volume slider in settings.": a master volume slider in Settings (`volume.js`). The wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
+```
+
+The Side trails entry's words, before two were cut:
+
+```text
+Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`).
+): five: pond, kids camp, stone circle, Bigfoot's cave, bear; a find each, +200. `destplan.js`, `destinations.js`; `destinations.test`.
+```
 
 ## Moved (spreadmore)
 

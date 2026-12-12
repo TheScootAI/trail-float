@@ -281,6 +281,14 @@ screen) to the crest (z 1024): 188 m against 381 m of switchbacks, and the fun w
 keep to the main trail and meet you at the other end. More are a line each in `SIDE_TRAILS_DEFAULT`
 (`src/world/sidetrailplan.js`); `node tools/where.mjs sidetrail` lists them, `?z=860` starts by the fork.
 
+**Destinations.** Five longer side trails (600 to 900 m, down from the first fork and back to the trail at the
+second) each lead to something: a pond with flowers, deer, rabbits and a turkey (Lime rail guards); Camp Wobbly Pines,
+a kids camp of cabins round a fire by a lake with a dock and canoes (Orange bumpers); a stone circle where a lone
+folding chair faces a glowing board, "WHERE BOARDS GO TO CHARGE" (Graphite rail guards); Bigfoot's cave, his big
+footprints and the big fellow himself, minding his own business (Forest rail guards); and a bear among berry bushes by a
+pool where fish jump (Red bumpers). The fork signs name the place and how far ("THE POND 0.3 KM"). Getting there pays
++200 once a ride. `?z=5660`, `?z=7940`, `?z=11900`, `?z=17990`, `?z=20400` start by each first fork.
+
 **Mushroom trip.** About 3 km in (then roughly every 17 km) the trail crosses a mushroom field, a
 place of its own: half a kilometre of open meadow with nothing on the tread, where the grass gives
 way to mushrooms and bright flowers, a few at first and then a carpet of them: caps in every colour
