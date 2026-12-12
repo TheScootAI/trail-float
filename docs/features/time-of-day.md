@@ -45,6 +45,12 @@ the water's glint (`glint`: lower, or the orange sun clipped to white on the lak
 - Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Time of day".
 - **Checked** in screenshots on Low and High (list in `docs/measurements.md`, "Time of day: what was checked"); **not checked**: colour on a phone's screen, the haze at distance while riding, frame rate. Into the sun on High the bloom still glares round the disc.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "The ride should be at sunset time too"; Day is the easy level, Sunset the harder ("We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome."); "When heading into the sunset it gets grainy.  Is that fixable without sacrificing fps?" (`raySmooth`).
+- **A change reloads**: the light is baked into shader text at boot; Original's text stays byte for byte for Day. Why it was baked rather than uniform: reason not recorded.
+- **A day / night cycle** was asked about and deferred by the owner (`docs/next.md`).
+
 ## Golden hour (2026-11-30)
 
 The owner, after riding the first sunset: "Was hoping for some more dramatic lighting from the sunset

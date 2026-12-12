@@ -77,7 +77,7 @@ only draws the ones within 170 m.
   hazy 8 px brown rectangle and the arrow does not read. Brown on dark forest is less visible
   at a distance than the yellow diamond was (the haze takes it); the arrow reads from about 15 m.
   The friends riding ahead and low boughs can also hide it. `PANEL_W/H`, `CENTRE`, `BROWN` and
-  `SIGN_OFFSET` are the knobs.
+  `SIGN_OFFSET` are the knobs. (Docpass note, 2026-12-12: the panel sizes are now `land.js` `WARN_PANEL` and `TUT_PANEL` `{ w, h, centre }`; `BROWN` is in `signs.js`.)
 - Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Warning signs and tutorial signs".
 - **LONG BRIDGE** (2026-12-01): before each long bridge's deck, 30 m of trail before it (land.js `trailBridgeSigns`, `kind: 'bridge'`), painted in the LAST cell of the third row (`BRIDGE_COL` 6) so the slow areas' row can grow from the left: a trestle over water, LONG over BRIDGE, STAY ON THE DECK, THUMP THUMP THUMP. `docs/features/long-bridges.md`.
 - **The panel is solid too** (2026-12-02; the owner: "And if the rider hits a sign and not just the
@@ -132,6 +132,12 @@ only draws the ones within 170 m.
   - Start at (`checkpoints.js`) and `respawn()` put the rider on the centre line, which no panel
     reaches. Not verifiable here: how it feels on the phone, and whether a hit near the edge looks
     right at speed (the screenshots were taken at 15 mph, software GL).
+
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: warning: "when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk"; the look: "make the trail signs look like hiking trail signs. Brown and white"; solid panels: "And if the rider hits a sign and not just the sign post they should go down."
+- **Tried and changed**: the tutorial signs were 6.5 m apart at first, then "have the signs be much further apart" and "spread out some more"; the first warning signs were yellow diamonds, replaced by brown and white park panels, enlarged from 0.75 x 1.05 m to 1.0 x 1.4 m because brown is hard to see at 28 m (measured).
+- **`SIGN_RADIUS` 16.5 m follows the physics constants; a sign spot slides, never dropped** (the rules in CLAUDE.md); 16.5 m because a bend the tyre cannot hold at pushback speed (22 mph) on 6 m/s^2 of grip (`A_LAT_TRAIL`) is tighter than a 16.1 m circle ("A sharp bend" in this doc).
 
 ## Rules that must not break (moved from CLAUDE.md)
 

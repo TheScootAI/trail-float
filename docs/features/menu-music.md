@@ -2,6 +2,12 @@
 
 The owner: "Add some menu music". Standing decision, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on" (all audio generation is ElevenLabs only).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Add some menu music"; "Forget we ever used suno.  Eleven labs is all we should be using from now on" (all audio is ElevenLabs only); "Music should start on the art style select screen" (its first tap, where a browser allows sound).
+- **Not verified**: nobody has heard it here (no speakers); regenerating was offered and not answered (`docs/next.md`).
+- **The level**: matched to the voices' loudness (this doc, "The level"); reason for the exact value as recorded there.
+
 ## What plays when
 - `src/menumusic.js` (pure, `tests/menumusic.test.mjs`): `musicTarget(state, {tutorial})` is 1 on the title screen (`'menu'`, all four steps) and in the Workshop, 0 while riding, paused, on the Ride over screen and in Learn to ride. `fadeStep` moves the level at 1/`MUSIC_FADE` (1.5 s) a second, monotonic, bounded 0..1.
 - `main.js update()` calls `sound.music(musicTarget(...), dt)` every frame (one line). The Workshop's own frame branch does not call it: the music keeps its level there.

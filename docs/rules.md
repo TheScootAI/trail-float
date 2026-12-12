@@ -1111,3 +1111,14 @@ Riding switch rule, tail of the CLAUDE.md line, word for word:
 Start at entry in CLAUDE.md, word for word:
 
 Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`.
+## Moved (docpass): from CLAUDE.md's Layout tree (2026-12-12, verbatim, to make room for the `docs/conventions.md` link)
+
+```text
+    blank.jpg  ez-tree photo stand-in
+```
+
+(`src/world/blank.jpg` is still there: a stand-in for the ez-tree photos a style does not use.)
+
+The read-first line as CLAUDE.md had it before the conventions link (verbatim):
+
+**Open to-do from the owner: `docs/next.md`**. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.

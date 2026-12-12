@@ -22,6 +22,13 @@ character is drawn.
 **What does not change, at all:** `land.js`, `physics.js`, every picker, every collider, where every tree,
 rock, log, flower and sign stands, the controls, the sound. The style is a look only.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style." / "for cartoony i an thinking pixarish?"; then "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had." and "It is a full re-imagine of the worlds look and feel." (Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.").
+- **Rejected first try**: the first styles reused all the same objects; the owner wanted new geometry everywhere.
+- **Rules**: Original's shader text byte for byte; the same colliders as Original; one style knob set at a time.
+- **Now** (2026-12-12): only the default art style is tested (`art-styles-plan.md`); in the mushroom grove Cartoon and Pixar keep their own look ("Should Cartoon and Pixar also turn Low-poly in the mushroom grove? - No").
+
 ## The switch
 
 `src/styles.js` is the one registry and pick (the launch page, `tf-style`, `?style=pixar`); Original is the default

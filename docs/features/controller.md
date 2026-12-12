@@ -9,6 +9,13 @@ button names; no DOM, `tests/padnav.test.mjs`), `src/padui.js` (the focus ring a
 `src/input.js` (reading the pad; `tests/input.test.mjs`), `main.js` (`padAct`, `doNav`, `padFrame`,
 `feel`: one delimited block, plus `rumble.play` lines in the sim's callbacks).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback" with haptics; the right stick by angle: "So here is the issue i have with the controller.  If i push up and to the right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should be the same." (`steerAxis`).
+- **Rules from the owner**: RB / R1 is look-back, never jump; the riding sticks unchanged (CLAUDE.md Sticks).
+- **Rumble stops** on pause, crash end, disconnect and a hidden page: a buzz must never be left running.
+- **Open offers** (sensitivity, the left stick's leak, touch angles): `docs/next.md`.
+
 ## Before this change (the audit)
 
 | Screen / action | Gamepad before |

@@ -179,6 +179,12 @@ Blender itself in `docs/blender.md`. To drop a base's moustache: `K.nodeOf('Wolf
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent".
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: Rootbeer is the owner, HowLau the owner's friend, both from photos; Bolt, Ranger and Pixie added ("Add three more characters"); Pixie her own hair ("Pixie is just a clone of Michelle."). Characters get the budget first ("If there is one thing to up the budget on slightly i would say it is the character models if need be").
+- **Each look lives in `tools/rider_<name>.mjs`, not in the `.glb`** (the rule in CLAUDE.md; `tools/build_riders.mjs` builds the files): the reason is not written down beyond that.
+- **A character with no `voices.json` entry is silent**: reason not recorded.
+
 ## Origin (moved from CLAUDE.md)
 
 - Bolt, Ranger and Pixie are each built by `tools/rider_<name>.mjs` over `rider_kit.mjs`.

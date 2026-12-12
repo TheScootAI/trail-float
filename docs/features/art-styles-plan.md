@@ -34,6 +34,13 @@ Status: the **foundation is built** (below, "What is built"); **Watercolour** (2
 (2026-12-03, `docs/features/style-storybook.md`), **Pixar** (2026-12-03, `docs/features/style-pixar.md`) and
 **Low-poly** (2026-12-03, `docs/features/style-lowpoly.md`) are merged and ready: all six tiles can be picked. Each style is one helper's job, done **one after another** (below, "Merge order").
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures." (pick a style on the launch page, load the rest after); "sorry I meant this page.  I just want 1-6, not 7 and 8."
+- **Removed**: Storybook and Watercolour (the owner, 2026-12-05: "Remove storybook art style." and "Remove water color art style").
+- **Testing now**: "just to be clear, we only need to worry about the default art style for any changes right now. I am still undecided what to do with the other art styles right now so no need to be testing for those." (2026-12-12): Original only; the others still must not break Original's shader text (byte for byte) or the colliders.
+- **Why a look only**: the trail and mechanics are the same in every style, so a style can never change a ride.
+
 ## Where the styles are today
 
 All on unmerged branches off the same old `main` (`2aa7831`, 2026-12-02; `main` has 50 commits since: taunt,

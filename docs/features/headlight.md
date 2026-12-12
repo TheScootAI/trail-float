@@ -9,6 +9,11 @@ At a sunset, on High and Ultra, the player's board lights the ground ahead of it
 three.js `SpotLight`, no shadows, warm white. Friends' boards, the Workshop's bench board and day
 have none.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?" then "Yes go ahead with both"; then a narrow beam aimed far out ("The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks." quote: the ground "all lit up" riding into the sunset).
+- **Why Sunset, High and Ultra only, one SpotLight, no shadows**: the GPU cost (in this doc); Day is unchanged.
+
 ## Code
 
 - `src/timeofday.js`: the `headlight` field of each time preset (`null` by day; the sunset's spec:

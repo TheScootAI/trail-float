@@ -66,6 +66,12 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   them, not the first: the hills under each differ.
 
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "there should be some spots where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time."
+- **Tried and changed**: at first every friend stopped at every drop; the owner: "Just have that be a random thing riders do so they don't always stop." and "All the riders stopped at the first drop.  We wanted it to be a random thing for each rider to stop or just send it": each rider decides for itself (`P_SKIP`). In race mode nobody stops (`taunt.md`).
+- **`P_SKIP`'s value**: reason not recorded.
+
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the face is a smooth curve, never a step; the landing transition must still be falling where a fast rider comes down.

@@ -22,6 +22,11 @@ the face is the base's clean skin. Only the head texture changed (every other te
 buffer hash the same; 18,395 triangles, 10 meshes, `rootbeer.glb` 1.34 MB); the old paint is in git. The
 base's handlebar moustache (a mesh of its own, `Wolf3D_Beard`, 236 triangles) stays removed: it was far bigger than anything in the photo.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: Rootbeer is the owner, dressed from the owner's photo ("Replace the old Rootbeer with this look"); no beard (2026-12-10).
+- **Likeness extras** (sunglasses, logos, skin tone, face) wait on the owner and the photos (`docs/next.md`).
+
 ## What he wears, and how each part is made
 
 | Part | How |

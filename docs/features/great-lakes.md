@@ -91,6 +91,12 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
   The chase camera looks along the trail, so the open water is to one side of the picture; the
   widest views are from the beach at the apex and on the way out past the cabin.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "I didn't feel like it was a lake. I thought it was just a river for a short stretch. Leave that as it is and add a new large lake to go around with the items" The small `lake` place stays as it was ("Leave that as it is"); the great lake is new, big enough to read as a lake, with things to ride past.
+- **Why the trail rides round its END**: the trail is `x = f(z)` and cannot circle anything, so it does what a shore path does at the end of a lake ("The honest limit" in this doc).
+- **The size** (7.5 to 8 ha, every 6.24 km): reason not recorded (the owner asked for a lake that reads as a lake, not a river).
+
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: the shore is the trail's own line plus a gap, so the tread is never in the water; its distance field is baked once per lake (`glGrid`), never searched in `groundHeight`; the lake is ONE sheet and `water.js` skips `out.great` cells (they must never overlap); scan every lake.

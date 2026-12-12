@@ -82,6 +82,12 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
   `t.landmarks.group.visible = false` gives the before picture, and `t.sim.reset(s);
   t.chase.snap(t.sim)` moves the rider (see `playtest`).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Some more things like a tv tower, etc as well": tall built things seen from afar.
+- **One per half slot that has room** (`LANDMARK_PERIOD` 260 m: even slots are the places themselves, odd ones the gap after): why that spacing, reason not recorded.
+- **The six kinds and their distances**: reason not recorded beyond the table in this doc (each must be seen from the trail and stay clear of the tread).
+
 ## Rules that must not break (moved from CLAUDE.md)
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: a landmark is a record like a place (pad, clearing, solids); while one is sited no other is (`siting`), and no sited point is within 180 m of another's pad, so build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.

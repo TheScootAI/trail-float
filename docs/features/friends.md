@@ -3,6 +3,7 @@
 The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
 
 Up to two riders on real `BoardSim`s with rules for throttle and steering: they lead, pace themselves, wait, yield, fall, chase and ponder steep drops.
+(Superseded 2026-12-05: any number of friends, up to `MAX_FRIENDS` 8, `menuflow.js`; "Any number of friends" below.)
 Code: `rider/buddy.js` (brain), `rider/friends.js` (bodies); `tests/buddy.test.mjs`.
 
 **Friends** (`rider/buddy.js`, pinned by `tests/buddy.test.mjs`). Each friend is a real
@@ -10,6 +11,7 @@ Code: `rider/buddy.js` (brain), `rider/friends.js` (bodies); `tests/buddy.test.m
 beside the player's; `rider/friends.js` gives it a board, a `Rider` and its own character
 instance (a `Skin` drives one body, so `loadRiderSkin(name, who)` builds one per body from a
 file downloaded once; friends' files start after the player's own). Things learned:
+  (Docpass note, 2026-12-12: `loadRiderSkin` is gone; `Friends` now takes a `loadSkin(name, slot)` callback from `main.js`, and a slot past the first two keeps one built character, not two.)
 - **The chase camera hides anything straight ahead on the centre line** behind the player's
   own rider: measured over 6 km, a friend 8 m ahead was clear of them only a quarter of the
   time. So the friends ride close (5 m and 8.5 m), on opposite sides of the tread with a
@@ -76,6 +78,13 @@ file downloaded once; friends' files start after the player's own). Things learn
 - Friends' boards cast no shadows (11 draws each saved). Two friends cost about 48 draw
   calls and 62k triangles on Low.
 - **Long bridges** (2026-12-01): on a long bridge's 2.5 m deck friends ride single file down the middle and nobody passes (`deckHold` in `buddy.js`, from 20 m before the deck to 8 m after). Side by side, `separate` pushed a friend over the edge into the river. `docs/features/long-bridges.md`.
+
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: friends on an adventure, not a race (CLAUDE.md "Friends, not a race"): "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it"; "the other riders should just slow a bit here and there to let me get in front"; "Don't let riders clip through each other".
+- **Tried and changed**: friends that only closed at `V_DRIFT` were always way back ("other riders are not able to get in front of me anymore.  they are always way back.": `LEFT_BEHIND`); friends capped at 27 mph could not keep up ("I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a ceiling 1 mph under the nosedive); then the start from a stop ("When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode": `START_DELAY_MAX` 5 s, the owner's number).
+- **Why distances are metres of trail** (`trailLength`), never `s` or z: a metre of z on a switchback is several of trail.
+- **Real `BoardSim`s** on the same trail (not scripted paths): reason not recorded.
 
 ## Any number of friends (2026-12-05)
 

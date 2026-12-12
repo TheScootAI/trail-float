@@ -270,6 +270,13 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   look in motion. Not built: a toast for riding one clean, the friends or anybody else riding
   them, a ragdoll that lies on the timber.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see." (at the side they were hard to see); then "Hitting the skill obstacles from the side should result in a bail."; "If you go off an obstacle without pressing jump you should fall"; "This obstacle should let you go off the end. Right now if you go over it and jump off the end it acts like you went off the side and you bail." (only the sides count as a drop-off).
+- **Why the picker may sample the ground** (unlike the steep drops'): nothing reads a feature back (a feature changes no `groundHeight`, profile, rock or `treeDensity` record).
+- **Why `DROP_FALL_H` 0.25 m**: measured on the split beams: 0.2 m makes everything fall, 0.3 m almost nothing. Redwood keeps the drop-off fall (open question, `docs/next.md`).
+- **Friends ride round** (`SKIRT`): reason not recorded.
+
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: each stands ON the centre line (the trail within its `wander`; no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`buddy.js` `SKIRT`); the seesaw has no state, is 6.6 m, picked as 6 (`lengthen`; keep `SPECS.seesaw.L`); waves: `SPECS.wave` is the picked 12.8 m, `growWave()` builds the longest `WAVE_LADDER` variant allowed (all 12.8 m with humps 4.8 m apart today); no top-level value across the `land.js` / `skillplan.js` cycle.

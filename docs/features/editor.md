@@ -4,6 +4,12 @@ The full write-up for the v0 desktop trail editor prototype. Paths are from the 
 
 The owner (2026-12-02): "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game."
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "What about making a trail editor that i could actually make some of these sections myself?", "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game." (a prototype that must not touch the game); then trees ("Can I place trees as well?"), pump circuits ("i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I want to be able to edit everything in the editor.") and grand hills ("I want to be able to make the adjustments in the editor, test ride it and then give you the new values though.  That is what the editor is for"): the editor is how the owner hands over numbers ("Copy values for Claude").
+- **Why "steep" is 18 m over 30 m**: the owner climbed it ("I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; "Check that, make it 18!  I just got up an 18 with enough speed!"): `SECTION_GRADE_WARN` 1.07; never use mountain-grade defaults.
+- **Why the game never imports `editor/`**: it is a prototype that may be thrown away.
+
 ## What exists
 
 A strictly additive desktop editor served by the existing Vite dev server at `/editor/` (`editor/index.html`). It reads the real generated world from `src/world/land.js` and the six feature planners (read-only, default endless trail) and lets the author place, move, inspect, validate, and export features along an existing trail zone as a plain JSON "section file" (`trailfloat-section` v0).
@@ -42,6 +48,8 @@ Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `no
 ### One world function and coordinate convention
 
 The editor never synthesises ground. `Viewport._buildTerrain` samples `groundHeight(x, z)` perpendicular to `trailX(z)` across ±30 m (`X_STEP = 2` m, `Z_STEP = 2..4` m depending on window length), rebuilding only when the z window changes. `Viewport._buildTrailLine` and the side-elevation profile sample `trailX(z)`, `trailHeight(z)`, and `surfaceHeight(x, z)`.
+
+(Docpass note, 2026-12-12: the strip is now `STRIP_HALF_WIDTH` 36 m either side of the shaped centre line (and `CIRCUIT_MARGIN` past a pump circuit), its heights come through `editor/shaper.js` (`createShaper`: the world's `groundHeight` plus the section's sculpt and a reshaped hill's `hillAt`); `Z_STEP` and `shapedGroundHeight` are no longer names in the code.)
 
 Left/right matches `src/rider/physics.js` and `src/world/land.js`: travel is in `+z`, `+y` is up, and `+x` is **left** (`leftSign() === +1`). Offsets along a trail cross-section use the perpendicular `(inv, -dx * inv)` where `inv = 1 / sqrt(1 + dx^2)`, matching `land.js` `makeObstacle`.
 
@@ -294,7 +302,7 @@ dims (`circuitDims`: `c.R`, `c.R2`, `c.straight`, `c.rollers`, `c.rollerH`, `c.b
 circuitEdit(dims)` and the section wrappers pass it as the last argument `W` of `groundHeight`, `surfaceHeight`,
 `treeDensity`, `openness`, `pumpOpen`, `dirtDistance`, `pumpCircuitAt` (nested calls never pass it, so the base
 memos stay clean). `circuitEdit` sites the edited loop at each pump track (`siteCircuit(p, dims, edit)`: on the
-ground with the world's own loop taken out, the base side only, the forward offsets `CIRC_FWD_MORE`, clear of water,
+ground with the world's own loop taken out, the base side only, the forward offsets `CIRC_FWD_MORE` (now one table, `CIRC_FWD`), clear of water,
 cabins and landmarks; its spur meets the near straight in the trough whose angle to the straight is nearest 0.65 rad,
 never squarer than 0.87 and never in a turn's wall), cached in `EDIT_SITES` by dims and track. Where it does not fit
 that track keeps the world's own loop, and `report.world` says which and why (`{ fit, of, sites: [{ k, a, fits, why,

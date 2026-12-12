@@ -6,6 +6,12 @@ things like going through the boulders it is real herky jerky at low speed"
 
 Branch `camlag` (an experiment, off `gamefeel`).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Right now when you turn the camera turns with the rider. Isn't a technique to have the camera to lag behind a bit? Because for things like going through the boulders it is real herky jerky at low speed" (herky-jerky through boulders at low speed).
+- **Slower when slow**: the owner's complaint was at low speed. `CAMLAG` 1 is the shipped strength; `?camlag=<n>` stays so the owner can try others.
+- **The exact time constants**: reason not recorded beyond the measurements in this doc.
+
 ## What it does
 
 The chase camera's heading (`ChaseCamera.yaw`, `src/camera.js`) used to ease straight onto the way of travel

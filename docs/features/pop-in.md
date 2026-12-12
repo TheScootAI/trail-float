@@ -133,6 +133,12 @@ everything, forest 1, the same with `?popfar=0` (the set changes are not what mo
 Not verified: how any of it feels on a phone (no GPU here: frame rate, nausea and smoothness cannot be judged; the
 numbers are pixels changed per metre in still frames, an upper bound, and SwiftShader triangle counts).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?"; then "There are a lot of pushes that I can see drawing in and it makes me a bit nautious. they need to come in further out" (it made the owner a bit nauseous: `quality.js` `FAR`, small plants fade in further out).
+- **The rule that came of it**: never hard-cut what shows: everything fades or cross-fades; thinning drops whole things, never moves them.
+- **Open**: "pushes" was read as pop-in; whether the owner meant foliage pushing aside was asked, not answered (`docs/next.md`).
+
 ## The rule as it stood in CLAUDE.md
 
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls.**

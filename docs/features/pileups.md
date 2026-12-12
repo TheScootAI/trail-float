@@ -9,6 +9,13 @@ player into a fallen friend, a friend into the other. One who goes down in a pil
 happen. **Not the trail traffic** (hikers, bikers, other onewheelers, the ranger's truck): they stay "never solid,
 never in the way" (`traffic.md`), and nobody trips over them.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well."
+- **Riders colliding** is a choice on the Friends step, off by default ("Then have a setting to make it so riders can collide with other riders to make passing harder."; "Riders collide setting option should be on the Friends tab.  When selecting friends can decide if they can collide or not").
+- **Tuned by the owner**: "i am running into others and no one is going down now.  maybe tweek it a bit." (3.5 mph closing); then "The rider collisions need a bit of forgiveness.  A bit.", "I think hitting arms should not count as collision with riders.  That alone would help a lots." (`BUMP_GAP` 0.46 m, the body not the arms) and "And then anything under 10mph should not count" (one 10 mph line for everyone; superseded 2026-12-08: a bump band from `BUMP_V` 3 mph and both down from `CRASH_V` 3.1 m/s, 7 mph, "Bumps again" in this doc).
+- **Decided in `pileup.js` only**, from `sim.crashed`: the rule is in CLAUDE.md; reason not recorded.
+
 ## The rule (`src/pileup.js`, headless; `tests/pileup.test.mjs`)
 
 - A rider is a hazard while its `BoardSim` is `crashed`, until it is back on the board (`respawn`, `place`, `reset`

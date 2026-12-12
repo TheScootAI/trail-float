@@ -2,6 +2,12 @@
 
 The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner's decision and quotes also stay in CLAUDE.md, which wins if the two ever disagree. Paths are from the repository root. The wildlife's sounds are in `docs/features/wildlife.md`, the voices in `docs/features/voices.md`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: heard on the phone's own speaker ("I am not hearing sound": three fixes kept); the tyre grit is the sound the owner cares about ("VERY ASMR"), made sandier and quieter step by step; plank thumps on bridges; the pushback beep and buzz like a real board.
+- **Tried and rejected**: a sound on / off control (removed: a volume slider instead); the 22 mph beep's sound (removed: "remove the first pushback beep"); a constant wind bed (muted: "lets try muting the background \"Wind\" sound"); a loud buzz (halved, then from 28 mph over a 3 mph ramp, then a Workshop off switch: "for me, it is always on").
+- **Why `GRIT_LEVEL` 0.12, `VOICE_RMS` / `VOICE_PEAK`, `DUCK` 0.4**: each set to the owner's report (CLAUDE.md quotes); the exact values are where the owner stopped asking for changes.
+
 ## Heard on the phone's own speaker
 
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three

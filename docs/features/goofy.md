@@ -16,3 +16,8 @@ comes off is the tail foot: a goofy rider's left.
 ### As CLAUDE.md had it (moved 2026-12-02, verbatim)
 
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver mirrors the board state and reflects the joints. Add an id to `GOOFY` to make a rider goofy. Details: `docs/features/goofy.md`.
+
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "have Trooper and Ranger ride goofy" (right foot forward), for variety among the riders.
+

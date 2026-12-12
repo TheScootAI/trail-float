@@ -199,6 +199,12 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
 - Not checked on a phone: how the bank and the pump feel, frame rate. Not built: a start gate
   or bench at the circuit, berms on hairpins, a control for pumping (it is automatic).
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "Add a pump track section and some berms to ride up on corners"; then "a little higher"; then "The berms still need to be a bit taller and they do not go through the curve far enough. You need to be able to ride the berm through and out of the corners" (0.75 to 1.21 m, full height from before the bend to after its exit); then, with an editor section, "so if I give you this, can you make the pump tracks this big?" (`CIRC_*`).
+- **Tried and rejected**: a straight line from end to end of a pump section (it left the tread in cuttings with banks over 1 in 1); a pad tilted with the trail's grade (a neutral rider stalled on it): the pad is level.
+- **Why the crest is eased more** (0.6 parabola + 0.4 smoothstep): the old profile at 1.21 m threw a rider 1.24 m off the top; the eased one keeps the lip at 26 degrees.
+
 ## CLAUDE.md's rule line before 2026-12-02 (kept verbatim; tightened there to make room)
 
 Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over 9 m at least and no faster than `BERM_RATE` (`docs/lessons.md`) or it is a kicker; an S's two walls end where the trail really bends the other way (both stand in the crossover: `bermSide`); no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).

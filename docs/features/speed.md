@@ -2,6 +2,12 @@
 
 The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions already made). The owner's decision and quotes also stay in CLAUDE.md, which wins if the two ever disagree. Paths are from the repository root.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's numbers** (2026-11-29, a real GT-S): beep 22, buzz (28 since the owner's "change the haptic buzz pushback sound to start at 28mph."), nosedive 30, 32 down, 28 up.
+- **Why a speed scale and not faster numbers**: the owner picked "Real speed up 1.5x, numbers stay" (the numbers are the real board's); 1.5 was "too fast", so 1.25. Scaling the ground motion inside the sim was tried and rejected (8.5 times the jumps, every jump 2.25 times as far: "Why this and not the others" in this doc).
+- **The feel pass**: hikers, bikers and animals keep the wall clock; onewheelers the world's (the owner's "Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.").
+
 ## Speed numbers (Onewheel GT-S)
 
   - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
@@ -17,8 +23,11 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     3.8 s. Under about half charge the flat tops out at 28 to 29.6 mph (only a descent dives).
     Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
     (Superseded 2026-12-04: a friend's ceiling is now 1 mph under the nosedive speed, `friends.md` "Keeping up with a fast player".)
+    (Superseded 2026-12-04: the haptic buzz starts at 28 mph, `V_BUZZ`, the owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit."; `sound.md`.)
 
 ## Speed scale (2026-12-04)
+
+(Superseded in part 2026-12-04: the owner found 1.5 "too fast", so `SPEED_SCALE` is **1.25** now; see "Default now 1.25" below. The design and its reasons stand; read "1.5" in this section as the first value tried.)
 
 The owner, after the speed-feel work (`speed-feel.md`): "lets try adjusting the speed.  it still feels a slow." Then:
 "to be clear on speed.  What is 30mph now should be what 20 feels like I think". Asked to choose between three

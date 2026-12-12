@@ -27,6 +27,14 @@ Code: `src/world/land.js` "Grand hills" (`HILL_LIST`, `setGrandHills`, `hillLine
 `src/world/slowplan.js` (the displaced feature counted, unplaced), `src/checkpoints.js` (Grand hill),
 `tools/where.mjs` (`hill`); test `tests/grandhill.test.mjs`.
 
+## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
+
+- **The owner's intent**: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS." (with two photos): a long, really steep hill, in addition to the long steeps, not instead of them.
+- **Tried and changed**: the first was too long and did not feel steep at the top ("the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit."): shorter, a plunge into it, trees near the top, a meandering line; then the ruts did not force a line ("grand hill ruts still just run down the sides along the trail.  They don't really force you to find a line.  and it still is not giving me a sense of steep.  Try a few more trees on the left at the top and then a couple near the edge further down to try and show depth?"): grooves across the face, a steeper plunge, more trees for depth. Then hill 13 took the owner's own numbers from the trail editor ("Here are the settings i just tested").
+- **Why only two**: the trail is packed (a place every 520 m, landmarks in the gaps); only two spots had room ("Where, and why only those two").
+- **Why HowLau stopped**: the steep drops' ponder, which the owner asked for (`steep-drops.md`).
+- **Open**: a gentler plunge on hill 13 is proposed, not applied ("Proposal, not applied"; `docs/next.md`).
+
 ## Hill 13 takes the owner's numbers from the trail editor (2026-12-10)
 
 The owner reshaped hill 13 in the trail editor, rode it, and sent the section file: "Here are the settings i just tested" (its
@@ -156,6 +164,10 @@ sampled. The editor's "Copy values for Claude" names each change in those names:
 `shape` the number (changing a shared constant moves every hill that reads it). The first adopted: hill 13, above. `docs/features/editor.md` "Reshaping a grand hill".
 
 ## Where, and why only those two
+
+(Docpass note, 2026-12-12: this section and the ones after it down to "Not checked" describe the first version (2026-12-01).
+The sections above supersede their numbers where they differ; the code now has, for example, `HILL_LIP_R` 25 m, `HILL_WORN` 1.4 m,
+`HILL_HALF` 3 m and `HILL_ACROSS` 0.1 m (`land.js`, `ruts.js`, `sections.js`), and hill 13 has the owner's own `shape`.)
 
 - **Measured** (z 0 to 65000): two. The first at meadow 13: crest from z 6706, lip 6728 (8.3 km of
   trail in), 259 m of trail to the bottom at 0.25 (14.0 degrees), falling 61.9 m; the land beyond lies

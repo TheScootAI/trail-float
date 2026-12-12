@@ -59,6 +59,9 @@ The download was the whole wait. Two things made it worse than one file's bytes:
   skeleton bone textures) and rebuilt from the kept bytes if picked again. At most 7 built, 3 worn.
   Flipping between two riders is instant (no stand-in at all: a built character is attached in the
   same tick).
+  (Docpass note, 2026-12-12, memory wins: a built character's decoded ImageBitmaps are now closed once its textures are on
+  the GPU (`skin.js` `armSkin`), and decoded again from the kept file bytes after a lost WebGL context (`rehydrateSkin`);
+  `?memwins=0` keeps them. `memory-budget.md` "Memory wins".)
 - **A friend who stays keeps their slot** (`keepSlots`): tapping a third friend replaces the first
   chosen (`toggleFriend`), which used to move the one who stayed into the other slot and rebuild a
   character already on the trail.
