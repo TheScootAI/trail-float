@@ -20,6 +20,8 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
 
 ## Speed scale (2026-12-04)
 
+(Superseded in part 2026-12-04: the owner found 1.5 "too fast", so `SPEED_SCALE` is **1.25** now; see "Default now 1.25" below. The design and its reasons stand; read "1.5" in this section as the first value tried.)
+
 The owner, after the speed-feel work (`speed-feel.md`): "lets try adjusting the speed.  it still feels a slow." Then:
 "to be clear on speed.  What is 30mph now should be what 20 feels like I think". Asked to choose between three
 readings they picked "Real speed up 1.5x, numbers stay", and added: "i think it is a simple adjustment of the math

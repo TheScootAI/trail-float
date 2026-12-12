@@ -1,6 +1,6 @@
 # Does the speed feel right? (a review, 2026-11-30)
 
-**Later (2026-12-04): the speed scale.** The owner still found it slow ("lets try adjusting the speed.  it still feels a slow.") and asked for a shown 20 mph to feel like 30 did: the world now plays 1.5 times faster than the wall clock (`SPEED_SCALE`, `docs/features/speed.md` "Speed scale"). The measurements below were taken at scale 1 (`?speedscale=1`). Then the feel pass ("And then the physics for everything should feel right."): a jump's hang time, a fall, the animals and the people on foot and on bikes went back to the wall clock (`speed.md` "Feel pass").
+**Later (2026-12-04): the speed scale.** The owner still found it slow ("lets try adjusting the speed.  it still feels a slow.") and asked for a shown 20 mph to feel like 30 did: the world now plays 1.5 times faster than the wall clock (1.25 since the owner's "that is too fast.  I think you did 1.5x from what we had?  try 1.25") (`SPEED_SCALE`, `docs/features/speed.md` "Speed scale"). The measurements below were taken at scale 1 (`?speedscale=1`). Then the feel pass ("And then the physics for everything should feel right."): a jump's hang time, a fall, the animals and the people on foot and on bikes went back to the wall clock (`speed.md` "Feel pass").
 
 The owner asked "Is the speed accurate?" and, told the HUD number is physically right, replied:
 "20mph is scary on a trail to me, so it feels a little slow. But i also don't worry about falling so i

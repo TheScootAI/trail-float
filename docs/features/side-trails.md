@@ -35,7 +35,7 @@ World z is the main trail's parameter, and a side trail's too: its centre line i
   side trail carries straight on where the main trail bends; at `b` it sweeps in beside it.
 - Between: a cubic through both ends plus `bulge` (how far it swings out, m) plus a weave of two sines
   (`weave` m, `wave` m long, phases from `seed`), faded to nothing at the ends. Tightest bend is checked
-  (`minRadius`): the main trail's ordinary bends are 15 m and wider, a side trail's about 4 to 6 m.
+  (`radius` in the side trail's stats, `sidetrailplan.js`; `minRadius` in the first cut): the main trail's ordinary bends are 15 m and wider, a side trail's about 4 to 6 m.
 - Metres along it (`u`, from `a`) come from a table (0.25 m of z a step): "so many metres along" is
   always `u`, never z (a metre of z is up to three of side trail).
 

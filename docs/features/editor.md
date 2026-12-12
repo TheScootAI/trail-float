@@ -43,6 +43,8 @@ Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `no
 
 The editor never synthesises ground. `Viewport._buildTerrain` samples `groundHeight(x, z)` perpendicular to `trailX(z)` across ±30 m (`X_STEP = 2` m, `Z_STEP = 2..4` m depending on window length), rebuilding only when the z window changes. `Viewport._buildTrailLine` and the side-elevation profile sample `trailX(z)`, `trailHeight(z)`, and `surfaceHeight(x, z)`.
 
+(Docpass note, 2026-12-12: the strip is now `STRIP_HALF_WIDTH` 36 m either side of the shaped centre line (and `CIRCUIT_MARGIN` past a pump circuit), its heights come through `editor/shaper.js` (`createShaper`: the world's `groundHeight` plus the section's sculpt and a reshaped hill's `hillAt`); `Z_STEP` and `shapedGroundHeight` are no longer names in the code.)
+
 Left/right matches `src/rider/physics.js` and `src/world/land.js`: travel is in `+z`, `+y` is up, and `+x` is **left** (`leftSign() === +1`). Offsets along a trail cross-section use the perpendicular `(inv, -dx * inv)` where `inv = 1 / sqrt(1 + dx^2)`, matching `land.js` `makeObstacle`.
 
 ### Section file format (v0)
@@ -294,7 +296,7 @@ dims (`circuitDims`: `c.R`, `c.R2`, `c.straight`, `c.rollers`, `c.rollerH`, `c.b
 circuitEdit(dims)` and the section wrappers pass it as the last argument `W` of `groundHeight`, `surfaceHeight`,
 `treeDensity`, `openness`, `pumpOpen`, `dirtDistance`, `pumpCircuitAt` (nested calls never pass it, so the base
 memos stay clean). `circuitEdit` sites the edited loop at each pump track (`siteCircuit(p, dims, edit)`: on the
-ground with the world's own loop taken out, the base side only, the forward offsets `CIRC_FWD_MORE`, clear of water,
+ground with the world's own loop taken out, the base side only, the forward offsets `CIRC_FWD_MORE` (now one table, `CIRC_FWD`), clear of water,
 cabins and landmarks; its spur meets the near straight in the trough whose angle to the straight is nearest 0.65 rad,
 never squarer than 0.87 and never in a turn's wall), cached in `EDIT_SITES` by dims and track. Where it does not fit
 that track keeps the world's own loop, and `report.world` says which and why (`{ fit, of, sites: [{ k, a, fits, why,

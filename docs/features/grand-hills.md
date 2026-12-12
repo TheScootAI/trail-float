@@ -157,6 +157,10 @@ sampled. The editor's "Copy values for Claude" names each change in those names:
 
 ## Where, and why only those two
 
+(Docpass note, 2026-12-12: this section and the ones after it down to "Not checked" describe the first version (2026-12-01).
+The sections above supersede their numbers where they differ; the code now has, for example, `HILL_LIP_R` 25 m, `HILL_WORN` 1.4 m,
+`HILL_HALF` 3 m and `HILL_ACROSS` 0.1 m (`land.js`, `ruts.js`, `sections.js`), and hill 13 has the owner's own `shape`.)
+
 - **Measured** (z 0 to 65000): two. The first at meadow 13: crest from z 6706, lip 6728 (8.3 km of
   trail in), 259 m of trail to the bottom at 0.25 (14.0 degrees), falling 61.9 m; the land beyond lies
   62.9 m lower. The second at meadow 61: crest from 31686, lip 31708 (41.5 km of trail in, z 31.7 k),

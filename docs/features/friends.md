@@ -2,7 +2,7 @@
 
 The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
 
-Up to two riders on real `BoardSim`s with rules for throttle and steering: they lead, pace themselves, wait, yield, fall, chase and ponder steep drops.
+Any number of riders (up to `MAX_FRIENDS` 8, `menuflow.js`; "Up to two" until 2026-12-05, "Any number of friends" below) on real `BoardSim`s with rules for throttle and steering: they lead, pace themselves, wait, yield, fall, chase and ponder steep drops.
 Code: `rider/buddy.js` (brain), `rider/friends.js` (bodies); `tests/buddy.test.mjs`.
 
 **Friends** (`rider/buddy.js`, pinned by `tests/buddy.test.mjs`). Each friend is a real
@@ -10,6 +10,7 @@ Code: `rider/buddy.js` (brain), `rider/friends.js` (bodies); `tests/buddy.test.m
 beside the player's; `rider/friends.js` gives it a board, a `Rider` and its own character
 instance (a `Skin` drives one body, so `loadRiderSkin(name, who)` builds one per body from a
 file downloaded once; friends' files start after the player's own). Things learned:
+  (Docpass note, 2026-12-12: `loadRiderSkin` is gone; `Friends` now takes a `loadSkin(name, slot)` callback from `main.js`, and a slot past the first two keeps one built character, not two.)
 - **The chase camera hides anything straight ahead on the centre line** behind the player's
   own rider: measured over 6 km, a friend 8 m ahead was clear of them only a quarter of the
   time. So the friends ride close (5 m and 8.5 m), on opposite sides of the tread with a

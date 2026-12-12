@@ -77,7 +77,7 @@ only draws the ones within 170 m.
   hazy 8 px brown rectangle and the arrow does not read. Brown on dark forest is less visible
   at a distance than the yellow diamond was (the haze takes it); the arrow reads from about 15 m.
   The friends riding ahead and low boughs can also hide it. `PANEL_W/H`, `CENTRE`, `BROWN` and
-  `SIGN_OFFSET` are the knobs.
+  `SIGN_OFFSET` are the knobs. (Docpass note, 2026-12-12: the panel sizes are now `land.js` `WARN_PANEL` and `TUT_PANEL` `{ w, h, centre }`; `BROWN` is in `signs.js`.)
 - Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Warning signs and tutorial signs".
 - **LONG BRIDGE** (2026-12-01): before each long bridge's deck, 30 m of trail before it (land.js `trailBridgeSigns`, `kind: 'bridge'`), painted in the LAST cell of the third row (`BRIDGE_COL` 6) so the slow areas' row can grow from the left: a trestle over water, LONG over BRIDGE, STAY ON THE DECK, THUMP THUMP THUMP. `docs/features/long-bridges.md`.
 - **The panel is solid too** (2026-12-02; the owner: "And if the rider hits a sign and not just the
