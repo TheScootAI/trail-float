@@ -72,6 +72,9 @@ export const shared = {
   uEye: { value: new THREE.Vector3() },
   // 0..1 how far into a long view the camera is (vistaplan.js rollView, eased like the haze): the terrain widens the far tread by it
   uFar: { value: 0 },
+  // the ground cover's shrink band (groundcover.js owShrink): plants' whole-by, solids' whole-by, gone-by share of a range
+  // (quality.js coverFade, set by GroundCover)
+  uCoverFade: { value: new THREE.Vector3(0.5, 0.5, 0.98) },
 };
 
 export const NOISE_GLSL = /* glsl */ `

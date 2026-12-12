@@ -972,3 +972,13 @@ From "Trail skills features", as it stood before the owner's "go off the end" qu
 ```text
 Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 ```
+
+## Two rules moved from CLAUDE.md (2026-12-12, verbatim, to make room for the "drawing in" quote under Pop-in)
+
+**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
+
+**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
+
+The Pop-in rule line before `fademeter.cjs` was added to it:
+
+**Pop-in: never hard-cut what shows** (`pop-in.md`; `tools/popmeter.cjs`).

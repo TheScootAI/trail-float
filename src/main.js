@@ -129,6 +129,10 @@ quality.thin = params.has('thin') ? +params.get('thin') : undefined;
 // Crowded trees thinned and fewer branches over the trail (forest.js CROWD, OVERHANG): ?crowd=0 / ?overhang=0 turn each off (?crowd=0.55 another spacing; the default is 0.7).
 quality.crowd = params.has('crowd') ? +params.get('crowd') : undefined;
 quality.overhang = params.has('overhang') ? +params.get('overhang') : undefined;
+// Drawing in further out and softer (quality.js FAR: plants grow over a longer stretch, small plants keep their meshes
+// further, wider LOD bands; docs/features/pop-in.md "Drawing in"): ?popfar=0 the old bands, to compare.
+if (params.get('popfar') === '0') quality.popfar = false;
+else if (/^(\w+:[\d.]+,?)+$/.test(params.get('popfar') || '')) quality.popfar = Object.fromEntries(params.get('popfar').split(',').filter(Boolean).map((kv) => [kv.split(':')[0], +kv.split(':')[1]])); // (?popfar=smallLod1:1,bandImp:3: try other numbers)
 if (/^[\d.]+,[\d.]+,[\d.]+$/.test(params.get('ohtune') || '')) quality.overhangTune = Object.fromEntries(['h', 'spread', 'edge'].map((k, i) => [k, +params.get('ohtune').split(',')[i]])); // (?ohtune=4.5,0.8,0: OVERHANG's h, spread, edge)
 // Half the grass objects away from the trail (groundcover.js GRASS_THIN, the preset's grassKeep). ?grass=1 the old amount, ?grass=0.6 another share.
 if (params.has('grass') && +params.get('grass') > 0) quality.grassKeep = Math.min(1, +params.get('grass'));

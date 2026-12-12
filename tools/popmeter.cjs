@@ -100,11 +100,13 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
     };
     // the forest's shadow-only casters, so the forest's own pop can be split into what you
     // see and what the sun sees
-    const shadowSets = () => t.forest.protos.map((p) => ({ n: p.shadow.n, a: p.shadow.bark.instanceMatrix.array.slice(0, p.shadow.n * 16) }));
+    // (green: how many of them have leaves, the charred ones last: the leaves' count, burnplan.js)
+    const shadowSets = () => t.forest.protos.map((p) => ({ n: p.shadow.n, green: p.shadow.green, a: p.shadow.bark.instanceMatrix.array.slice(0, p.shadow.n * 16) }));
     const putShadow = (sets) =>
       t.forest.protos.forEach((p, i) => {
         const sm = p.shadow;
         sm.n = sets[i].n;
+        sm.green = sets[i].green;
         sm.bark.instanceMatrix.array.set(sets[i].a);
         const a = sm.bark.instanceMatrix;
         a.clearUpdateRanges();

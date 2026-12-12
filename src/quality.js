@@ -83,3 +83,46 @@ export function saveQuality(name) {
     return false;
   }
 }
+
+// Drawing in, far and soft (docs/features/pop-in.md "Drawing in"; the owner, dictated: "There are a lot of pushes that I
+// can see drawing in and it makes me a bit nautious. they need to come in further out"). Fades by distance never show
+// in the pop meter, so they are measured with tools/fademeter.cjs (changed pixels per metre ridden, per fade). The
+// nearest were the small plants' (bushes, saplings: the full mesh into the mid LOD at 7 to 10 m, the mid LOD into the
+// billboard at 22 to 32 m on High), then the trees' mid LOD into the billboard and the plants growing out of the ground.
+// `FAR`: the bands now; `quality.popfar === false` (?popfar=0) the old ones (`NEAR`), to compare; ?popfar=key:n,...
+// tries other numbers. Measured (docs/features/pop-in.md "Drawing in"): what pays is DISTANCE. Widening a band inward
+// (the same meshes, each pixel changing over a longer stretch) made it worse: it starts nearer, where things are big.
+//   coverLo    a ground-cover plant (by rank) grows from COVER_FADE_END of its range and is whole by this share of it;
+//   coverSolid a rock, stump or log the same (both unchanged: 0.5 was tried, and the near plants growing cost more)
+//   smallLod0  a small plant keeps its full mesh to at least this share of the preset's lod0 (was 0.45, 11.7 m on High:
+//              the brush run's bushes changed their leaves 7 to 11 m away, 10,000 px per metre ridden)
+//   smallLod1  ... and its mid LOD to at least this share of lod1 (was 0.45: billboards from 22 m)
+//   band0      the full mesh dithers into the mid LOD over min(lodBand x band0, lod0 x band0Max), ending CULL_MOVE
+//              inside lod0
+//   bandImp    the mid LOD dithers into the billboard over lodBand times this, ending at lod1
+export const FAR = { coverLo: 0.8, coverSolid: 0.72, smallLod0: 0.75, smallLod1: 0.75, band0: 0.6, band0Max: 0.3, bandImp: 1 };
+export const NEAR = { coverLo: 0.8, coverSolid: 0.72, smallLod0: 0.45, smallLod1: 0.45, band0: 0.6, band0Max: 0.3, bandImp: 1 };
+export const COVER_FADE_END = 0.98; // (groundcover.js owShrink: gone at this share of a plant's range)
+
+// the bands for a preset: NEAR with ?popfar=0, FAR with any of its numbers overridden (?popfar=smallLod1:1,bandImp:3)
+const farOf = (q) => (q && q.popfar === false ? NEAR : q && q.popfar ? { ...FAR, ...q.popfar } : FAR);
+
+/** The ground cover's shrink band: [plants' whole-by share, solids' whole-by share, gone-by share] of a range. */
+export function coverFade(q) {
+  const o = farOf(q);
+  return [o.coverLo, o.coverSolid, COVER_FADE_END];
+}
+
+/**
+ * A tree prototype's levels of detail (forest.js _setup) for a preset `q` and the prototype's height (m): `lod0` (full
+ * mesh held to), `fade0` (full mesh gone by: lod0 less `cullMove`), `band0` (its dither into the mid LOD, ending at
+ * fade0), `lod1` (mid LOD gone, billboard whole by), `bandImp` (the mid LOD's dither into the billboard, ending at lod1).
+ */
+export function treeLod(q, height, cullMove) {
+  const o = farOf(q);
+  const f = Math.min(1, Math.max(0.45, height / 16)); // small plants hand over sooner
+  const lod0 = q.lod0 * Math.max(f, o.smallLod0);
+  const lod1 = q.lod1 * Math.max(f, o.smallLod1);
+  const band0 = Math.min(q.lodBand * o.band0, lod0 * o.band0Max);
+  return { lod0, fade0: lod0 - cullMove, band0, lod1, bandImp: q.lodBand * o.bandImp };
+}
