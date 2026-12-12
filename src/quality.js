@@ -90,8 +90,8 @@ export function saveQuality(name) {
 // nearest were the small plants' (bushes, saplings: the full mesh into the mid LOD at 7 to 10 m, the mid LOD into the
 // billboard at 22 to 32 m on High), then the trees' mid LOD into the billboard and the plants growing out of the ground.
 // `FAR`: the bands now; `quality.popfar === false` (?popfar=0) the old ones (`NEAR`), to compare; ?popfar=key:n,...
-// tries other numbers. Measured (docs/features/pop-in.md "Drawing in"): moving the small plants' handovers out cut their
-// change per metre ridden by half to three quarters. Widening bands inward was not shown to help (the band then starts
+// tries other numbers. Measured (docs/features/pop-in.md "Drawing in"): moving the small plants' handovers out halved the
+// change per metre ridden in a brush run (in the open forest the total stayed about the same, just further out). Widening bands inward was not shown to help (the band then starts
 // nearer, where things are big; tools/fademeter.cjs counts pixels and cannot judge how gentle a wider band looks).
 //   smallLod0  a small plant keeps its full mesh to at least this share of the preset's lod0 (was 0.45, 11.7 m on High:
 //              the brush run's bushes changed their leaves 7 to 11 m away, 10,000 px per metre ridden)
