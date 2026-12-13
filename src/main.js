@@ -12,7 +12,7 @@ import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
-import { STYLE_NAME, DEFAULT_STYLE, KIT } from './styles.js';
+import { STYLE_NAME, DEFAULT_STYLE, KIT, FOREST_LIGHT } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
 // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
 if (STYLE_NAME !== DEFAULT_STYLE) document.documentElement.dataset.style = STYLE_NAME;
@@ -326,6 +326,10 @@ async function boot() {
   // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
+  const rangesDone = FOREST_LIGHT && loader.loadAsync(A + 'ranges.webp').then((tex) => {
+    tex.wrapS = THREE.RepeatWrapping;
+    env.sky.material.uniforms.tRanges.value = tex;
+  }).catch(() => console.warn('alpine relief unavailable'));
   const grassCardTexture = KIT === 'lowpoly' ? null : loader.loadAsync(A + 'grass_card.webp'); // (the low-poly's grass is paper, not a card)
   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
   const groundTextures = KIT === 'lowpoly' ? Promise.resolve(null) /* (the low-poly's ground is drawn in the shader: nothing to download) */ : KIT === 'pixar' ? Promise.resolve(Object.fromEntries(GROUND_LAYERS.map(({ name }) => [name, { col: new THREE.DataTexture(new Uint8Array(4), 1, 1), nrm: new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1) }]))) /* (the Pixar style paints the ground: no photos) */ : Promise.all(
@@ -516,6 +520,11 @@ async function boot() {
   const propsDone = (KIT === 'pixar' ? Promise.resolve().then(toonProps) : KIT === 'lowpoly' ? Promise.resolve().then(lowPolyProps) : loadProps(A + 'props/', loader))
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
+  // Optional, like the meadow cards. Never block the collider-bearing props on this fetch.
+  const lupinesDone = FOREST_LIGHT && !TUTORIAL
+    ? fetch(A + 'props/lupine.json').then((r) => r.json()).then((m) => cover.addLupines(m))
+        .catch((err) => console.warn('lupines unavailable:', err))
+    : Promise.resolve();
   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
   // props, never waited for; the procedural daisies show until they are in.
   const cardsDone = (valleyCardsOn(params) && !KIT ? /* (a style that draws its own objects has no Valley cards) */ propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
@@ -810,7 +819,7 @@ async function boot() {
   hud.progress(1, 'Meeting the riders');
   await Promise.all([riderDone, friendsDone]).catch((err) => console.warn('riders:', err));
   // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
-  if (params.has('frames')) await Promise.all([propsDone, cardsDone, riderDone, timberDone, friendsDone]);
+  if (params.has('frames')) await Promise.all([rangesDone, propsDone, lupinesDone, cardsDone, riderDone, timberDone, friendsDone]);
   bootDone = true; // (?slowriders delays only the picks made from here on)
 
   const dust = new Dust(scene);

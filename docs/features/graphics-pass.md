@@ -713,3 +713,29 @@ high  844x390  1.06M tris  155 calls
 ```
 
 Frames per real second, the slowest frame gap in that half second, `30 Hz pace` when every gap is a steady ~33 ms (the browser or iOS Low Power Mode caps rAF at 30 Hz: the number is then honest), and `N cb/M drawn` if callbacks and drawn frames differ. A gap over 1 s (hidden tab) restarts the window. `tests/fpsmeter.test.mjs`, `tests/hud.test.mjs`. The older example `60 fps  low  844x390 ...` above is the old one-line format.
+
+## Original forest light
+
+The `FOREST_LIGHT` flag in `styles.js` selects the Original overlay at boot. Add
+`forestlight=0` to a ride URL to compare the previous lighting and assets. A useful pair
+is `?play&frames=4&z=496` and `?play&frames=4&z=496&forestlight=0`. Try the trailhead
+at z=0 or the sunset forest at z=120 with `time=sunset` too.
+
+- `timeofday.js` leaves the shared presets intact. The overlay colours the sky, ground,
+  transmitted leaf light and haze without moving the sun or shadow casters. The rider's
+  material adds a soft sky reflection. The board darkens the terrain directly beneath it.
+- Desktop High and Ultra use the scene depth for near contact shading in the final pass.
+  Sunset shares the depth texture with the existing light shafts. The first load-shedding
+  step skips the shading samples. Touch, Medium and Low skip this effect altogether.
+- The sky samples a 4096 × 192 relief strip with relief, snow, distance and coverage in
+  RGBA. The 532-triangle lupine mesh uses a single instanced layer with a 28 m maximum
+  reach and a separate random stream. It uses the same clearance checks as grass and
+  stays out of the lesson. Both downloads are optional.
+
+To regenerate the two assets, run these commands from the repository root with Blender
+5.3. The generated files are committed so playing and building need no Blender installation.
+
+```sh
+blender -b --factory-startup --python tools/lupine.py
+blender -b --factory-startup --python tools/ranges.py
+```

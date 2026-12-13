@@ -9,17 +9,18 @@ import { TIME, TIME_NAME, TIME_PRESETS, PAPER_STYLE, ART, styled } from '../src/
 import { KIT, STYLES } from '../src/styles.js';
 import { TREE_METRICS, PROP_METRICS } from '../src/world/treemetrics.js';
 
-test('in Node there is no page: no low-poly, and the time of day is the preset object itself', () => {
+test('in Node there is no page: no low-poly kit or sky', () => {
   assert.equal(PAPER_STYLE, null);
   assert.equal(KIT, null);
-  assert.equal(TIME, TIME_PRESETS[TIME_NAME]);
+  assert.equal(TIME.sunElevation, TIME_PRESETS[TIME_NAME].sunElevation);
+  assert.ok(!('skyMid' in TIME));
   assert.equal(STYLES.find((s) => s.id === 'lowpoly').kit, 'lowpoly');
 });
 
 test('PAPER_STYLE follows styles.js STYLE_NAME (lowpoly only), never with ART', () => {
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.match(src, /export const PAPER_STYLE = STYLE_NAME === 'lowpoly' \? LOWPOLY : null;/);
-  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE, TIME_NAME\);/);
+  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE \|\| \(FOREST_LIGHT && STYLES\.default\), TIME_NAME\);/);
   for (const m of src.matchAll(/export const (ART) = ([^;]*);/g)) assert.ok(!m[2].includes("'lowpoly'"), m[1] + ' is keyed on lowpoly too');
   assert.ok(ART === null);
 });

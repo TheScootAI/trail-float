@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
+import { FOREST_LIGHT } from '../styles.js';
 import { ART } from '../timeofday.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
@@ -167,6 +168,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   const G = ART && ART.ground; // the cartoon look (timeofday.js): the photos read from a coarser mip (smooth, and cheaper), flatter bumps, clean colours
   mat.onBeforeCompile = (shader) => {
+    if (FOREST_LIGHT) Object.assign(shader.uniforms, { uRider: shared.uRider, uRiderDir: shared.uRiderDir });
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
     GROUND_LAYERS.forEach((layer, i) => {
@@ -185,6 +187,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
         '#include <common>',
         /* glsl */ `#include <common>
 uniform sampler2D tNoise;
+${FOREST_LIGHT ? 'uniform vec4 uRider; uniform vec3 uRiderDir;' : ''}
 uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
@@ -279,7 +282,21 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     col *= mix(vec3(1.0), vec3(0.7, 0.66, 0.62), wall * (1.0 - ribbon) * (1.0 - lip)) * (1.0 + 0.3 * lip);
     // worn centre line of the tread is a touch paler and smoother
     float worn = ribbon * (1.0 - smoothstep(0.0, 0.5, td));
-    col *= 1.0 + 0.12 * worn;
+    col *= 1.0 + 0.12 * worn;${FOREST_LIGHT ? `
+    // A compacted, sun-dried centre wanders within the existing ribbon. Broken edges
+    // pick up damp soil and moss. The same three noise reads feed the layer blend.
+    float packedDirt = ribbon * (1.0 - smoothstep(0.13, 0.59, td + 0.19 * (nzM.g - 0.5) + 0.14 * (nzS.b - 0.5)));
+    col *= mix(vec3(1.04, 0.80, 0.64), vec3(1.25, 1.06, 0.88), packedDirt) * b.w
+         + mix(vec3(0.86, 0.88, 0.78), vec3(0.69, 1.12, 0.67), b.z) * (1.0 - b.w);
+    col *= 1.0 - 0.26 * shoulder * smoothstep(0.32, 0.67, nzS.r);
+    // Soft contact beneath the deck and wheel, fading with clearance during a jump.
+    vec3 gap = vWPos - uRider.xyz;
+    if (dot(gap, gap) < 2.25) {
+      vec2 deck = vec2(dot(gap.xz, uRiderDir.xz), dot(gap.xz, vec2(uRiderDir.z, -uRiderDir.x)));
+      vec2 scaled = deck * vec2(1.38, 2.65);
+      float contact = 0.48 * exp(-2.0 * dot(scaled, scaled)) + 0.42 * exp(-58.0 * dot(deck, deck));
+      col *= 1.0 - contact * (1.0 - smoothstep(0.05, 0.56, abs(gap.y)));
+    }` : ''}
     // a Sidewinder's hillside (land.js granite, carried as a biome far below the noise's range):
     // pale decomposed granite, greyer and lighter than forest dirt, the tread palest of all
     float granite = smoothstep(-1.3, -2.6, vLand.z);
@@ -312,6 +329,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
     vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};
+    ${FOREST_LIGHT ? 'nxy *= 1.0 - 0.32 * packedDirt;' : ''}
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
     owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}

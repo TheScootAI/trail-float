@@ -100,3 +100,6 @@ export const STYLE_NAME = PAGE
   : DEFAULT_STYLE;
 /** Which kit of own objects this page draws with, or null (the game's scans and grown trees). */
 export const KIT = styleOf(STYLE_NAME).kit;
+
+/** Original's lighting and detail pass. ?forestlight=0 compares the old render for this load. */
+export const FOREST_LIGHT = STYLE_NAME === DEFAULT_STYLE && (!PAGE || new URLSearchParams(location.search).get('forestlight') !== '0');

@@ -5,14 +5,14 @@
 //
 // Colours are linear-sRGB working-space [r, g, b]; angles in degrees. Azimuth is measured from
 // +z (the way the trail runs) toward +x (the rider's LEFT when heading +z).
-import { STYLE_NAME } from './styles.js';
+import { STYLE_NAME, FOREST_LIGHT } from './styles.js';
 import { LOWPOLY } from './world/paper.js';
 
 export const TIME_KEY = 'tf-time';
 export const TIME_NAMES = { day: 'Day', sunset: 'Sunset' };
 
 export const TIME_PRESETS = {
-  // Exactly the numbers the game had before there was a choice: day must not change at all.
+  // Shared baseline. Original's new light lives in STYLES.default below.
   day: {
     sunElevation: 35,
     sunAzimuth: 28,
@@ -195,7 +195,7 @@ export function headlightLevel(state, shed, down = false) {
 // --- Art styles (the registry and the pick are src/styles.js, the ONLY place a style is chosen:
 // docs/features/art-styles-plan.md). A style is built into shader text at boot, like the time of day: `ART`
 // and `PAPER_STYLE` below are a style's knobs or null; in Original (and in Node: the tests, the autopilot)
-// both are null, and then nothing here changes a number or a line of GLSL. (The watercolour's knobs, `STYLE`,
+// both are null. Original uses a separate light overlay without the cartoon material knobs. (The watercolour's knobs, `STYLE`,
 // `WATERCOLOR` and `?wash=`, were removed with it, 2026-12-05: "Remove water color art style".)
 
 // --- The cartoon (docs/features/style-cartoon.md). The owner: "try a different art style that is a bit more
@@ -203,7 +203,40 @@ export function headlightLevel(state, shed, down = false) {
 // "for cartoony i an thinking pixarish?". Its knobs are `STYLES.cartoon`; `ART` is them when the page's style
 // (styles.js STYLE_NAME) is the cartoon, else null.
 export const STYLES = {
-  default: null,
+  // Original only. Keep the shared presets intact for the other styles and the comparison switch.
+  default: {
+    time: {
+      day: {
+        sun: [1, 0.81, 0.55],
+        sunIntensity: 5.8,
+        hemiSky: [0.42, 0.64, 0.92],
+        hemiGround: [0.32, 0.26, 0.18],
+        hemiIntensity: 1.68,
+        fog: [0.29, 0.51, 0.62],
+        fogSun: [1.0, 0.79, 0.48],
+        scatter: [5, 0.59],
+        hazeSun: 1.65,
+        zenith: [0.045, 0.22, 0.58],
+        ranges: [0.065, 0.19, 0.29],
+        clouds: [[0.48, 0.63, 0.85], [1.65, 1.53, 1.26]],
+        leaf: [0.71, 0.95, [1.02, 1.08, 0.5]],
+        rim: 0.38,
+        grade: [[0.92, 1.01, 1.09], [1.04, 1.01, 0.97], 1.13, 0.08],
+        raySmooth: 1,
+        rayFade: true,
+        raySun: 0.65,
+        rays: 1.12,
+        motes: 115,
+      },
+      sunset: {
+        hemiSky: [0.32, 0.43, 0.77],
+        fog: [0.17, 0.14, 0.26],
+        fogSun: [1, 0.42, 0.16],
+        hazeSun: 3.8,
+        grade: [[0.9, 1, 1.09], [1.06, 1, 0.91], 1.1, 0.055],
+      },
+    },
+  },
   // Pixar-ish: a warm key light, teal-blue shade, clean saturated colour, soft materials, a rim of light.
   cartoon: {
     time: {
@@ -300,4 +333,4 @@ export function styled(preset, style, name) {
 
 /** The time of day for this page, decided once when the module loads (before any shader is built). */
 export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || PAPER_STYLE, TIME_NAME);
+export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || PAPER_STYLE || (FOREST_LIGHT && STYLES.default), TIME_NAME);

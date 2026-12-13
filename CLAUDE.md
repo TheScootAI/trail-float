@@ -142,6 +142,8 @@ src/
     rider.js idle.js skin.js  pose; straight motion; rig
     stepoff.js  step off, quick stop
     ragdoll.js merge.js dust.js  ragdoll; merge; dust
+tools/
+  lupine.py ranges.py  Blender, Original (?forestlight=0 off)
 ```
 
 ## Rules that keep it working

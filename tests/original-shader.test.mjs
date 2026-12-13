@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-const ORIGINAL = 'd2e3b8aea043785b8467358a4e3456b7bfb9c81b084d37ba666e45ea18456336';
+const ORIGINAL = '5151fb87f17a54ffd3e774769f1f3f6866703d1ed233eb8c6d64ddade73daaed';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -117,5 +117,22 @@ if (process.argv.includes('--dump')) {
     assert.equal(b.fragmentShader.split('diffuseColor.rgb *= col;').length, 2, 'patched once, at the one place the ground colour is applied');
     assert.notEqual(tripTerrainVariant(base).customProgramCacheKey(), base.customProgramCacheKey());
     assert.deepEqual(tripTerrainVariant(base).defines, base.defines);
+  });
+}
+
+if (!process.argv.includes('--dump')) {
+  test('daytime depth resolve stays off on touch and lower detail presets', async () => {
+    const { Post } = await import('../src/post.js');
+    const { pickQuality } = await import('../src/quality.js');
+    const renderer = { getDrawingBufferSize: (v) => v.set(844, 390) };
+    for (const touch of [false, true]) {
+      for (const name of ['low', 'medium', 'high', 'ultra']) {
+        const q = pickQuality(new URLSearchParams('q=' + name), { touch });
+        const post = new Post(renderer, null, null, q);
+        const active = !touch && ['high', 'ultra'].includes(name);
+        assert.equal(!!post.sceneRT.depthTexture, active);
+        assert.equal(!!post.grade.material.defines.CONTACT_SHADE, active);
+      }
+    }
   });
 }

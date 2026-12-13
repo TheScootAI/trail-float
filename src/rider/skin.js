@@ -8,11 +8,27 @@
 // (T-pose, A-pose). The character's own bone lengths are measured at load and handed to
 // the pose solver (`dims`), so joints and bones coincide and the feet stay on the pads.
 
+import { FOREST_LIGHT } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { memwins, releaseAfterUpload, imageBytes } from '../memwins.js';
 import { papercraft } from '../world/lowpoly.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// A broad reflection of open sky on the rider's shoulders and silhouette.
+// Keep the albedo, normal maps and material roughness of each glTF intact.
+function riderSky(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `
+    #include <lights_fragment_end>
+    {
+      float edge = 1.0 - saturate(dot(geometryNormal, geometryViewDir));
+      float sky = smoothstep(-0.65, 0.7, dot(geometryNormal, viewMatrix[1].xyz));
+      vec3 fill = vec3(0.48, 0.70, 1.0) * sky;
+      reflectedLight.indirectDiffuse += fill * (0.095 * diffuseColor.rgb + 0.008);
+      reflectedLight.indirectSpecular += fill * (0.105 * edge * edge);
+    }
+  `);
+}
 
 const RIDER_HEIGHT = 1.76; // metres, crown to sole
 
@@ -95,6 +111,9 @@ export class Skin {
       if (o.isBone) byName[o.name.replace(/^mixamorig:?/, '')] = o;
       if (o.isMesh) {
         o.castShadow = o.receiveShadow = true;
+        if (FOREST_LIGHT) {
+          for (const mat of [].concat(o.material)) if (mat.isMeshStandardMaterial) mat.onBeforeCompile = riderSky;
+        }
         o.frustumCulled = false; // bones move far from the bind-pose bounds
       }
     });

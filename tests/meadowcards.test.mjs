@@ -61,3 +61,22 @@ test('?cards=old switches the Valley cards off', () => {
   assert.equal(valleyCardsOn(new URLSearchParams('cards=old')), false);
   assert.equal(valleyCardsOn(new URLSearchParams('')), true);
 });
+
+test('Original lupines have matching packed buffers and a bounded triangle count', () => {
+  const mesh = JSON.parse(readFileSync(join(ROOT, 'public/assets/props/lupine.json'), 'utf8'));
+  const vertices = Buffer.from(mesh.position, 'base64').length / 6;
+  assert.ok(Number.isInteger(vertices) && vertices > 0);
+  for (const attr of ['color', 'normal']) assert.equal(Buffer.from(mesh[attr], 'base64').length, vertices * 3);
+  const faces = Buffer.from(mesh.index, 'base64');
+  assert.ok(faces.length > 0 && faces.length % 6 === 0 && faces.length / 6 <= 600);
+  for (let i = 0; i < faces.length; i += 2) assert.ok(faces.readUInt16LE(i) < vertices);
+});
+
+test('alpine relief strip has a transparent skyline and wraps a full turn', async () => {
+  const { data, info } = await sharp(join(ROOT, 'public/assets/ranges.webp')).raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([info.width, info.height, info.channels], [4096, 192, 4]);
+  for (let x = 0; x < info.width; x++) {
+    assert.equal(data[x * 4 + 3], 0);
+    assert.equal(data[((info.height - 1) * info.width + x) * 4 + 3], 255);
+  }
+});

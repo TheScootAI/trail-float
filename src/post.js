@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
+import { FOREST_LIGHT } from './styles.js';
 import { TIME, ART } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
@@ -24,11 +25,10 @@ const RAYS_DIV = 2;
 // screen position, so shafts of light appear between the trunks when riding sunward.
 // At a sunset the whole low sky is bright enough to feed the shafts, which washed the picture
 // out; there only the sky within TIME.raySun (screen heights) of the sun is a source, so the
-// shafts stream from the sun between the trunks and nothing else glows. Nothing by day.
+// shafts stream from the sun between the trunks and unrelated bright surfaces stay clear. Original uses a wider mask by day.
 const RAY_SUN = TIME.raySun > 0 ? ` * (1.0 - smoothstep(0.0, ${TIME.raySun.toFixed(2)}, length((uv - uSun) * vec2(uAspect, 1.0))))` : '';
 
-// The grade's split tone. By day the gentle one the game has always had; a sunset's (TIME.grade)
-// is stronger: blue-teal shade, gold highlights, more colour, and darks pushed down a little.
+// Per-look split tone. Keep the old daylight grade available for the comparison switch.
 const SPLIT_TONE = TIME.grade
   ? /* glsl */ `c = mix(c * ${glcs(TIME.grade[0])}, c * ${glcs(TIME.grade[1])}, smoothstep(0.02, 0.55, l));
       c = mix(vec3(l), c, ${TIME.grade[2].toFixed(2)});
@@ -37,7 +37,7 @@ const SPLIT_TONE = TIME.grade
       c = mix(vec3(l), c, 1.07);`;
 
 // The shafts' grain (TIME.raySmooth; a sunset's). Each pixel's march starts a fraction of a step along its ray so the
-// steps do not band. By day that fraction is white noise (the Original text, unchanged). Looking into a sunset the shafts
+// steps do not band. The baseline daylight uses white noise. Looking into a sunset the shafts
 // are strong and their edges sharp, and that noise was a grain over the whole glow, fixed to the screen while the shafts
 // moved under it (the owner: "When heading into the sunset it gets grainy"). With raySmooth the fraction is a 2 x 2
 // ordered pattern of the shafts' own pixels (0, 1/2, 1/4, 3/4), and the grade reads the shafts through four bilinear
@@ -274,6 +274,36 @@ const GRADE_FRAG = /* glsl */ `
 #ifdef FANS
     FAN_FUNCS
 #endif
+#ifdef CONTACT_SHADE
+#ifndef FANS
+    uniform sampler2D tDepth;
+#endif
+    uniform vec3 uLens; // near, far, focal length in screen heights
+    uniform bool uContact;
+    float viewDepth(vec2 uv) {
+      float d = texture2D(tDepth, uv).r;
+      return uLens.x * uLens.y / mix(uLens.y, uLens.x, d);
+    }
+    // Sample opposite horizons together so a flat slope cancels. Limit each
+    // pair to nearby depths to avoid dark outlines around riders against sky.
+    float horizonPair(vec2 uv, vec2 offset, float z, float r) {
+      vec2 dz = z - vec2(viewDepth(uv + offset), viewDepth(uv - offset));
+      vec2 slope = dz * inversesqrt(dz * dz + r * r);
+      float close = 1.0 - smoothstep(0.26, 0.8, max(abs(dz.x), abs(dz.y)));
+      return max(0.0, slope.x + slope.y - 0.13) * close;
+    }
+    float contactShade(vec2 uv) {
+      float z = viewDepth(uv);
+      if (z >= 24.0) return 1.0;
+      float r = min(0.15, 0.022 * z);
+      vec2 stepUV = vec2(1.0 / uAspect, 1.0) * (r * uLens.z / z);
+      float occlusion = horizonPair(uv, stepUV * vec2(0.46, 0.0), z, 0.46 * r)
+                      + horizonPair(uv, stepUV * vec2(0.0, 0.46), z, 0.46 * r)
+                      + horizonPair(uv, stepUV * vec2(0.707, 0.707), z, r)
+                      + horizonPair(uv, stepUV * vec2(0.707, -0.707), z, r);
+      return 1.0 - min(0.42, 0.12 * occlusion) * (1.0 - smoothstep(10.0, 24.0, z));
+    }
+#endif
     void main() {
       vec2 p = vUv - 0.5;
       vec3 c = texture2D(tScene, vUv).rgb;
@@ -297,6 +327,9 @@ const GRADE_FRAG = /* glsl */ `
           c = acc / wsum;
         }
       }
+#ifdef CONTACT_SHADE
+      if (uContact) c *= contactShade(vUv);
+#endif
 #ifdef FANS
       c += owFanLight(vUv);
 #endif
@@ -320,12 +353,16 @@ export class Post {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.msaa = quality.msaa;
     this.sceneRT = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.msaa, resolveDepthBuffer: false });
-    // the sun fans (a sunset only; by day nothing of this exists): the scene's depth, resolved, and the sheets
+    // One resolved depth texture for sunset fans and near-field shading.
+    // Keep the latter off touch devices and the lower presets to save bandwidth.
+    const contact = FOREST_LIGHT && !quality.touch && (quality.name === 'high' || quality.name === 'ultra');
     this.fanEnv = env && env.fanSheets && env.fanSheets.length ? env : null;
     this.fans = null;
-    if (this.fanEnv) {
+    if (this.fanEnv || contact) {
       this.sceneRT.depthTexture = new THREE.DepthTexture(size.x, size.y);
       this.sceneRT.resolveDepthBuffer = true;
+    }
+    if (this.fanEnv) {
       const n = this.fanEnv.fanSheets.length;
       this.fans = {
         glsl: fanGlsl(n),
@@ -359,9 +396,10 @@ export class Post {
     this.bloom = quality.bloom ? new Bloom(TIME.bloom, this.fans) : null;
     this.grade = new FullScreenQuad(
       new THREE.ShaderMaterial({
-        defines: this.fans ? { FANS: 1 } : {},
+        defines: { ...(this.fans && { FANS: 1 }), ...(contact && { CONTACT_SHADE: 1 }) },
         uniforms: {
           ...(this.fans ? this.fans.uniforms : {}),
+          ...(contact && { tDepth: { value: this.sceneRT.depthTexture }, uLens: { value: new THREE.Vector3() }, uContact: { value: true } }),
           tScene: { value: this.sceneRT.texture },
           tRays: { value: this.raysRT ? this.raysRT.texture : null },
           tBloom: { value: null },
@@ -450,6 +488,10 @@ export class Post {
       }
     }
     const g = this.grade.material.uniforms;
+    if (g.uContact) {
+      g.uContact.value = this.blurOn; // shed with the first effect
+      g.uLens.value.set(cam.near, cam.far, 0.5 * cam.projectionMatrix.elements[5]);
+    }
     g.uRays.value = rays;
     g.uBloom.value = 0;
     if (this.bloom && this.bloomOn) {

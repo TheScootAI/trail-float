@@ -10,7 +10,7 @@ import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
 import { TIME, ART, PAPER_STYLE, TIME_PRESETS, TIME_NAME, styled } from '../timeofday.js';
 import { LOWPOLY } from './paper.js';
-import { KIT } from '../styles.js';
+import { KIT, FOREST_LIGHT } from '../styles.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
@@ -138,13 +138,13 @@ ${PAPER_STYLE ? '  q = owTri(q * 2.6) / 2.6; // (the low-poly style: the dapple 
 
 /**
  * The haze is thicker toward a low sun (forward scatter): a factor on the fog's exponent, for the
- * scene's fog chunk and the landmarks' far fog (the one copy). Nothing by day. The sky needs no
+ * scene's fog chunk and the landmarks' far fog (the one copy). Original uses a lighter version by day. The sky needs no
  * change: at the horizon it is the colour full fog has.
  */
 export const FOG_HAZE_GLSL = TIME.hazeSun > 0 ? ` * (1.0 + ${TIME.hazeSun.toFixed(1)} * owSunScatter(normalize(vWPos - cameraPosition)))` : '';
 
 /**
- * A low sun, after the shadow term (sunset only; the day's text has none of it).
+ * Grazing light and rim, after the shadow term. Original also uses the rim by day.
  * Level ground: Lambert gives ground under a sun 10 degrees up a sixth of the light a trunk
  * gets, so the sunlit strips between the long shadows were as dim as the shade. The terrain
  * (owGround 1) takes more, most at grazing angles and nothing new on faces turned away.
@@ -305,6 +305,7 @@ void main() {
 function skyFrag(T, paper, kit, art) {
   const C = (c) => glc(col(c));
   const DISC = T.disc;
+  const alpine = FOREST_LIGHT && !paper; // keep the trip's own sky
   const SUN_DISC = `  col += ${C(T.sun)} * smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)}; // the disc, behind the far hills`;
   const SUN_GLOW = `col += ${C(T.sun)} * (pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)}); // its glow, in front of them`;
   const SUN_DISC_AND_GLOW = `  col += ${C(T.sun)} * (smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)} + pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)});`;
@@ -313,6 +314,7 @@ function skyFrag(T, paper, kit, art) {
 precision highp float;
 varying vec3 vDir;
 uniform float uTime;
+${alpine ? 'uniform sampler2D tRanges;' : ''}
 ${ATMOSPHERE_GLSL}
 ${paper ? 'float owSaw(float x) { return abs(fract(x * 0.159155 + 0.25) * 2.0 - 1.0) * 2.0 - 1.0; } // a sine folded into straight lines\nfloat owSawD(float x) { return 0.5 - fract(x * 0.159155 + 0.25); }\n' : ''}float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
@@ -346,10 +348,16 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
     float c = fbm(cq * 0.8 + 3.1);
     float cov = step(0.6, c) * step(0.07, d.y);
     vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, clamp((c - 0.6) * 9.0 + owHash(cq * 91.7) * 0.5 + 0.25 * sd, 0.0, 1.0));
-    col = mix(col, cc, cov * 0.92);` : `    float c = fbm(cp);
+    col = mix(col, cc, cov * 0.92);` : `    float c = fbm(cp);${FOREST_LIGHT ? `
+    // The sunward edge of a cloud is thin and bright. Compare density a short
+    // step toward the sun, and keep a cool underside on the thicker banks.
+    float lit = clamp(0.43 + (c - fbm(cp + sun.xz * 0.19)) * 4.5 + sd * 0.21, 0.0, 1.0);
+    float cov = smoothstep(0.48, 0.67, c) * smoothstep(0.03, 0.22, d.y);
+    vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, lit);
+    col = mix(col, cc, cov * 0.92);` : `
     float cov = smoothstep(${art ? art.cloud[0].toFixed(2) : '0.5'}, ${art ? art.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
     vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
-    col = mix(col, cc, cov * 0.85);`}
+    col = mix(col, cc, cov * 0.85);`}`}
   }`}
   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
   // in front of it. They are what there is to look at from a mountain top, and they give
@@ -358,15 +366,34 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
   float az = atan(d.x, d.z);
   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
-${T.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
+${T.discBehindHills ? SUN_DISC + '\n' : ''}${alpine ? `
+  // Blender's cylindrical relief strip. Differentiate the continuous direction
+  // instead of atan across its wrap, so mipmapping never draws a seam.
+  float turn = az * 0.15915494 + 0.146;
+  vec2 da = vec2(d.z, -d.x) * 0.15915494 / max(0.001, dot(d.xz, d.xz));
+  vec2 uv = vec2(turn, h / 0.255);
+  vec4 rock = textureGrad(tRanges, uv, vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y)));
+  vec3 shale = ${C(T.ranges)} * (0.61 + rock.r * 0.65) + ${C(T.sun)} * (rock.r * 0.085);
+  vec3 snow = mix(${C(T.clouds[0])} * 0.68, ${C(T.clouds[1])}, rock.r);
+  vec3 alps = mix(shale, snow, rock.g);
+  float clearAir = smoothstep(0.0, 0.17, h) * (0.85 - 0.32 * rock.b);
+  col = mix(col, mix(haze, alps, clearAir), rock.a * rise);
+` : ''}  for (int i = ${alpine ? 1 : 0}; i < 3; i++) {
     float fi = float(i);
 ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
     float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = step(d.y, line);
     float side = step(0.0, owSawD(az * (7.0 + fi * 2.0) + 4.0 + fi));
     col = mix(col, mix(haze, ${C(T.ranges)} * (0.82 + 0.36 * side), (0.3 + fi * 0.2) * rise), under);` : `    float line = ${kit === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${kit === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
+    ${FOREST_LIGHT ? `
+    // Craggy silhouettes at three scales. Integer harmonics join across the azimuth seam.
+    line *= 1.26 - 0.12 * fi;
+    line += (0.018 - 0.004 * fi) * (sin(az * 23.0 + fi) + 0.48 * sin(az * 51.0 + fi * 5.0) + 0.22 * sin(az * 117.0));
+    float under = 1.0 - smoothstep(line - 0.0015, line + 0.0015, d.y);
+    float ridge = smoothstep(-0.01, line, d.y);
+    col = mix(col, mix(haze, ${C(T.ranges)}, (0.32 + fi * 0.19) * (0.27 + 0.73 * ridge)), under * rise);` : `
     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
-    col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}
+    col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}`}
   }
   ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
@@ -389,7 +416,7 @@ export const tripSkyFrag = () =>
 /** One look's sky light: the fog's colour, the sun's and the fill's colours and strengths, the haze's scale. */
 const lookOf = (T) => ({ fog: col(T.fog), sun: col(T.sun), sunI: T.sunIntensity, hemiSky: col(T.hemiSky), hemiGround: col(T.hemiGround), hemiI: T.hemiIntensity, fogScale: T.fogScale });
 
-// --- Golden hour only: sun fans and dust motes (TIME.beams, TIME.motes; neither exists by day) ---
+// --- Sun fans at sunset, dust and pollen in the light ---
 //
 // A sun fan is a sheet of lit haze hung across the way to the sun, a fixed distance from the
 // camera: shafts radiating from the sun's place in the sky (an angular noise about the sun's
@@ -521,7 +548,7 @@ export class Environment {
       new THREE.ShaderMaterial({
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
-        uniforms: { uTime: shared.uTime },
+        uniforms: { uTime: shared.uTime, ...(FOREST_LIGHT ? { tRanges: { value: null } } : {}) },
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: true,
@@ -567,7 +594,7 @@ export class Environment {
     scene.add(this.sun);
     scene.add(this.sun.target);
 
-    // Golden hour: sun fans and motes (see above). By day neither is built.
+    // Golden hour sun fans. Original also has a few daytime pollen motes.
     // fanSheets: one record per sheet ({ dist, seed, gain, base }), refreshed by fanState(camera)
     // for the mesh and for post.js, which takes them over with useFanPost() (the meshes are hidden).
     this.fans = [];

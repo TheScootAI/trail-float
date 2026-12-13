@@ -410,6 +410,12 @@ have one of 59 short conversations (`?convo=0` off, `?convo=N` plays the N-th so
 
 ## How it works
 
+**Original graphics** use a warm sun, cooler forest shade, a worn trail centre, lupines and a
+snowy skyline. Compare [the meadow](http://localhost:5173/?play&z=496) with
+[the earlier rendering](http://localhost:5173/?play&z=496&forestlight=0) while running the dev server.
+The comparison switch applies only to that page load. See `docs/features/graphics-pass.md` for
+the Blender sources and detail settings.
+
 **World** (`src/world`)
 
 - `land.js` is the single source of truth: pure functions for the trail centreline, the height

@@ -22,7 +22,7 @@ import { shared, shadowPlan, glcs } from './env.js';
 import { ART } from '../timeofday.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
-import { KIT } from '../styles.js';
+import { KIT, FOREST_LIGHT } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex, PAPER } from './paper.js';
 import { bladeTuft, flowerClump, lowPolyProps } from './lowpoly.js';
@@ -275,6 +275,8 @@ const COVER = ART && ART.cover;
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
+  // Keep white petals out of the bloom threshold in full sun.
+  if (tiles && FOREST_LIGHT) mat.color.setScalar(0.59);
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     if (tiles) shader.uniforms.uTiles = tiles;
@@ -329,7 +331,11 @@ function propMaterial({ col, nrm }, range, plant) {
 `,
       );
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', PACKED_NORMAL);
-    if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vivid(COVER && COVER.plant));
+    if (plant && FOREST_LIGHT) {
+      // Shade the nested fronds at their roots, then let light through the tips.
+      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+        vColor.rgb *= mix(vec3(0.32, 0.46, 0.39), vec3(0.96, 1.17, 1.07), smoothstep(0.0, 0.32, position.y));`);
+    } else if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vivid(COVER && COVER.plant));
     else if (COVER) {
       // rocks, stumps and logs in the cartoon look: the scan read from a coarser mip (smooth, big shapes), a
       // little more colour, and moss on whatever faces up
@@ -746,6 +752,22 @@ export class GroundCover {
     if (layer.shadow) this.group.add(layer.shadow);
   }
 
+  /** Two painted flower spikes on a single instanced mesh (tools/lupine.py).
+   * Reuse the vertex-colour plant shader for wind, board wake and distance fade. */
+  addLupines(m) {
+    if (!FOREST_LIGHT || this.lupines) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(b64(m.position, Int16Array), 3, true));
+    geo.setAttribute('normal', new THREE.BufferAttribute(b64(m.normal, Int8Array), 3, true));
+    geo.setAttribute('color', new THREE.BufferAttribute(b64(m.color, Uint8Array), 3, true));
+    geo.setIndex(new THREE.BufferAttribute(b64(m.index, Uint16Array), 1));
+    const range = { value: Math.min(28, this.q.coverRange * 0.43) };
+    this._addLayer('lupine', new Layer(geo, toonCoverMaterial('plant', range, 0.39), 128), range.value);
+    this.lupines = true;
+    this.cells.clear();
+    this.lastX = NaN;
+  }
+
   /** Add the scanned props once they have downloaded (see loadProps). */
   addProps({ meshes, materials }) {
     const built = new Map();
@@ -814,7 +836,7 @@ export class GroundCover {
     const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [], tiles: null });
     /** Add an instance to a layer's list from the scratch position / rotation / scale. */
     const put = (key, tint, tile = -1, hope = false) => {
-      const plant = key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d');
+      const plant = key === 'lupine' || key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d');
       if (plant && !hope) {
         // thinned (GRASS_THIN): clear() decided; the kept ones grow (the flowers grew before their overhang check)
         if (thinned) return;
@@ -919,6 +941,27 @@ export class GroundCover {
       yawQ(rng() * 6.283);
       s.set(w, h, w);
       put('grass', grassTint());
+    }
+
+    // Small colonies on the shoulder. Seed independently of the terrain props so
+    // adding a bloom cannot move a rock. Use the same clearances as grass.
+    if (this.lupines && !field && gran < 0.2) {
+      const bloom = makeRng(hash2i(cx, cz, 7821));
+      for (let i = 0; i < 3; i++) {
+        const z = z0 + bloom() * CELL;
+        const dx = trailDX(z);
+        const x = trailX(z) + (bloom() < 0.5 ? -1 : 1) * (1.48 + bloom() * 1.65) * Math.hypot(1, dx);
+        if (x < x0 || x >= x0 + CELL || bloom() > 0.54 + open * 0.35) continue;
+        const tint = bloom();
+        const count = Math.ceil((1.4 + bloom() * 3) * d);
+        for (let j = 0; j < count; j++) {
+          const a = j * 2.4;
+          if (!clear(x + Math.cos(a) * j * 0.18, z + Math.sin(a) * j * 0.24, TRAIL_HALF_WIDTH + 0.52, true)) continue;
+          yawQ(bloom() * Math.PI * 2);
+          s.setScalar(0.64 + bloom() * 0.6);
+          put('lupine', col.setRGB(0.67 + tint * 1.12, 0.86 + bloom() * 0.25, 1.18 - tint * 0.37));
+        }
+      }
     }
 
     // wildflowers in the meadows

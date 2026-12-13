@@ -1,5 +1,5 @@
 // Time of day (src/timeofday.js): the pick, remembered and overridden, and the day preset
-// pinned to the numbers the game had before there was a choice, so day never changes.
+// pinned to the numbers the game had before there was a choice, so style overlays never change the baseline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as timeofday from '../src/timeofday.js';
@@ -17,7 +17,7 @@ test('day is the default, with nothing stored and nothing asked', () => {
   assert.equal(pickTime(null, store()), 'day');
   // in Node there is no location: the module itself is on day
   assert.equal(TIME_NAME, 'day');
-  assert.equal(TIME, TIME_PRESETS.day);
+  assert.deepEqual(TIME, styled(TIME_PRESETS.day, STYLES.default, 'day'));
 });
 
 test('a stored pick is remembered, ?time= overrides it', () => {
@@ -142,9 +142,9 @@ test('the headlight is on while riding (and paused) at full detail only: the fir
 // --- Art styles in the light. The pick is src/styles.js's alone (tests/styles.test.mjs). The watercolour and the
 // storybook were removed (2026-12-05: "Remove water color art style", "Remove storybook art style."): no knobs left.
 
-test('in Node there is no style: the tests and the autopilot see the game as it has always been', () => {
+test('in Node the autopilot sees Original with its own light, leaving the shared presets alone', () => {
   assert.equal(STYLE_NAME, 'default');
-  assert.equal(TIME, TIME_PRESETS[TIME_NAME], 'Original lights with the preset object itself');
+  assert.notEqual(TIME, TIME_PRESETS[TIME_NAME]);
   assert.equal(styled(TIME_PRESETS.day, null, 'day'), TIME_PRESETS.day); // the same object, not a copy
 });
 
@@ -152,7 +152,7 @@ test('timeofday.js picks no style: styles.js is the one registry; the watercolou
   for (const gone of ['pickStyle', 'STYLE_NAMES', 'STYLE_NAME', 'STYLE', 'WATERCOLOR', 'STORYBOOK', 'WASH', 'WASH_RANGE', 'pickWash']) assert.equal(timeofday[gone], undefined, gone);
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("import { STYLE_NAME } from './styles.js';"));
+  assert.ok(src.includes("import { STYLE_NAME, FOREST_LIGHT } from './styles.js';"));
   assert.ok(!/'watercolor'|'storybook'|WATERCOLOR|STORYBOOK/.test(src.replace(/\/\/.*$/gm, '')), 'no watercolour or storybook knobs left');
   assert.equal(timeofday.OBJECTS, undefined, 'no OBJECTS: a kit is styles.js KIT');
   assert.ok(!/\bpickStyle\b|STYLE_NAMES|location\.search\)[^;]*style/.test(src.replace(/\/\/.*$/gm, '')), 'no second pick');
@@ -176,17 +176,19 @@ test('a style changes only fields a time of day has, and leaves the preset itsel
 
 // --- The cartoon's knobs (docs/features/style-cartoon.md): ART, keyed on styles.js's STYLE_NAME ---
 
-test('in Node the cartoon is off too: ART is null and the light is the preset itself', () => {
+test('Original keeps cartoon materials off and uses the same sun direction', () => {
   assert.equal(ART, null);
-  assert.equal(STYLES.default, null);
-  assert.equal(TIME, TIME_PRESETS[TIME_NAME]);
+  assert.equal(TIME.sunElevation, TIME_PRESETS.day.sunElevation);
+  assert.equal(TIME.sunAzimuth, TIME_PRESETS.day.sunAzimuth);
+  assert.ok(TIME.rim > 0);
+  assert.equal(TIME_PRESETS.day.rim, 0);
 });
 
 test('ART follows STYLE_NAME (the cartoon or Pixar)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.match(src, /export const ART = STYLE_NAME === 'cartoon' \? STYLES\.cartoon : STYLE_NAME === 'pixar' \? STYLES\.pixar : null;/);
-  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE, TIME_NAME\);/);
+  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE \|\| \(FOREST_LIGHT && STYLES\.default\), TIME_NAME\);/);
 });
 
 test('the cartoon and Pixar keep the sunset headlight', () => {
