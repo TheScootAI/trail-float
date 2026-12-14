@@ -305,6 +305,7 @@ void main() {
 function skyFrag(T, paper, kit, art) {
   const C = (c) => glc(col(c));
   const DISC = T.disc;
+  const alpine = CLEAR_LIGHT && !paper && !kit; // Clear Light's far ranges (the page's Original sky; never the trip's paper sky)
   const SUN_DISC = `  col += ${C(T.sun)} * smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)}; // the disc, behind the far hills`;
   const SUN_GLOW = `col += ${C(T.sun)} * (pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)}); // its glow, in front of them`;
   const SUN_DISC_AND_GLOW = `  col += ${C(T.sun)} * (smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)} + pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)});`;
@@ -313,7 +314,7 @@ function skyFrag(T, paper, kit, art) {
 precision highp float;
 varying vec3 vDir;
 uniform float uTime;
-${ATMOSPHERE_GLSL}
+${alpine ? 'uniform sampler2D tRanges;\n' : ''}${ATMOSPHERE_GLSL}
 ${paper ? 'float owSaw(float x) { return abs(fract(x * 0.159155 + 0.25) * 2.0 - 1.0) * 2.0 - 1.0; } // a sine folded into straight lines\nfloat owSawD(float x) { return 0.5 - fract(x * 0.159155 + 0.25); }\n' : ''}float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 5; i++) { s += a * owNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
@@ -358,83 +359,52 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
   float az = atan(d.x, d.z);
   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
-${T.discBehindHills ? SUN_DISC + '\n' : ''}${CLEAR_LIGHT && !paper && !kit ? CLEAR_RANGES(C(T.ranges), glcs(T.clouds[1]), C(T.sun)) : `  for (int i = 0; i < 3; i++) {
+${T.discBehindHills ? SUN_DISC + '\n' : ''}${alpine ? CLEAR_RELIEF(C(T.ranges), C(T.clouds[0]), C(T.clouds[1]), C(T.sun)) : ''}  for (int i = ${alpine ? 1 : 0}; i < 3; i++) {
     float fi = float(i);
 ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
     float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = step(d.y, line);
     float side = step(0.0, owSawD(az * (7.0 + fi * 2.0) + 4.0 + fi));
     col = mix(col, mix(haze, ${C(T.ranges)} * (0.82 + 0.36 * side), (0.3 + fi * 0.2) * rise), under);` : `    float line = ${kit === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${kit === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
-    float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
-    col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}
+${alpine ? CLEAR_CRAGS(C(T.ranges)) : `    float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
+    col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}`}
   }
-`}  ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
+  ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
 }`;
 }
 /**
- * Clear Light's far ranges (styles.js CLEAR_LIGHT; docs/features/clear-light.md), in place of the three sine outlines:
- * ridged noise sampled round a ring (so the bearing wraps with no seam, and nothing to download), a sharp, tall far
- * range with lit and shaded flanks and a little snow on its highest peaks, a rounder middle one, and near foothills
- * with a fringe of distant forest on their crest. Each stands in more haze toward its feet and the far one is palest:
- * distant forms lose contrast, so they never compete with the trail. Only the band of sky they can reach pays for it.
+ * Clear Light's far ranges (styles.js CLEAR_LIGHT; docs/features/clear-light.md): Codex's Forest Light horizon. The far range
+ * is a strip baked in Blender (tools/ranges.py, public/assets/ranges.webp: R relief, G snow, B depth into the range, A the
+ * silhouette) sampled by bearing and elevation and repeated round the turn; coloured here from the time's own ranges, clouds
+ * and sun, so day and sunset share one download. The gradients come from the continuous view direction, not from atan
+ * across its wrap, so the mip choice never draws a seam. Until (or unless) it loads, tRanges is a clear texel: no far range.
  */
-const CLEAR_RANGES = (ranges, snow, sunC) => /* glsl */ `  if (d.y < 0.26) {
-#ifdef OW_SKY_LITE
-#define OW_RANGE_OCT 3
-#else
-#define OW_RANGE_OCT 5
-#endif
-    vec2 owC = vec2(sin(az), cos(az));
-    float owPx = length(fwidth(owC)); // a pixel's width round the ring: detail finer than a pixel or two fades out (no crawl)
-    vec2 owT = vec2(owC.y, -owC.x);
-    float owSide = sign(dot(owT, normalize(sun.xz + 1e-4)) + 1e-4); // which way round the ring is toward the sun
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      float sharp = 2.2 - fi * 0.6; // the far range craggy, the foothills rounder
-      float r = 0.0, a = 0.5, f = 2.2 + fi * 1.9;
-      for (int k = 0; k < OW_RANGE_OCT; k++) {
-        r += a * pow(1.0 - abs(owNoise(owC * f + vec2(fi * 17.3 + float(k) * 3.7, fi * 5.1)) * 2.0 - 1.0), sharp);
-        f *= 2.2;
-        a *= 0.58 - fi * 0.06; // (the far range keeps more of its fine crags)
-      }
-      float line = (0.1 - fi * 0.036) + (0.105 - fi * 0.036) * (r - 0.28);
-      if (i == 2) line += (0.003 * owNoise(owC * 170.0) * (1.0 - smoothstep(0.3, 0.7, owPx * 170.0)) + 0.002 * owNoise(owC * 61.0)); // a fringe of far-off trees
-      float under = smoothstep(line + 0.0016, line - 0.0016, d.y);
-      if (under > 0.0) {
-        // the way a face turns: the broad outline's lean round the ring (two octaves, so a face is a whole mountainside),
-        // and gullies running down from each crest (noise along the ring's radius, so they fall straight on every bearing)
-        vec2 q0 = owC * (2.2 + fi * 1.9) + vec2(fi * 17.3, fi * 5.1);
-        vec2 qs = owT * 0.03;
-#ifdef OW_SKY_LITE
-        float lean = 0.0; // (a touch screen or Low: one tone a range, the outline and the haze do the work)
-#else
-        float lean = owNoise(q0 + qs) - owNoise(q0 - qs) + 0.5 * (owNoise(q0 * 2.1 + vec2(3.7, 0.0) + qs * 2.1) - owNoise(q0 * 2.1 + vec2(3.7, 0.0) - qs * 2.1));
-#endif
-        float drop = line - d.y;
-#ifdef OW_SKY_LITE
-        float gully = 0.6;
-#else
-        float gully = mix(1.0 - abs(owNoise(owC * (44.0 + fi * 20.0 + drop * 70.0) + fi * 9.0) * 2.0 - 1.0), 0.6, smoothstep(0.3, 0.7, owPx * (44.0 + fi * 20.0)));
-#endif
-        float lit = clamp(0.5 - lean * owSide * 2.2 + (gully - 0.6) * (0.5 - fi * 0.15), 0.0, 1.0);
-        float feet = smoothstep(0.0, 0.06 - fi * 0.015, drop); // 0 at the crest, 1 well below it
-        vec3 rock = ${ranges} * mix(0.62, 1.35, lit) + ${sunC} * (0.05 * lit * (1.0 - fi * 0.4));
-        // snow: only on the far range's highest crests, held in the gullies and broken on the bare ribs
-#ifdef OW_SKY_LITE
-        float owSnow = (1.0 - min(fi, 1.0)) * smoothstep(0.136, 0.14, d.y);
-#else
-        float snowLine = 0.13 + 0.01 * owNoise(owC * 24.0) - 0.022 * gully + 0.012 * (1.0 - lit);
-        float owSnow = (1.0 - min(fi, 1.0)) * smoothstep(snowLine, snowLine + 0.004, d.y) * smoothstep(0.25, 0.55, gully + 0.3 * owNoise(owC * 150.0) * (1.0 - smoothstep(0.3, 0.7, owPx * 150.0)));
-#endif
-        rock = mix(rock, ${snow} * mix(0.5, 0.92, lit), owSnow * 0.85);
-        float owAir = (0.62 + fi * 0.13) * rise * (1.0 - (0.5 - fi * 0.12) * feet);
-        col = mix(col, mix(haze, rock, owAir), under);
-      }
-    }
-  }
+const CLEAR_RELIEF = (ranges, cloud0, cloud1, sunC) => /* glsl */ `  float turn = az * 0.15915494 + 0.146;
+  vec2 da = vec2(d.z, -d.x) * 0.15915494 / max(0.001, dot(d.xz, d.xz));
+  vec2 uv = vec2(turn, h / 0.255);
+  vec4 rock = textureGrad(tRanges, uv, vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y)));
+  vec3 shale = ${ranges} * (0.61 + rock.r * 0.65) + ${sunC} * (rock.r * 0.085);
+  vec3 snow = mix(${cloud0} * 0.68, ${cloud1}, rock.r);
+  vec3 alps = mix(shale, snow, rock.g);
+  float clearAir = smoothstep(0.0, 0.17, h) * (0.85 - 0.32 * rock.b);
+  col = mix(col, mix(haze, alps, clearAir), rock.a * rise);
 `;
+/** ... and in front of it the middle and near sine ranges made craggy (Codex's: integer harmonics, so they join at the wrap). */
+const CLEAR_CRAGS = (ranges) => /* glsl */ `    line *= 1.26 - 0.12 * fi;
+    line += (0.018 - 0.004 * fi) * (sin(az * 23.0 + fi) + 0.48 * sin(az * 51.0 + fi * 5.0) + 0.22 * sin(az * 117.0));
+    float under = 1.0 - smoothstep(line - 0.0015, line + 0.0015, d.y);
+    float ridge = smoothstep(-0.01, line, d.y);
+    col = mix(col, mix(haze, ${ranges}, (0.32 + fi * 0.19) * (0.27 + 0.73 * ridge)), under * rise);`;
+/** A 1 x 1 fully clear texture: the far range's stand-in until ranges.webp is in (and for good if it fails). */
+const clearTexel = () => {
+  const t = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  t.needsUpdate = true;
+  return t;
+};
 const SKY_FRAG = skyFrag(TIME, PAPER_STYLE, KIT, ART);
+/** The page sky's text (tests/clearlight.test.mjs hashes it; a function, so original-shader.test.mjs's string sweep leaves it out). */
+export const skyText = () => SKY_FRAG;
 
 // The mushroom trip's look (docs/features/mushroom-trip.md "The look"): in its grove the sky, the haze and the light
 // are the low-poly style's (paper.js TIME_OVERLAY on this time of day), by the camera's share of the way through the
@@ -583,8 +553,7 @@ export class Environment {
       new THREE.ShaderMaterial({
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
-        uniforms: { uTime: shared.uTime },
-        ...(CLEAR_LIGHT && (quality.touch || quality.ground === 'lite') ? { defines: { OW_SKY_LITE: '' } } : {}), // (Clear Light's ranges, cheaper on a touch screen and on Low)
+        uniforms: { uTime: shared.uTime, ...(CLEAR_LIGHT ? { tRanges: { value: clearTexel() } } : {}) }, // (Clear Light: main.js loads ranges.webp into it)
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: true,

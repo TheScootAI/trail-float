@@ -410,6 +410,12 @@ have one of 59 short conversations (`?convo=0` off, `?convo=N` plays the N-th so
 
 ## How it works
 
+**Original graphics (Clear Light)** use a warmer sun and cooler shade, a packed trail centre, a sky
+fill on the riders, lupines on the trail shoulders and a snowy far range; the lupines and the far
+range are Codex's (Forest Light). Compare [the meadow](http://localhost:5173/?play&z=496) with
+[the earlier rendering](http://localhost:5173/?play&z=496&clearlight=0) while running the dev server
+(that load only). Details: `docs/features/clear-light.md`.
+
 **World** (`src/world`)
 
 - `land.js` is the single source of truth: pure functions for the trail centreline, the height
@@ -532,6 +538,8 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 | `node tools/build_props.mjs <models> public/assets/props` | Scanned props simplified to a triangle budget, as quantised JSON + textures |
 | `node tools/build_riders.mjs <glbs> public/assets/rider` | Rider characters with animations stripped and textures capped |
 | `node tools/bake_valley_cards.mjs` | The meadow flower card atlas |
+| `blender -b --factory-startup --python tools/lupine.py` | The lupine clump, `public/assets/props/lupine.json` (Codex) |
+| `blender -b --factory-startup --python tools/ranges.py` | The far ranges strip, `public/assets/ranges.webp` (Codex) |
 | `node tools/voices.mjs <dir> <id> ...` | Voice sprites and `public/assets/voices/voices.json` from recorded takes |
 | `npm run build:artifact` | A build for hosts that wrap the page and serve only some file types |
 

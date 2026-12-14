@@ -760,6 +760,25 @@ export class GroundCover {
     if (layer.shadow) this.group.add(layer.shadow);
   }
 
+  /**
+   * Clear Light's lupines (docs/features/clear-light.md; Codex's Forest Light clump, tools/lupine.py): two painted
+   * flower spikes on one instanced mesh, at most 128 clumps within 28 m (less on Low). The vertex-colour plant shader
+   * gives them the wind, the board's wake and the distance fade. Optional: without the download there are none.
+   */
+  addLupines(m) {
+    if (!CLEAR_LIGHT || this.lupines) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(b64(m.position, Int16Array), 3, true));
+    geo.setAttribute('normal', new THREE.BufferAttribute(b64(m.normal, Int8Array), 3, true));
+    geo.setAttribute('color', new THREE.BufferAttribute(b64(m.color, Uint8Array), 3, true));
+    geo.setIndex(new THREE.BufferAttribute(b64(m.index, Uint16Array), 1));
+    const range = { value: Math.min(28, this.q.coverRange * 0.43) };
+    this._addLayer('lupine', new Layer(geo, toonCoverMaterial('plant', range, 0.39), 128), range.value);
+    this.lupines = true;
+    this.cells.clear(); // (as the props and the meadow cards do: cells built before have none)
+    this.lastX = NaN;
+  }
+
   /** Add the scanned props once they have downloaded (see loadProps). */
   addProps({ meshes, materials }) {
     const built = new Map();
@@ -828,7 +847,7 @@ export class GroundCover {
     const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [], tiles: null });
     /** Add an instance to a layer's list from the scratch position / rotation / scale. */
     const put = (key, tint, tile = -1, hope = false) => {
-      const plant = key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d');
+      const plant = key === 'lupine' || key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d');
       if (plant && !hope) {
         // thinned (GRASS_THIN): clear() decided; the kept ones grow (the flowers grew before their overhang check)
         if (thinned) return;
@@ -933,6 +952,27 @@ export class GroundCover {
       yawQ(rng() * 6.283);
       s.set(w, h, w);
       put('grass', grassTint());
+    }
+
+    // Clear Light's lupines (Codex's): small colonies on the shoulder, from a stream of their own (bloom), so no
+    // rock, plant, tree or collider moves; the same clearances as grass (water, signs, rocks, the tread), none in the lesson
+    if (this.lupines && !field && gran < 0.2) {
+      const bloom = makeRng(hash2i(cx, cz, 7821));
+      for (let i = 0; i < 3; i++) {
+        const z = z0 + bloom() * CELL;
+        const dx = trailDX(z);
+        const x = trailX(z) + (bloom() < 0.5 ? -1 : 1) * (1.48 + bloom() * 1.65) * Math.hypot(1, dx);
+        if (x < x0 || x >= x0 + CELL || bloom() > 0.54 + open * 0.35) continue;
+        const tint = bloom();
+        const count = Math.ceil((1.4 + bloom() * 3) * d);
+        for (let j = 0; j < count; j++) {
+          const a = j * 2.4;
+          if (!clear(x + Math.cos(a) * j * 0.18, z + Math.sin(a) * j * 0.24, TRAIL_HALF_WIDTH + 0.52, true)) continue;
+          yawQ(bloom() * Math.PI * 2);
+          s.setScalar(0.64 + bloom() * 0.6);
+          put('lupine', col.setRGB(0.67 + tint * 1.12, 0.86 + bloom() * 0.25, 1.18 - tint * 0.37));
+        }
+      }
     }
 
     // wildflowers in the meadows

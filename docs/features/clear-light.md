@@ -1,5 +1,10 @@
 # Clear Light (Original's light and ground pass)
 
+Then the owner, comparing baseline | Clear Light | Forest Light: "combine mine with Codex's lupines and horizon". So this
+branch keeps Clear Light's light, ground, rider light and flower handling, and takes Codex's lupines and far-range
+horizon in place of its own procedural ranges (credit: Codex, Forest Light c0712c4; assets and Blender scripts copied as
+they are). Codex's contact shading, ground and rider shaders, daylight numbers, cloud edges and 0.59 card scale are not used.
+
 The owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare
 what you did to what codex did." Codex's pass is Forest Light (`.claude/skills/trail-float-art/`, commit c0712c4). This one
 is a separate pass written after studying it, on branch `claudelight`.
@@ -10,13 +15,14 @@ wheel to the bend through sun and shade; near things have weight; far forms lose
 ## Switch, scope, A/B
 
 - `styles.js` `CLEAR_LIGHT`: true only for style `default` (Original). `?clearlight=0` turns it off for that load.
+  Off, neither `ranges.webp` nor `lupine.json` is requested and the sky has the three old sine outlines.
   In Node it is off unless `CLEARLIGHT=1`, so `tests/original-shader.test.mjs` keeps hashing the untouched text.
 - Every line it adds sits behind `CLEAR_LIGHT ? ... : ''` (or an `if`): with the flag off, Original's shader
   text is byte for byte the old text (hash unchanged; the sky dome text, which that test does not hash, was compared
   against the parent commit: identical). The other styles never see it because the flag is false there.
 - No placement, collider, physics, camera, spawn or saved setting is touched. Instance matrices, instance colours,
   collider probes (`collide` over 260 x 80 m) and spawn position hash identical flag on and off at z 0 and z 496.
-- `tests/clearlight.test.mjs` pins the flag-on shader hash (refresh with
+- `tests/clearlight.test.mjs` pins the flag-on shader hash and the sky text both ways, and checks Codex's two assets (refresh with
   `CLEARLIGHT=1 node tests/original-shader.test.mjs --dump`) and checks that the overlay changes only light and colour fields.
 
 ## What changed, by area
@@ -28,23 +34,36 @@ wheel to the bend through sun and shade; near things have weight; far forms lose
 | Rider | `skin.js` `riderSkyLight` | Cool sky fill on faces turned up, warm bounce on faces turned down, scaled by the material's own colour (the jacket stays black, its folds show), plus a faint sky sheen on upper edges at grazing view. No outline, textures untouched. |
 | Flowers | `groundcover.js` `PETAL_KNEE` (atlas flower cards only) | A soft knee on albedo: above 0.42 a petal's brightest channel rises at a third of the rate. Whites drop the most (no bloom smear), coloured petals keep their hue, leaves untouched. Codex scaled the whole card by 0.59. |
 | Plants | `groundcover.js` `propMaterial` (ferns, 3D grass) | Darker at the root: the first 30 cm of a frond down to 0.58 of its colour, so a fern sits in the ground. |
-| Horizon | `env.js` `CLEAR_RANGES` (replaces the three sine outlines on the page sky only) | Ridged noise sampled round a ring (no seam at the bearing wrap, nothing to download): a craggy far range with sunward and shaded flanks, gullies and a little snow on its highest crests, a rounder middle range, near foothills with a fringe of distant trees. Each stands in more haze toward its feet. Detail finer than about a pixel fades out (`fwidth`), so it does not crawl as the camera turns. A touch screen (any preset: the owner's phone and iPad default to High) and Low get `OW_SKY_LITE`: 3 octaves, one tone a range, no gullies, a plain snow line. |
+| Horizon | `env.js` `CLEAR_RELIEF`, `CLEAR_CRAGS` (page sky only: `alpine = CLEAR_LIGHT && !paper && !kit`, so the trip's paper sky keeps its own) | **Codex's** (Forest Light, c0712c4). The far range is a 4096 x 192 strip baked in Blender (`tools/ranges.py` -> `public/assets/ranges.webp`: R relief, G snow, B depth into the range, A silhouette), sampled by bearing (`az / 2pi + 0.146`, repeated) and elevation (`h / 0.255`), with `textureGrad` gradients taken from the continuous view direction so the mip choice draws no seam where `atan` wraps. It is coloured at run time from this branch's `ranges`, `clouds` and `sun` (Clear Light's numbers), so day and sunset share one download. In front of it the old middle and near sine ranges (loop from `i = 1`) made craggy with integer harmonics (join at the wrap). `tRanges` starts as a 1 x 1 clear texel: until, or if never, the strip loads there is no far range and the rest of the sky is unchanged. Clear Light's own procedural ranges (`CLEAR_RANGES`, `OW_SKY_LITE`) are gone. |
+| Lupines | `groundcover.js` `addLupines`, the `bloom` block in `_genCell`; `main.js` `lupinesDone` | **Codex's**. One Blender clump of two painted spikes (`tools/lupine.py` -> `public/assets/props/lupine.json`, 532 triangles) on one instanced layer: at most 128 clumps within `min(28, coverRange x 0.43)` m (28 on Ultra, 27.5 on High and touch Ultra, 22.4 on Medium, 17.2 on Low; Low's cover density 0.4 also makes fewer). The vertex-colour plant shader (`toonCoverMaterial('plant')`): wind, the board's wake, distance fade. Up to 3 colonies a cell on the shoulder (1.48 to 3.13 m off the centre line) from their own stream (`hash2i(cx, cz, 7821)`), through the same `clear()` as grass (tread, water, signs, cabins, landmarks, skills, brush, boulders, clearings, grass thinning) and the burn / trip hashes; none on a Sidewinder hillside (`granite`), none in the tutorial (`!TUTORIAL` in main, `!field` in the cell). Fetched after boot, never awaited by the ride (only `?frames=` screenshots wait); a failed fetch leaves no lupines. |
 
 ## Costs
 
-- Draw calls: +0, measured (`renderer.info` for one scene render, flag off / on: 143 / 143 at the meadow by day, 186 / 186
-  in the forest at sunset; triangles, programs, textures and geometries identical too). Render targets: +0. Textures and
-  download: +0 bytes. Programs: the same count (each patched material is a variant in place of the old one).
-- Pixel cost (unmeasured, no GPU here): terrain about 15 more ALU ops a pixel and a branch near the board; rider and
-  plants a few ops. The sky band below about 15 degrees up, where not hidden by trees (the dome is drawn after the opaque
-  scene), reads value noise: on desktop about 17 reads a pixel above the ridgelines and up to about 38 below them; with
-  `OW_SKY_LITE` (touch, Low) about 11.
-- Compare Forest Light: a 179 KiB `ranges.webp` (about 3 MiB decoded), a 14 KiB lupine mesh plus one instanced
-  layer (+1 draw call), and on desktop High/Ultra a resolved depth texture and 8 depth taps a pixel.
+- Draw calls (`renderer.info`, one scene render incl. the shadow pass, flag off / on): meadow by day (z 496, High) 143 / 144;
+  forest at sunset (z 120, High) 186 / 187; phone Low touch (z 496) 146 / 147; phone High touch 149 / 150. The +1 is the lupine
+  layer (it casts no shadow). Programs +2, textures +2 (the strip and the clear texel), geometries +1. Triangles: 532 a
+  clump, 5 to 13 clumps in those views (+2.7k to +6.9k), 68k at the 128 cap.
+- Download: `ranges.webp` 179 KiB (4096 x 192 RGBA, about 3 MiB decoded, plus mips about 4 MiB), `lupine.json` 14 KiB. Both
+  only with the flag on; never in other styles.
+- Sky pixels: one `textureGrad` read where the old desktop path read 17 to 38 value-noise taps (11 with `OW_SKY_LITE`), plus
+  two sine ranges: cheaper than Clear Light's procedural ranges on every preset, so `OW_SKY_LITE` was dropped.
+- Terrain, rider, plants: unchanged from Clear Light (terrain about 15 more ALU ops a pixel, a branch near the board).
+- Phone: lupines on Low reach 17 m at 0.4 density (5 clumps in the phone meadow view); no extra cap was needed. Frame rate
+  on a real phone is not measured (no GPU here).
+
+## Identical placement
+
+Instance matrices and colours of every cover and forest layer except `lupine`, collider probes (`collide` over 260 x 80 m)
+and spawn hash the same flag off / flag on, and the same as at 032c42a (before lupines): z 0 `81b8b227` (2696 collider hits),
+z 496 `1f0c5c33` (1364). Flag off, the sky text hashes to the pre-Clear-Light text (`tests/clearlight.test.mjs` pins both,
+`env.js` `skyText()`); `tests/original-shader.test.mjs` is unchanged and the flag-on fingerprint (`CLEAR`) did not move (the
+sky and the lupine material are outside it).
 
 ## Proven, and not
 
 Screenshots (software GL, `tools/shotset.cjs`) of the six views in `.claude/skills/trail-float-art/references/views.json`
-plus four bearings by day and at sunset: before / after / Forest Light. Not verifiable here: frame rate, a real phone
+plus four bearings by day and at sunset, a high view across the bearing wrap and across the strip's own edge (no seam),
+the sun at sunset above the far range, the meadow with both optional downloads missing (sky fine, no far range, no lupines),
+and lupines close up: before / after / Forest Light. Not verifiable here: frame rate, a real phone
 GPU, controller, motion in a real ride (shimmer was judged on stills only). The `phone-ride` autopilot ends in one of two
 positions from run to run with the flag on or off alike (frame timing), so it is not evidence either way.
