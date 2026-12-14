@@ -234,7 +234,7 @@ Details: `skills.md`.
 
 ### Trail traffic
 (the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `passersby.test`, `chatter.test`.
-Then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (`PASSER_SPEAK_CHANCE`, `FIRST_KINDS`). Rangers, Karens always ("The rangers should always speak"; `SHOUT_WAIT`).
+Then (quotes: `decisions.md`): hikers speak more, first of each kind always (`FIRST_KINDS`); rangers, Karens always (`SHOUT_WAIT`).
 Then (2026-12-05): "Make sure karins are not to close together.  Had two within 100m of each other": `KAREN_GAP`.
 Details: `traffic.md`.
 
@@ -346,8 +346,13 @@ Details: `lowfps.md`.
 
 ### Headlight
 (the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") Sunset, High and Ultra: one SpotLight, no shadows. `timeofday.js` `headlightWanted`, `board.js` `addHeadlight`; `headlight.test`.
-Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": a narrow beam aimed far out.
+Then (quote in `docs/features/decisions.md`): a narrow beam aimed far out.
 Details: `headlight.md`.
+
+### Clear Light
+(the owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare what you did to what codex did"; then "combine mine with Codex's lupines and horizon".) Original only: warmer sun, warm tread, Codex's lupines and baked horizon. `env.js`, `groundcover.js`, `styles.js` `CLEAR_LIGHT`; `tests/clearlight.test.mjs`.
+Must not break: `?clearlight=0` is the old look; Original's shader hash and placement unchanged; other styles never see it.
+Details: `docs/features/clear-light.md`.
 
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.
