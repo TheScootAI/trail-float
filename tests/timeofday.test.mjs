@@ -152,7 +152,7 @@ test('timeofday.js picks no style: styles.js is the one registry; the watercolou
   for (const gone of ['pickStyle', 'STYLE_NAMES', 'STYLE_NAME', 'STYLE', 'WATERCOLOR', 'STORYBOOK', 'WASH', 'WASH_RANGE', 'pickWash']) assert.equal(timeofday[gone], undefined, gone);
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("import { STYLE_NAME } from './styles.js';"));
+  assert.ok(src.includes("import { STYLE_NAME, CLEAR_LIGHT } from './styles.js';")); // (CLEAR_LIGHT: Original's own flag, decided in styles.js)
   assert.ok(!/'watercolor'|'storybook'|WATERCOLOR|STORYBOOK/.test(src.replace(/\/\/.*$/gm, '')), 'no watercolour or storybook knobs left');
   assert.equal(timeofday.OBJECTS, undefined, 'no OBJECTS: a kit is styles.js KIT');
   assert.ok(!/\bpickStyle\b|STYLE_NAMES|location\.search\)[^;]*style/.test(src.replace(/\/\/.*$/gm, '')), 'no second pick');
@@ -186,7 +186,7 @@ test('ART follows STYLE_NAME (the cartoon or Pixar)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.match(src, /export const ART = STYLE_NAME === 'cartoon' \? STYLES\.cartoon : STYLE_NAME === 'pixar' \? STYLES\.pixar : null;/);
-  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE, TIME_NAME\);/);
+  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE \|\| \(CLEAR_LIGHT \? CLEAR : null\), TIME_NAME\);/ /* (Clear Light: Original only, styles.js CLEAR_LIGHT) */);
 });
 
 test('the cartoon and Pixar keep the sunset headlight', () => {

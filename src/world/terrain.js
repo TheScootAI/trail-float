@@ -286,8 +286,8 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // through sun and shade alike. Hue does the work, not a line: the packed core wanders inside the ribbon (two noise
     // reads already taken), the litter outside goes a little greener and greyer, and the shoulder gets a broken damp band.
     float owCore = ribbon * (1.0 - smoothstep(0.2, 0.75, td + 0.22 * (nzM.b - 0.5) + 0.12 * (nzS.g - 0.5)));
-    col *= mix(vec3(1.0), mix(vec3(1.04, 0.94, 0.8), vec3(1.16, 1.02, 0.82), owCore), b.w);
-    col *= mix(vec3(1.0), mix(vec3(0.84, 0.92, 0.84), vec3(0.78, 1.04, 0.68), b.z), (1.0 - b.w) * (1.0 - wall));
+    col *= mix(vec3(1.0), mix(vec3(1.08, 0.97, 0.82), vec3(1.18, 1.04, 0.84), owCore), b.w);
+    col *= mix(vec3(1.0), mix(vec3(0.76, 0.84, 0.78), vec3(0.78, 1.04, 0.68), b.z), (1.0 - b.w) * (1.0 - wall));
     col *= 1.0 - 0.24 * shoulder * smoothstep(0.2, 0.55, nzS.b * 0.7 + nzM.r * 0.5);
     // the board's weight on the dirt: a soft pool of occlusion under the deck and the tyre, gone by half a metre of air
     { vec3 owGap = vWPos - uRider.xyz;

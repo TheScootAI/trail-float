@@ -358,7 +358,7 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
   float az = atan(d.x, d.z);
   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
-${T.discBehindHills ? SUN_DISC + '\n' : ''}${CLEAR_LIGHT && !paper && !kit ? CLEAR_RANGES(C(T.ranges), glcs(T.clouds[1]), C(T.sun)) : ''}  for (int i = 0; i < ${CLEAR_LIGHT && !paper && !kit ? '0' : '3'}; i++) {
+${T.discBehindHills ? SUN_DISC + '\n' : ''}${CLEAR_LIGHT && !paper && !kit ? CLEAR_RANGES(C(T.ranges), glcs(T.clouds[1]), C(T.sun)) : `  for (int i = 0; i < 3; i++) {
     float fi = float(i);
 ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
     float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
@@ -368,7 +368,7 @@ ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each
     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
     col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}
   }
-  ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
+`}  ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
 }`;
 }
@@ -380,20 +380,26 @@ ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each
  * distant forms lose contrast, so they never compete with the trail. Only the band of sky they can reach pays for it.
  */
 const CLEAR_RANGES = (ranges, snow, sunC) => /* glsl */ `  if (d.y < 0.26) {
+#ifdef OW_SKY_LITE
+#define OW_RANGE_OCT 3
+#else
+#define OW_RANGE_OCT 5
+#endif
     vec2 owC = vec2(sin(az), cos(az));
+    float owPx = length(fwidth(owC)); // a pixel's width round the ring: detail finer than a pixel or two fades out (no crawl)
     vec2 owT = vec2(owC.y, -owC.x);
     float owSide = sign(dot(owT, normalize(sun.xz + 1e-4)) + 1e-4); // which way round the ring is toward the sun
     for (int i = 0; i < 3; i++) {
       float fi = float(i);
       float sharp = 2.2 - fi * 0.6; // the far range craggy, the foothills rounder
       float r = 0.0, a = 0.5, f = 2.2 + fi * 1.9;
-      for (int k = 0; k < 5; k++) {
+      for (int k = 0; k < OW_RANGE_OCT; k++) {
         r += a * pow(1.0 - abs(owNoise(owC * f + vec2(fi * 17.3 + float(k) * 3.7, fi * 5.1)) * 2.0 - 1.0), sharp);
         f *= 2.2;
         a *= 0.58 - fi * 0.06; // (the far range keeps more of its fine crags)
       }
       float line = (0.1 - fi * 0.036) + (0.105 - fi * 0.036) * (r - 0.28);
-      if (i == 2) line += 0.003 * owNoise(owC * 170.0) + 0.002 * owNoise(owC * 61.0); // a fringe of far-off trees
+      if (i == 2) line += (0.003 * owNoise(owC * 170.0) * (1.0 - smoothstep(0.3, 0.7, owPx * 170.0)) + 0.002 * owNoise(owC * 61.0)); // a fringe of far-off trees
       float under = smoothstep(line + 0.0016, line - 0.0016, d.y);
       if (under > 0.0) {
         // the way a face turns: the broad outline's lean round the ring (two octaves, so a face is a whole mountainside),
@@ -402,13 +408,17 @@ const CLEAR_RANGES = (ranges, snow, sunC) => /* glsl */ `  if (d.y < 0.26) {
         vec2 qs = owT * 0.03;
         float lean = owNoise(q0 + qs) - owNoise(q0 - qs) + 0.5 * (owNoise(q0 * 2.1 + vec2(3.7, 0.0) + qs * 2.1) - owNoise(q0 * 2.1 + vec2(3.7, 0.0) - qs * 2.1));
         float drop = line - d.y;
-        float gully = 1.0 - abs(owNoise(owC * (44.0 + fi * 20.0 + drop * 70.0) + fi * 9.0) * 2.0 - 1.0);
+#ifdef OW_SKY_LITE
+        float gully = 0.6;
+#else
+        float gully = mix(1.0 - abs(owNoise(owC * (44.0 + fi * 20.0 + drop * 70.0) + fi * 9.0) * 2.0 - 1.0), 0.6, smoothstep(0.3, 0.7, owPx * (44.0 + fi * 20.0)));
+#endif
         float lit = clamp(0.5 - lean * owSide * 2.2 + (gully - 0.6) * (0.5 - fi * 0.15), 0.0, 1.0);
         float feet = smoothstep(0.0, 0.06 - fi * 0.015, drop); // 0 at the crest, 1 well below it
         vec3 rock = ${ranges} * mix(0.62, 1.35, lit) + ${sunC} * (0.05 * lit * (1.0 - fi * 0.4));
         // snow: only on the far range's highest crests, held in the gullies and broken on the bare ribs
         float snowLine = 0.13 + 0.01 * owNoise(owC * 24.0) - 0.022 * gully + 0.012 * (1.0 - lit);
-        float owSnow = (1.0 - min(fi, 1.0)) * smoothstep(snowLine, snowLine + 0.004, d.y) * smoothstep(0.25, 0.55, gully + 0.3 * owNoise(owC * 150.0));
+        float owSnow = (1.0 - min(fi, 1.0)) * smoothstep(snowLine, snowLine + 0.004, d.y) * smoothstep(0.25, 0.55, gully + 0.3 * owNoise(owC * 150.0) * (1.0 - smoothstep(0.3, 0.7, owPx * 150.0)));
         rock = mix(rock, ${snow} * mix(0.5, 0.92, lit), owSnow * 0.85);
         float owAir = (0.62 + fi * 0.13) * rise * (1.0 - (0.5 - fi * 0.12) * feet);
         col = mix(col, mix(haze, rock, owAir), under);
@@ -566,6 +576,7 @@ export class Environment {
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
         uniforms: { uTime: shared.uTime },
+        ...(CLEAR_LIGHT && quality.ground === 'lite' ? { defines: { OW_SKY_LITE: '' } } : {}), // (Clear Light's ranges, cheaper on Low)
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: true,
