@@ -54,3 +54,10 @@ The capture helper needs Playwright with Chromium. If unavailable, use local Chr
 Run `npm run build` and relevant tests, then the full suite when practical. Compare failures to the starting commit on the same machine. Review intentional shader changes before refreshing a shader fingerprint. Leave unrelated gameplay expectations alone.
 
 Show the strongest matched comparison, the hardest case you tested, and any remaining visual or performance uncertainty. Include the branch or local preview when requested. If you only reviewed screenshots, say so.
+
+## This repo's flag pattern (Trail Float additions)
+
+- Codex's reference build used `FOREST_LIGHT`; that name is reference only. In this repo the same work lives in **Clear Light**: the flag `CLEAR_LIGHT` in `src/world/env.js` / `src/world/timeofday.js` (`src/timeofday.js`), with Codex's lupines and baked horizon now part of it (`docs/features/clear-light.md`).
+- Gate every new look line behind `CLEAR_LIGHT` (shader text as `CLEAR_LIGHT ? ... : ''`).
+- A/B procedure: shoot the same views with `?clearlight=0` (the off switch: the old look) and with the default, using the `shotset.cjs` recipe above, and compare with `tools/imgdiff.mjs`. Look at both.
+- The Original shader hash test must pass: `node tools/testsum.mjs original-shader` (`tests/original-shader.test.mjs`). Other art styles must not change; only the default style matters now.

@@ -474,7 +474,7 @@ which doc to read for which job); `docs/features/` has each feature's full write
 `docs/` the long versions, history and measurements; `docs/conventions.md` is how work is done here
 (and why), `docs/next.md` the open questions. `tools/docs_diff.mjs` checks a reshuffle of the
 guide lost nothing. `.claude/skills/` has `playtest`, `publish`, `add-scanned-asset`, `tune-ride`,
-`voices`, `merge-branch`, `brief-helper` and `trail-float-art` (graphics work in Original; see `docs/features/forest-light.md`). Scripts (usage in each file's header; many take `--help`):
+`voices`, `merge-branch`, `brief-helper`, `staging-compare`, `owner-quote-docs` and `trail-float-art` (graphics work in Original; see `docs/features/forest-light.md`). Scripts (usage in each file's header; many take `--help`):
 
 | Script | What it does |
 | --- | --- |

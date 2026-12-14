@@ -18,7 +18,9 @@ The owner asked, verbatim: "<owner's words>".
 READ CLAUDE.md first (it is short), then ONLY these docs: <docs/features/<x>.md for the features the task
 touches, from CLAUDE.md's "Read first" table>, and the skills <playtest / voices / ...>. Do not read the
 other docs/features files.
-Setup: bash tools/wt-setup.sh (links node_modules, prints a free dev-server port).
+Setup: you have your OWN git worktree (never share one); bash tools/wt-setup.sh (links node_modules, prints a free dev-server port).
+Art styles: the owner's standing decision: only the default (Original) art style matters now; the other art styles are locked ("soon"). Do not touch or test them beyond the Original-shader hash test.
+Look changes: gate every visual change behind ONE flag (e.g. CLEAR_LIGHT in src/world/env.js / timeofday.js) with a URL switch as the A/B off switch (e.g. ?clearlight=0 gives today's look bit for bit).
 Design / scope: <what to build; what is decided already; what NOT to change>.
 Hard rules: headless core (util, land, fauna, physics, buddy, dims, ragdoll, lakeplan, boardstyle,
 chatter: no three.js, no DOM); one world function (meshes, physics, placement all sample land.js);
@@ -31,16 +33,18 @@ within <tolerance>>. Name places by kind and index (node tools/where.mjs <kind>;
 src/checkpoints.js KINDS),
 not a bare z (z positions move when land.js changes).
 Other helpers are editing <files>: avoid them / keep changes there minimal.
-Verify: node tools/testsum.mjs (all green); screenshots with node tools/shotset.cjs '<views>'
+Verify: node tools/testsum.mjs <patterns for what you changed> plus docs (the full suite only if asked); screenshots with node tools/shotset.cjs '<views>'
 --out <scratchpad>/shots, and LOOK at them; say what cannot be checked here (frame rate, audio,
 touch, gamepad).
 Docs: in the same change, put the detail in docs/features/<name>.md (new feature: a new file) and keep
 CLAUDE.md to a 3 to 6 line entry + a "Read first" row + Layout lines; owner quotes verbatim in
-CLAUDE.md; a README line. Measured numbers, not guesses. CLAUDE.md must stay under 60 KB (tested).
+CLAUDE.md; a README line. Measured numbers, not guesses. CLAUDE.md must stay under 61,440 bytes (tested; see owner-quote-docs).
+Screenshots: node tools/shotset.cjs <views.json> --out <scratchpad>/shots (recipes: tools/shotset.cjs header, .claude/skills/trail-float-art/references/views.json), A/B pair with node tools/imgdiff.mjs <dirA> <dirB>; for a look change also give a baseline | mine comparison sheet (see the staging-compare skill).
+Permissions: you may NOT push, merge or publish unless this brief says so here: <none (default) / publish a staging artifact to its own URL>. Commit on your branch only.
 Process: commit in your worktree; messages end with the two trailer lines
 "Co-Authored-By: <your model> <noreply@anthropic.com>" and "Claude-Session: <session url>".
-Do NOT push, publish or merge into main. Before reporting: git fetch origin main && git merge
-origin/main, then node tools/testsum.mjs again.
+Do NOT push, publish or merge into main (unless the Permissions line says otherwise). Before reporting: git fetch origin main && git merge
+origin/main, then re-run the same targeted tests.
 Report: branch; what was built and why (design); measurements; test counts; screenshot paths
 (full paths in the scratchpad); limits / not checked; shared files touched (CLAUDE.md, docs/features/..., land.js...).
 Every claim with its evidence, in the playtest skill's section 5 form (Ran / Looked at / Measured /
