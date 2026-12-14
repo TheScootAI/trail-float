@@ -9,10 +9,38 @@
 // the pose solver (`dims`), so joints and bones coincide and the feet stay on the pads.
 
 import { PAPER_STYLE } from '../timeofday.js';
+import { CLEAR_LIGHT } from '../styles.js';
 import { memwins, releaseAfterUpload, imageBytes } from '../memwins.js';
 import { papercraft } from '../world/lowpoly.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/**
+ * Clear Light (styles.js; docs/features/clear-light.md): open sky on a rider's upward faces (helmet, shoulders,
+ * the tops of the arms and thighs) and a little warm light bounced up from the sunny dirt on the faces turned
+ * down, so a black jacket keeps its folds in shade instead of reading as a cut-out. It scales with the
+ * material's own colour (no glowing outline, the jacket stays black) and leaves textures and roughness alone.
+ */
+function riderSkyLight(mat) {
+  if (mat.userData.owSky) return; // (a material shared by a second copy of the character)
+  mat.userData.owSky = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+  {
+    float owUp = dot(normal, normalize(viewMatrix[1].xyz)); // (view space: the world's up)
+    float owSkyW = smoothstep(-0.25, 0.85, owUp);
+    vec3 owFill = vec3(0.36, 0.52, 0.82) * owSkyW + vec3(0.22, 0.16, 0.09) * smoothstep(0.1, -0.8, owUp);
+    float owFace = 1.0 - saturate(dot(normal, geometryViewDir));
+    reflectedLight.indirectDiffuse += owFill * (diffuseColor.rgb * 0.55 + 0.012);
+    // a sheen of sky along the upper edges (helmet, shoulders): strongest at grazing view, only on faces that see the sky
+    reflectedLight.indirectSpecular += vec3(0.36, 0.52, 0.82) * owSkyW * owSkyW * (0.012 + 0.11 * owFace * owFace * owFace);
+  }`);
+  };
+  const key = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => key() + '-ow-sky1';
+}
 
 const RIDER_HEIGHT = 1.76; // metres, crown to sole
 
@@ -95,6 +123,7 @@ export class Skin {
       if (o.isBone) byName[o.name.replace(/^mixamorig:?/, '')] = o;
       if (o.isMesh) {
         o.castShadow = o.receiveShadow = true;
+        if (CLEAR_LIGHT) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) riderSkyLight(m);
         o.frustumCulled = false; // bones move far from the bind-pose bounds
       }
     });

@@ -5,7 +5,7 @@
 //
 // Colours are linear-sRGB working-space [r, g, b]; angles in degrees. Azimuth is measured from
 // +z (the way the trail runs) toward +x (the rider's LEFT when heading +z).
-import { STYLE_NAME } from './styles.js';
+import { STYLE_NAME, CLEAR_LIGHT } from './styles.js';
 import { LOWPOLY } from './world/paper.js';
 
 export const TIME_KEY = 'tf-time';
@@ -292,6 +292,36 @@ export const ART = STYLE_NAME === 'cartoon' ? STYLES.cartoon : STYLE_NAME === 'p
  */
 export const PAPER_STYLE = STYLE_NAME === 'lowpoly' ? LOWPOLY : null;
 
+/**
+ * Clear Light (styles.js CLEAR_LIGHT; docs/features/clear-light.md): Original's own light, laid over the shared presets
+ * only when the flag is on, so the presets (and every other style built from them) keep their numbers. By day a
+ * warmer, firmer sun over less, cooler fill (pools of light against shade the eye can read), deeper blue air, and a
+ * split-tone grade; at sunset a little more cool sky fill so dark clothes part from dark foliage. The sun's direction,
+ * the shadows and the headlight are untouched.
+ */
+export const CLEAR = {
+  time: {
+    day: {
+      sun: [1.0, 0.85, 0.64],
+      sunIntensity: 5.1,
+      hemiSky: [0.44, 0.61, 0.86],
+      hemiGround: [0.27, 0.25, 0.14],
+      hemiIntensity: 1.62,
+      fog: [0.44, 0.58, 0.68],
+      fogSun: [1.0, 0.84, 0.58],
+      zenith: [0.09, 0.27, 0.66],
+      ranges: [0.14, 0.25, 0.36],
+      clouds: [[0.62, 0.7, 0.82], [1.4, 1.32, 1.16]],
+      grade: [[0.94, 1.0, 1.07], [1.04, 1.0, 0.95], 1.1, 0.07],
+    },
+    sunset: {
+      hemiSky: [0.34, 0.42, 0.8],
+      hemiIntensity: 1.75,
+      grade: [[0.88, 0.98, 1.14], [1.1, 1.0, 0.86], 1.12, 0.06],
+    },
+  },
+};
+
 /** A time of day's preset as a style lights it: the preset itself (the same object) when there is no style. */
 export function styled(preset, style, name) {
   const over = style && style.time && style.time[name];
@@ -300,4 +330,4 @@ export function styled(preset, style, name) {
 
 /** The time of day for this page, decided once when the module loads (before any shader is built). */
 export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || PAPER_STYLE, TIME_NAME);
+export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || PAPER_STYLE || (CLEAR_LIGHT ? CLEAR : null), TIME_NAME);

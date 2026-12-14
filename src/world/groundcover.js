@@ -22,7 +22,7 @@ import { shared, shadowPlan, glcs } from './env.js';
 import { ART } from '../timeofday.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
-import { KIT } from '../styles.js';
+import { KIT, CLEAR_LIGHT } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex, PAPER } from './paper.js';
 import { bladeTuft, flowerClump, lowPolyProps } from './lowpoly.js';
@@ -271,6 +271,13 @@ if (PACKED_NORMAL === THREE.ShaderChunk.normal_fragment_maps) console.warn('pack
 const vivid = (k) => (k ? `#include <color_fragment>\n  diffuseColor.rgb = max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, ${k[0].toFixed(2)} ), 0.0 ) * ${glcs(k[1])};` : '#include <color_fragment>');
 const COVER = ART && ART.cover;
 
+// Clear Light (docs/features/clear-light.md): a soft knee on the flower cards' albedo. White and pale petals in full
+// sun went over the bloom threshold and smeared into one bright patch; above the knee a petal's brightest channel
+// rises at a third of the rate, so whites come down most, coloured petals keep their hue and dark leaves are untouched.
+const PETAL_KNEE = /* glsl */ `
+  { float owM = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+    if (owM > 0.42) diffuseColor.rgb *= (0.42 + (owM - 0.42) * 0.33) / owM; }`;
+
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
@@ -297,12 +304,12 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vOwH;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));${tiles && CLEAR_LIGHT ? PETAL_KNEE : ''}`)
       .replace('#include <color_fragment>', vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
     patchLeafLighting(shader);
   };
   mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
-  mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '');
+  mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '') + (tiles && CLEAR_LIGHT ? '-knee' : '');
   return mat;
 }
 
@@ -316,20 +323,27 @@ function propMaterial({ col, nrm }, range, plant) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}${plant && CLEAR_LIGHT ? 'varying float vOwRoot;\n' : ''}`)
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `
   #include <begin_vertex>
   {
     vec3 o = instanceMatrix[3].xyz;
-    transformed *= owShrink(o);
+    transformed *= owShrink(o);${plant && CLEAR_LIGHT ? '\n    vOwRoot = position.y;' : ''}
     ${plant ? 'float owUp = clamp(position.y * 3.0, 0.0, 1.0);\n    transformed.xz += owGroundWind(o, owUp * owUp * 0.5);\n    transformed += owPushLocal(transformed, owUp);' : ''}
   }
 `,
       );
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', PACKED_NORMAL);
     if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vivid(COVER && COVER.plant));
+    // Clear Light (docs/features/clear-light.md): a fern or tuft is darker where its fronds crowd at the root, so it
+    // sits in the ground instead of floating on it (the first 30 cm, down to 0.58 of its colour at the soil)
+    if (plant && CLEAR_LIGHT) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vOwRoot;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= mix(0.58, 1.0, smoothstep(0.0, 0.3, vOwRoot));');
+    }
     else if (COVER) {
       // rocks, stumps and logs in the cartoon look: the scan read from a coarser mip (smooth, big shapes), a
       // little more colour, and moss on whatever faces up
@@ -349,7 +363,7 @@ function propMaterial({ col, nrm }, range, plant) {
   };
   if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
   else if (COVER) mat.normalScale.setScalar(COVER.rock.normal);
-  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' : 'ow-prop-solid');
+  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' + (CLEAR_LIGHT ? '-root' : '') : 'ow-prop-solid');
   return mat;
 }
 

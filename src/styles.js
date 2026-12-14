@@ -100,3 +100,12 @@ export const STYLE_NAME = PAGE
   : DEFAULT_STYLE;
 /** Which kit of own objects this page draws with, or null (the game's scans and grown trees). */
 export const KIT = styleOf(STYLE_NAME).kit;
+
+/**
+ * Clear Light: Original's light and ground pass (docs/features/clear-light.md). Original only; `?clearlight=0`
+ * turns it off for this load (A/B). Off in Node unless CLEARLIGHT=1, so tests/original-shader.test.mjs keeps
+ * hashing the unchanged text and tests/clearlight.test.mjs hashes the new one.
+ */
+export const CLEAR_LIGHT = STYLE_NAME === DEFAULT_STYLE && (PAGE
+  ? new URLSearchParams(location.search).get('clearlight') !== '0'
+  : typeof process !== 'undefined' && !!process.env && process.env.CLEARLIGHT === '1');

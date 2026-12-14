@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
 import { ART } from '../timeofday.js';
+import { CLEAR_LIGHT } from '../styles.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
 import { PAPER_STYLE } from '../timeofday.js';
@@ -169,6 +170,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
+    if (CLEAR_LIGHT) Object.assign(shader.uniforms, { uRider: shared.uRider, uRiderDir: shared.uRiderDir });
     GROUND_LAYERS.forEach((layer, i) => {
       shader.uniforms[`tCol${i}`] = { value: textures[layer.name].col };
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
@@ -184,7 +186,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       .replace(
         '#include <common>',
         /* glsl */ `#include <common>
-uniform sampler2D tNoise;
+uniform sampler2D tNoise;${CLEAR_LIGHT ? '\nuniform vec4 uRider;\nuniform vec3 uRiderDir;' : ''}
 uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
@@ -279,7 +281,20 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     col *= mix(vec3(1.0), vec3(0.7, 0.66, 0.62), wall * (1.0 - ribbon) * (1.0 - lip)) * (1.0 + 0.3 * lip);
     // worn centre line of the tread is a touch paler and smoother
     float worn = ribbon * (1.0 - smoothstep(0.0, 0.5, td));
-    col *= 1.0 + 0.12 * worn;
+    col *= 1.0 + 0.12 * worn;${CLEAR_LIGHT ? `
+    // Clear Light (docs/features/clear-light.md): the tread a warm, dry ribbon against a cooler floor, so it leads the eye
+    // through sun and shade alike. Hue does the work, not a line: the packed core wanders inside the ribbon (two noise
+    // reads already taken), the litter outside goes a little greener and greyer, and the shoulder gets a broken damp band.
+    float owCore = ribbon * (1.0 - smoothstep(0.2, 0.75, td + 0.22 * (nzM.b - 0.5) + 0.12 * (nzS.g - 0.5)));
+    col *= mix(vec3(1.0), mix(vec3(1.04, 0.94, 0.8), vec3(1.16, 1.02, 0.82), owCore), b.w);
+    col *= mix(vec3(1.0), mix(vec3(0.84, 0.92, 0.84), vec3(0.78, 1.04, 0.68), b.z), (1.0 - b.w) * (1.0 - wall));
+    col *= 1.0 - 0.24 * shoulder * smoothstep(0.2, 0.55, nzS.b * 0.7 + nzM.r * 0.5);
+    // the board's weight on the dirt: a soft pool of occlusion under the deck and the tyre, gone by half a metre of air
+    { vec3 owGap = vWPos - uRider.xyz;
+      if (dot(owGap.xz, owGap.xz) < 1.6) {
+        vec2 owQ = vec2(dot(owGap.xz, uRiderDir.xz), dot(owGap.xz, vec2(-uRiderDir.z, uRiderDir.x))) / vec2(0.62, 0.24);
+        col *= 1.0 - 0.38 * exp(-2.2 * dot(owQ, owQ)) * (1.0 - smoothstep(0.08, 0.5, abs(owGap.y)));
+      } }` : ''}
     // a Sidewinder's hillside (land.js granite, carried as a biome far below the noise's range):
     // pale decomposed granite, greyer and lighter than forest dirt, the tread palest of all
     float granite = smoothstep(-1.3, -2.6, vLand.z);
@@ -311,7 +326,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
-    vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};
+    vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};${CLEAR_LIGHT ? '\n    nxy *= 1.0 - 0.3 * owCore; // (the packed core is smoother underfoot: fewer specks of shade in it)' : ''}
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
     owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
@@ -322,7 +337,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '') + (G && G.paint ? '-paint' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '') + (G && G.paint ? '-paint' : '') + (CLEAR_LIGHT ? '-clear' : '');
   return mat;
 }
 
