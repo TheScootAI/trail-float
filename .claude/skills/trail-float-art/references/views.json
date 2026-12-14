@@ -1,0 +1,69 @@
+[
+  {
+    "name": "trailhead",
+    "q": "style=default&q=high&touch=0&rider=rootbeer&friends=&z=0&time=day&nosw&music=0&volume=0&noprefetch&forestlight=1",
+    "size": [
+      1280,
+      720
+    ],
+    "frames": 4,
+    "touch": false,
+    "wait": 900
+  },
+  {
+    "name": "meadow",
+    "q": "style=default&q=high&touch=0&rider=rootbeer&friends=&z=496&time=day&nosw&music=0&volume=0&noprefetch&forestlight=1",
+    "size": [
+      1280,
+      720
+    ],
+    "frames": 4,
+    "touch": false,
+    "wait": 900
+  },
+  {
+    "name": "sunset",
+    "q": "style=default&q=high&touch=0&rider=rootbeer&friends=&z=120&time=sunset&nosw&music=0&volume=0&noprefetch&forestlight=1",
+    "size": [
+      1280,
+      720
+    ],
+    "frames": 4,
+    "touch": false,
+    "wait": 900
+  },
+  {
+    "name": "phone-forest",
+    "q": "style=default&q=low&touch=1&rider=rootbeer&friends=&z=120&time=day&nosw&music=0&volume=0&noprefetch&forestlight=1",
+    "size": [
+      844,
+      390
+    ],
+    "frames": 4,
+    "touch": true,
+    "wait": 900
+  },
+  {
+    "name": "phone-sunset",
+    "q": "style=default&q=low&touch=1&rider=rootbeer&friends=&z=120&time=sunset&nosw&music=0&volume=0&noprefetch&forestlight=1",
+    "size": [
+      844,
+      390
+    ],
+    "frames": 4,
+    "touch": true,
+    "wait": 900
+  },
+  {
+    "name": "phone-ride",
+    "q": "style=default&q=low&touch=1&rider=rootbeer&friends=&z=496&time=day&nosw&music=0&volume=0&noprefetch&forestlight=1",
+    "size": [
+      844,
+      390
+    ],
+    "frames": 4,
+    "touch": true,
+    "wait": 900,
+    "js": "return t.run(2, { speed: 7 })"
+  }
+]

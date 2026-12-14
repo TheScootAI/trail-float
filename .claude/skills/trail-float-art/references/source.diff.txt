@@ -1,0 +1,760 @@
+diff --git a/src/main.js b/src/main.js
+index e414f0c..026ae76 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -12,7 +12,7 @@ import { giantGeometry } from './world/mushrooms.js';
+ import { pickCourse } from './course.js';
+ import { loadSection } from './sectionload.js';
+ import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
+-import { STYLE_NAME, DEFAULT_STYLE, KIT } from './styles.js';
++import { STYLE_NAME, DEFAULT_STYLE, KIT, FOREST_LIGHT } from './styles.js';
+ // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
+ // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
+ if (STYLE_NAME !== DEFAULT_STYLE) document.documentElement.dataset.style = STYLE_NAME;
+@@ -326,6 +326,10 @@ async function boot() {
+   // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
+   const loader = new THREE.TextureLoader();
+   const A = import.meta.env.BASE_URL + 'assets/';
++  const rangesDone = FOREST_LIGHT && loader.loadAsync(A + 'ranges.webp').then((tex) => {
++    tex.wrapS = THREE.RepeatWrapping;
++    env.sky.material.uniforms.tRanges.value = tex;
++  }).catch(() => console.warn('alpine relief unavailable'));
+   const grassCardTexture = KIT === 'lowpoly' ? null : loader.loadAsync(A + 'grass_card.webp'); // (the low-poly's grass is paper, not a card)
+   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
+   const groundTextures = KIT === 'lowpoly' ? Promise.resolve(null) /* (the low-poly's ground is drawn in the shader: nothing to download) */ : KIT === 'pixar' ? Promise.resolve(Object.fromEntries(GROUND_LAYERS.map(({ name }) => [name, { col: new THREE.DataTexture(new Uint8Array(4), 1, 1), nrm: new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1) }]))) /* (the Pixar style paints the ground: no photos) */ : Promise.all(
+@@ -516,6 +520,11 @@ async function boot() {
+   const propsDone = (KIT === 'pixar' ? Promise.resolve().then(toonProps) : KIT === 'lowpoly' ? Promise.resolve().then(lowPolyProps) : loadProps(A + 'props/', loader))
+     .then((p) => cover.addProps(p))
+     .catch((err) => console.warn('scanned props unavailable:', err));
++  // Optional, like the meadow cards. Never block the collider-bearing props on this fetch.
++  const lupinesDone = FOREST_LIGHT && !TUTORIAL
++    ? fetch(A + 'props/lupine.json').then((r) => r.json()).then((m) => cover.addLupines(m))
++        .catch((err) => console.warn('lupines unavailable:', err))
++    : Promise.resolve();
+   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
+   // props, never waited for; the procedural daisies show until they are in.
+   const cardsDone = (valleyCardsOn(params) && !KIT ? /* (a style that draws its own objects has no Valley cards) */ propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
+@@ -810,7 +819,7 @@ async function boot() {
+   hud.progress(1, 'Meeting the riders');
+   await Promise.all([riderDone, friendsDone]).catch((err) => console.warn('riders:', err));
+   // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
+-  if (params.has('frames')) await Promise.all([propsDone, cardsDone, riderDone, timberDone, friendsDone]);
++  if (params.has('frames')) await Promise.all([rangesDone, propsDone, lupinesDone, cardsDone, riderDone, timberDone, friendsDone]);
+   bootDone = true; // (?slowriders delays only the picks made from here on)
+ 
+   const dust = new Dust(scene);
+diff --git a/src/post.js b/src/post.js
+index 1758fdd..90329b9 100644
+--- a/src/post.js
++++ b/src/post.js
+@@ -12,6 +12,7 @@ import * as THREE from 'three';
+ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+ import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
++import { FOREST_LIGHT } from './styles.js';
+ import { TIME, ART } from './timeofday.js';
+ import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
+ 
+@@ -24,11 +25,10 @@ const RAYS_DIV = 2;
+ // screen position, so shafts of light appear between the trunks when riding sunward.
+ // At a sunset the whole low sky is bright enough to feed the shafts, which washed the picture
+ // out; there only the sky within TIME.raySun (screen heights) of the sun is a source, so the
+-// shafts stream from the sun between the trunks and nothing else glows. Nothing by day.
++// shafts stream from the sun between the trunks and unrelated bright surfaces stay clear. Original uses a wider mask by day.
+ const RAY_SUN = TIME.raySun > 0 ? ` * (1.0 - smoothstep(0.0, ${TIME.raySun.toFixed(2)}, length((uv - uSun) * vec2(uAspect, 1.0))))` : '';
+ 
+-// The grade's split tone. By day the gentle one the game has always had; a sunset's (TIME.grade)
+-// is stronger: blue-teal shade, gold highlights, more colour, and darks pushed down a little.
++// Per-look split tone. Keep the old daylight grade available for the comparison switch.
+ const SPLIT_TONE = TIME.grade
+   ? /* glsl */ `c = mix(c * ${glcs(TIME.grade[0])}, c * ${glcs(TIME.grade[1])}, smoothstep(0.02, 0.55, l));
+       c = mix(vec3(l), c, ${TIME.grade[2].toFixed(2)});
+@@ -37,7 +37,7 @@ const SPLIT_TONE = TIME.grade
+       c = mix(vec3(l), c, 1.07);`;
+ 
+ // The shafts' grain (TIME.raySmooth; a sunset's). Each pixel's march starts a fraction of a step along its ray so the
+-// steps do not band. By day that fraction is white noise (the Original text, unchanged). Looking into a sunset the shafts
++// steps do not band. The baseline daylight uses white noise. Looking into a sunset the shafts
+ // are strong and their edges sharp, and that noise was a grain over the whole glow, fixed to the screen while the shafts
+ // moved under it (the owner: "When heading into the sunset it gets grainy"). With raySmooth the fraction is a 2 x 2
+ // ordered pattern of the shafts' own pixels (0, 1/2, 1/4, 3/4), and the grade reads the shafts through four bilinear
+@@ -273,6 +273,36 @@ const GRADE_FRAG = /* glsl */ `
+     varying vec2 vUv;
+ #ifdef FANS
+     FAN_FUNCS
++#endif
++#ifdef CONTACT_SHADE
++#ifndef FANS
++    uniform sampler2D tDepth;
++#endif
++    uniform vec3 uLens; // near, far, focal length in screen heights
++    uniform bool uContact;
++    float viewDepth(vec2 uv) {
++      float d = texture2D(tDepth, uv).r;
++      return uLens.x * uLens.y / mix(uLens.y, uLens.x, d);
++    }
++    // Sample opposite horizons together so a flat slope cancels. Limit each
++    // pair to nearby depths to avoid dark outlines around riders against sky.
++    float horizonPair(vec2 uv, vec2 offset, float z, float r) {
++      vec2 dz = z - vec2(viewDepth(uv + offset), viewDepth(uv - offset));
++      vec2 slope = dz * inversesqrt(dz * dz + r * r);
++      float close = 1.0 - smoothstep(0.26, 0.8, max(abs(dz.x), abs(dz.y)));
++      return max(0.0, slope.x + slope.y - 0.13) * close;
++    }
++    float contactShade(vec2 uv) {
++      float z = viewDepth(uv);
++      if (z >= 24.0) return 1.0;
++      float r = min(0.15, 0.022 * z);
++      vec2 stepUV = vec2(1.0 / uAspect, 1.0) * (r * uLens.z / z);
++      float occlusion = horizonPair(uv, stepUV * vec2(0.46, 0.0), z, 0.46 * r)
++                      + horizonPair(uv, stepUV * vec2(0.0, 0.46), z, 0.46 * r)
++                      + horizonPair(uv, stepUV * vec2(0.707, 0.707), z, r)
++                      + horizonPair(uv, stepUV * vec2(0.707, -0.707), z, r);
++      return 1.0 - min(0.42, 0.12 * occlusion) * (1.0 - smoothstep(10.0, 24.0, z));
++    }
+ #endif
+     void main() {
+       vec2 p = vUv - 0.5;
+@@ -297,6 +327,9 @@ const GRADE_FRAG = /* glsl */ `
+           c = acc / wsum;
+         }
+       }
++#ifdef CONTACT_SHADE
++      if (uContact) c *= contactShade(vUv);
++#endif
+ #ifdef FANS
+       c += owFanLight(vUv);
+ #endif
+@@ -320,12 +353,16 @@ export class Post {
+     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+     this.msaa = quality.msaa;
+     this.sceneRT = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.msaa, resolveDepthBuffer: false });
+-    // the sun fans (a sunset only; by day nothing of this exists): the scene's depth, resolved, and the sheets
++    // One resolved depth texture for sunset fans and near-field shading.
++    // Keep the latter off touch devices and the lower presets to save bandwidth.
++    const contact = FOREST_LIGHT && !quality.touch && (quality.name === 'high' || quality.name === 'ultra');
+     this.fanEnv = env && env.fanSheets && env.fanSheets.length ? env : null;
+     this.fans = null;
+-    if (this.fanEnv) {
++    if (this.fanEnv || contact) {
+       this.sceneRT.depthTexture = new THREE.DepthTexture(size.x, size.y);
+       this.sceneRT.resolveDepthBuffer = true;
++    }
++    if (this.fanEnv) {
+       const n = this.fanEnv.fanSheets.length;
+       this.fans = {
+         glsl: fanGlsl(n),
+@@ -359,9 +396,10 @@ export class Post {
+     this.bloom = quality.bloom ? new Bloom(TIME.bloom, this.fans) : null;
+     this.grade = new FullScreenQuad(
+       new THREE.ShaderMaterial({
+-        defines: this.fans ? { FANS: 1 } : {},
++        defines: { ...(this.fans && { FANS: 1 }), ...(contact && { CONTACT_SHADE: 1 }) },
+         uniforms: {
+           ...(this.fans ? this.fans.uniforms : {}),
++          ...(contact && { tDepth: { value: this.sceneRT.depthTexture }, uLens: { value: new THREE.Vector3() }, uContact: { value: true } }),
+           tScene: { value: this.sceneRT.texture },
+           tRays: { value: this.raysRT ? this.raysRT.texture : null },
+           tBloom: { value: null },
+@@ -450,6 +488,10 @@ export class Post {
+       }
+     }
+     const g = this.grade.material.uniforms;
++    if (g.uContact) {
++      g.uContact.value = this.blurOn; // shed with the first effect
++      g.uLens.value.set(cam.near, cam.far, 0.5 * cam.projectionMatrix.elements[5]);
++    }
+     g.uRays.value = rays;
+     g.uBloom.value = 0;
+     if (this.bloom && this.bloomOn) {
+diff --git a/src/rider/skin.js b/src/rider/skin.js
+index 31c95ff..78a4b77 100644
+--- a/src/rider/skin.js
++++ b/src/rider/skin.js
+@@ -8,12 +8,28 @@
+ // (T-pose, A-pose). The character's own bone lengths are measured at load and handed to
+ // the pose solver (`dims`), so joints and bones coincide and the feet stay on the pads.
+ 
++import { FOREST_LIGHT } from '../styles.js';
+ import { PAPER_STYLE } from '../timeofday.js';
+ import { memwins, releaseAfterUpload, imageBytes } from '../memwins.js';
+ import { papercraft } from '../world/lowpoly.js';
+ import * as THREE from 'three';
+ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+ 
++// A broad reflection of open sky on the rider's shoulders and silhouette.
++// Keep the albedo, normal maps and material roughness of each glTF intact.
++function riderSky(shader) {
++  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `
++    #include <lights_fragment_end>
++    {
++      float edge = 1.0 - saturate(dot(geometryNormal, geometryViewDir));
++      float sky = smoothstep(-0.65, 0.7, dot(geometryNormal, viewMatrix[1].xyz));
++      vec3 fill = vec3(0.48, 0.70, 1.0) * sky;
++      reflectedLight.indirectDiffuse += fill * (0.095 * diffuseColor.rgb + 0.008);
++      reflectedLight.indirectSpecular += fill * (0.105 * edge * edge);
++    }
++  `);
++}
++
+ const RIDER_HEIGHT = 1.76; // metres, crown to sole
+ 
+ const NAMES = {
+@@ -95,6 +111,9 @@ export class Skin {
+       if (o.isBone) byName[o.name.replace(/^mixamorig:?/, '')] = o;
+       if (o.isMesh) {
+         o.castShadow = o.receiveShadow = true;
++        if (FOREST_LIGHT) {
++          for (const mat of [].concat(o.material)) if (mat.isMeshStandardMaterial) mat.onBeforeCompile = riderSky;
++        }
+         o.frustumCulled = false; // bones move far from the bind-pose bounds
+       }
+     });
+diff --git a/src/styles.js b/src/styles.js
+index 772a4b1..8329418 100644
+--- a/src/styles.js
++++ b/src/styles.js
+@@ -100,3 +100,6 @@ export const STYLE_NAME = PAGE
+   : DEFAULT_STYLE;
+ /** Which kit of own objects this page draws with, or null (the game's scans and grown trees). */
+ export const KIT = styleOf(STYLE_NAME).kit;
++
++/** Original's lighting and detail pass. ?forestlight=0 compares the old render for this load. */
++export const FOREST_LIGHT = STYLE_NAME === DEFAULT_STYLE && (!PAGE || new URLSearchParams(location.search).get('forestlight') !== '0');
+diff --git a/src/timeofday.js b/src/timeofday.js
+index 377df35..014b97e 100644
+--- a/src/timeofday.js
++++ b/src/timeofday.js
+@@ -5,14 +5,14 @@
+ //
+ // Colours are linear-sRGB working-space [r, g, b]; angles in degrees. Azimuth is measured from
+ // +z (the way the trail runs) toward +x (the rider's LEFT when heading +z).
+-import { STYLE_NAME } from './styles.js';
++import { STYLE_NAME, FOREST_LIGHT } from './styles.js';
+ import { LOWPOLY } from './world/paper.js';
+ 
+ export const TIME_KEY = 'tf-time';
+ export const TIME_NAMES = { day: 'Day', sunset: 'Sunset' };
+ 
+ export const TIME_PRESETS = {
+-  // Exactly the numbers the game had before there was a choice: day must not change at all.
++  // Shared baseline. Original's new light lives in STYLES.default below.
+   day: {
+     sunElevation: 35,
+     sunAzimuth: 28,
+@@ -195,7 +195,7 @@ export function headlightLevel(state, shed, down = false) {
+ // --- Art styles (the registry and the pick are src/styles.js, the ONLY place a style is chosen:
+ // docs/features/art-styles-plan.md). A style is built into shader text at boot, like the time of day: `ART`
+ // and `PAPER_STYLE` below are a style's knobs or null; in Original (and in Node: the tests, the autopilot)
+-// both are null, and then nothing here changes a number or a line of GLSL. (The watercolour's knobs, `STYLE`,
++// both are null. Original uses a separate light overlay without the cartoon material knobs. (The watercolour's knobs, `STYLE`,
+ // `WATERCOLOR` and `?wash=`, were removed with it, 2026-12-05: "Remove water color art style".)
+ 
+ // --- The cartoon (docs/features/style-cartoon.md). The owner: "try a different art style that is a bit more
+@@ -203,7 +203,40 @@ export function headlightLevel(state, shed, down = false) {
+ // "for cartoony i an thinking pixarish?". Its knobs are `STYLES.cartoon`; `ART` is them when the page's style
+ // (styles.js STYLE_NAME) is the cartoon, else null.
+ export const STYLES = {
+-  default: null,
++  // Original only. Keep the shared presets intact for the other styles and the comparison switch.
++  default: {
++    time: {
++      day: {
++        sun: [1, 0.81, 0.55],
++        sunIntensity: 5.8,
++        hemiSky: [0.42, 0.64, 0.92],
++        hemiGround: [0.32, 0.26, 0.18],
++        hemiIntensity: 1.68,
++        fog: [0.29, 0.51, 0.62],
++        fogSun: [1.0, 0.79, 0.48],
++        scatter: [5, 0.59],
++        hazeSun: 1.65,
++        zenith: [0.045, 0.22, 0.58],
++        ranges: [0.065, 0.19, 0.29],
++        clouds: [[0.48, 0.63, 0.85], [1.65, 1.53, 1.26]],
++        leaf: [0.71, 0.95, [1.02, 1.08, 0.5]],
++        rim: 0.38,
++        grade: [[0.92, 1.01, 1.09], [1.04, 1.01, 0.97], 1.13, 0.08],
++        raySmooth: 1,
++        rayFade: true,
++        raySun: 0.65,
++        rays: 1.12,
++        motes: 115,
++      },
++      sunset: {
++        hemiSky: [0.32, 0.43, 0.77],
++        fog: [0.17, 0.14, 0.26],
++        fogSun: [1, 0.42, 0.16],
++        hazeSun: 3.8,
++        grade: [[0.9, 1, 1.09], [1.06, 1, 0.91], 1.1, 0.055],
++      },
++    },
++  },
+   // Pixar-ish: a warm key light, teal-blue shade, clean saturated colour, soft materials, a rim of light.
+   cartoon: {
+     time: {
+@@ -300,4 +333,4 @@ export function styled(preset, style, name) {
+ 
+ /** The time of day for this page, decided once when the module loads (before any shader is built). */
+ export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
+-export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || PAPER_STYLE, TIME_NAME);
++export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || PAPER_STYLE || (FOREST_LIGHT && STYLES.default), TIME_NAME);
+diff --git a/src/world/env.js b/src/world/env.js
+index 9fe0530..2db238b 100644
+--- a/src/world/env.js
++++ b/src/world/env.js
+@@ -10,7 +10,7 @@ import { vistaView, rollView } from './vistaplan.js';
+ import { damp, smoothstep } from '../util.js';
+ import { TIME, ART, PAPER_STYLE, TIME_PRESETS, TIME_NAME, styled } from '../timeofday.js';
+ import { LOWPOLY } from './paper.js';
+-import { KIT } from '../styles.js';
++import { KIT, FOREST_LIGHT } from '../styles.js';
+ 
+ const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
+ const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
+@@ -138,13 +138,13 @@ ${PAPER_STYLE ? '  q = owTri(q * 2.6) / 2.6; // (the low-poly style: the dapple
+ 
+ /**
+  * The haze is thicker toward a low sun (forward scatter): a factor on the fog's exponent, for the
+- * scene's fog chunk and the landmarks' far fog (the one copy). Nothing by day. The sky needs no
++ * scene's fog chunk and the landmarks' far fog (the one copy). Original uses a lighter version by day. The sky needs no
+  * change: at the horizon it is the colour full fog has.
+  */
+ export const FOG_HAZE_GLSL = TIME.hazeSun > 0 ? ` * (1.0 + ${TIME.hazeSun.toFixed(1)} * owSunScatter(normalize(vWPos - cameraPosition)))` : '';
+ 
+ /**
+- * A low sun, after the shadow term (sunset only; the day's text has none of it).
++ * Grazing light and rim, after the shadow term. Original also uses the rim by day.
+  * Level ground: Lambert gives ground under a sun 10 degrees up a sixth of the light a trunk
+  * gets, so the sunlit strips between the long shadows were as dim as the shade. The terrain
+  * (owGround 1) takes more, most at grazing angles and nothing new on faces turned away.
+@@ -305,6 +305,7 @@ void main() {
+ function skyFrag(T, paper, kit, art) {
+   const C = (c) => glc(col(c));
+   const DISC = T.disc;
++  const alpine = FOREST_LIGHT && !paper; // keep the trip's own sky
+   const SUN_DISC = `  col += ${C(T.sun)} * smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)}; // the disc, behind the far hills`;
+   const SUN_GLOW = `col += ${C(T.sun)} * (pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)}); // its glow, in front of them`;
+   const SUN_DISC_AND_GLOW = `  col += ${C(T.sun)} * (smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)} + pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)});`;
+@@ -313,6 +314,7 @@ function skyFrag(T, paper, kit, art) {
+ precision highp float;
+ varying vec3 vDir;
+ uniform float uTime;
++${alpine ? 'uniform sampler2D tRanges;' : ''}
+ ${ATMOSPHERE_GLSL}
+ ${paper ? 'float owSaw(float x) { return abs(fract(x * 0.159155 + 0.25) * 2.0 - 1.0) * 2.0 - 1.0; } // a sine folded into straight lines\nfloat owSawD(float x) { return 0.5 - fract(x * 0.159155 + 0.25); }\n' : ''}float fbm(vec2 p) {
+   float a = 0.5, s = 0.0;
+@@ -346,10 +348,16 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
+     float c = fbm(cq * 0.8 + 3.1);
+     float cov = step(0.6, c) * step(0.07, d.y);
+     vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, clamp((c - 0.6) * 9.0 + owHash(cq * 91.7) * 0.5 + 0.25 * sd, 0.0, 1.0));
+-    col = mix(col, cc, cov * 0.92);` : `    float c = fbm(cp);
++    col = mix(col, cc, cov * 0.92);` : `    float c = fbm(cp);${FOREST_LIGHT ? `
++    // The sunward edge of a cloud is thin and bright. Compare density a short
++    // step toward the sun, and keep a cool underside on the thicker banks.
++    float lit = clamp(0.43 + (c - fbm(cp + sun.xz * 0.19)) * 4.5 + sd * 0.21, 0.0, 1.0);
++    float cov = smoothstep(0.48, 0.67, c) * smoothstep(0.03, 0.22, d.y);
++    vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, lit);
++    col = mix(col, cc, cov * 0.92);` : `
+     float cov = smoothstep(${art ? art.cloud[0].toFixed(2) : '0.5'}, ${art ? art.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
+     vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
+-    col = mix(col, cc, cov * 0.85);`}
++    col = mix(col, cc, cov * 0.85);`}`}
+   }`}
+   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
+   // in front of it. They are what there is to look at from a mountain top, and they give
+@@ -358,15 +366,34 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
+   float az = atan(d.x, d.z);
+   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
+   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
+-${T.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
++${T.discBehindHills ? SUN_DISC + '\n' : ''}${alpine ? `
++  // Blender's cylindrical relief strip. Differentiate the continuous direction
++  // instead of atan across its wrap, so mipmapping never draws a seam.
++  float turn = az * 0.15915494 + 0.146;
++  vec2 da = vec2(d.z, -d.x) * 0.15915494 / max(0.001, dot(d.xz, d.xz));
++  vec2 uv = vec2(turn, h / 0.255);
++  vec4 rock = textureGrad(tRanges, uv, vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y)));
++  vec3 shale = ${C(T.ranges)} * (0.61 + rock.r * 0.65) + ${C(T.sun)} * (rock.r * 0.085);
++  vec3 snow = mix(${C(T.clouds[0])} * 0.68, ${C(T.clouds[1])}, rock.r);
++  vec3 alps = mix(shale, snow, rock.g);
++  float clearAir = smoothstep(0.0, 0.17, h) * (0.85 - 0.32 * rock.b);
++  col = mix(col, mix(haze, alps, clearAir), rock.a * rise);
++` : ''}  for (int i = ${alpine ? 1 : 0}; i < 3; i++) {
+     float fi = float(i);
+ ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
+     float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
+     float under = step(d.y, line);
+     float side = step(0.0, owSawD(az * (7.0 + fi * 2.0) + 4.0 + fi));
+     col = mix(col, mix(haze, ${C(T.ranges)} * (0.82 + 0.36 * side), (0.3 + fi * 0.2) * rise), under);` : `    float line = ${kit === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${kit === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
++    ${FOREST_LIGHT ? `
++    // Craggy silhouettes at three scales. Integer harmonics join across the azimuth seam.
++    line *= 1.26 - 0.12 * fi;
++    line += (0.018 - 0.004 * fi) * (sin(az * 23.0 + fi) + 0.48 * sin(az * 51.0 + fi * 5.0) + 0.22 * sin(az * 117.0));
++    float under = 1.0 - smoothstep(line - 0.0015, line + 0.0015, d.y);
++    float ridge = smoothstep(-0.01, line, d.y);
++    col = mix(col, mix(haze, ${C(T.ranges)}, (0.32 + fi * 0.19) * (0.27 + 0.73 * ridge)), under * rise);` : `
+     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
+-    col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}
++    col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}`}
+   }
+   ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
+   gl_FragColor = vec4(col, 1.0);
+@@ -389,7 +416,7 @@ export const tripSkyFrag = () =>
+ /** One look's sky light: the fog's colour, the sun's and the fill's colours and strengths, the haze's scale. */
+ const lookOf = (T) => ({ fog: col(T.fog), sun: col(T.sun), sunI: T.sunIntensity, hemiSky: col(T.hemiSky), hemiGround: col(T.hemiGround), hemiI: T.hemiIntensity, fogScale: T.fogScale });
+ 
+-// --- Golden hour only: sun fans and dust motes (TIME.beams, TIME.motes; neither exists by day) ---
++// --- Sun fans at sunset, dust and pollen in the light ---
+ //
+ // A sun fan is a sheet of lit haze hung across the way to the sun, a fixed distance from the
+ // camera: shafts radiating from the sun's place in the sky (an angular noise about the sun's
+@@ -521,7 +548,7 @@ export class Environment {
+       new THREE.ShaderMaterial({
+         vertexShader: SKY_VERT,
+         fragmentShader: SKY_FRAG,
+-        uniforms: { uTime: shared.uTime },
++        uniforms: { uTime: shared.uTime, ...(FOREST_LIGHT ? { tRanges: { value: null } } : {}) },
+         side: THREE.BackSide,
+         depthWrite: false,
+         depthTest: true,
+@@ -567,7 +594,7 @@ export class Environment {
+     scene.add(this.sun);
+     scene.add(this.sun.target);
+ 
+-    // Golden hour: sun fans and motes (see above). By day neither is built.
++    // Golden hour sun fans. Original also has a few daytime pollen motes.
+     // fanSheets: one record per sheet ({ dist, seed, gain, base }), refreshed by fanState(camera)
+     // for the mesh and for post.js, which takes them over with useFanPost() (the meshes are hidden).
+     this.fans = [];
+diff --git a/src/world/groundcover.js b/src/world/groundcover.js
+index a60567b..cf2506d 100644
+--- a/src/world/groundcover.js
++++ b/src/world/groundcover.js
+@@ -22,7 +22,7 @@ import { shared, shadowPlan, glcs } from './env.js';
+ import { ART } from '../timeofday.js';
+ import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
+ import { patchLeafLighting, PUSH_GLSL } from './trees.js';
+-import { KIT } from '../styles.js';
++import { KIT, FOREST_LIGHT } from '../styles.js';
+ import { PAPER_STYLE } from '../timeofday.js';
+ import { hex, PAPER } from './paper.js';
+ import { bladeTuft, flowerClump, lowPolyProps } from './lowpoly.js';
+@@ -275,6 +275,8 @@ const COVER = ART && ART.cover;
+ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
+   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
+   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
++  // Keep white petals out of the bloom threshold in full sun.
++  if (tiles && FOREST_LIGHT) mat.color.setScalar(0.59);
+   mat.onBeforeCompile = (shader) => {
+     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+     if (tiles) shader.uniforms.uTiles = tiles;
+@@ -329,7 +331,11 @@ function propMaterial({ col, nrm }, range, plant) {
+ `,
+       );
+     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', PACKED_NORMAL);
+-    if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vivid(COVER && COVER.plant));
++    if (plant && FOREST_LIGHT) {
++      // Shade the nested fronds at their roots, then let light through the tips.
++      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
++        vColor.rgb *= mix(vec3(0.32, 0.46, 0.39), vec3(0.96, 1.17, 1.07), smoothstep(0.0, 0.32, position.y));`);
++    } else if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vivid(COVER && COVER.plant));
+     else if (COVER) {
+       // rocks, stumps and logs in the cartoon look: the scan read from a coarser mip (smooth, big shapes), a
+       // little more colour, and moss on whatever faces up
+@@ -746,6 +752,22 @@ export class GroundCover {
+     if (layer.shadow) this.group.add(layer.shadow);
+   }
+ 
++  /** Two painted flower spikes on a single instanced mesh (tools/lupine.py).
++   * Reuse the vertex-colour plant shader for wind, board wake and distance fade. */
++  addLupines(m) {
++    if (!FOREST_LIGHT || this.lupines) return;
++    const geo = new THREE.BufferGeometry();
++    geo.setAttribute('position', new THREE.BufferAttribute(b64(m.position, Int16Array), 3, true));
++    geo.setAttribute('normal', new THREE.BufferAttribute(b64(m.normal, Int8Array), 3, true));
++    geo.setAttribute('color', new THREE.BufferAttribute(b64(m.color, Uint8Array), 3, true));
++    geo.setIndex(new THREE.BufferAttribute(b64(m.index, Uint16Array), 1));
++    const range = { value: Math.min(28, this.q.coverRange * 0.43) };
++    this._addLayer('lupine', new Layer(geo, toonCoverMaterial('plant', range, 0.39), 128), range.value);
++    this.lupines = true;
++    this.cells.clear();
++    this.lastX = NaN;
++  }
++
+   /** Add the scanned props once they have downloaded (see loadProps). */
+   addProps({ meshes, materials }) {
+     const built = new Map();
+@@ -814,7 +836,7 @@ export class GroundCover {
+     const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [], tiles: null });
+     /** Add an instance to a layer's list from the scratch position / rotation / scale. */
+     const put = (key, tint, tile = -1, hope = false) => {
+-      const plant = key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d');
++      const plant = key === 'lupine' || key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d');
+       if (plant && !hope) {
+         // thinned (GRASS_THIN): clear() decided; the kept ones grow (the flowers grew before their overhang check)
+         if (thinned) return;
+@@ -921,6 +943,27 @@ export class GroundCover {
+       put('grass', grassTint());
+     }
+ 
++    // Small colonies on the shoulder. Seed independently of the terrain props so
++    // adding a bloom cannot move a rock. Use the same clearances as grass.
++    if (this.lupines && !field && gran < 0.2) {
++      const bloom = makeRng(hash2i(cx, cz, 7821));
++      for (let i = 0; i < 3; i++) {
++        const z = z0 + bloom() * CELL;
++        const dx = trailDX(z);
++        const x = trailX(z) + (bloom() < 0.5 ? -1 : 1) * (1.48 + bloom() * 1.65) * Math.hypot(1, dx);
++        if (x < x0 || x >= x0 + CELL || bloom() > 0.54 + open * 0.35) continue;
++        const tint = bloom();
++        const count = Math.ceil((1.4 + bloom() * 3) * d);
++        for (let j = 0; j < count; j++) {
++          const a = j * 2.4;
++          if (!clear(x + Math.cos(a) * j * 0.18, z + Math.sin(a) * j * 0.24, TRAIL_HALF_WIDTH + 0.52, true)) continue;
++          yawQ(bloom() * Math.PI * 2);
++          s.setScalar(0.64 + bloom() * 0.6);
++          put('lupine', col.setRGB(0.67 + tint * 1.12, 0.86 + bloom() * 0.25, 1.18 - tint * 0.37));
++        }
++      }
++    }
++
+     // wildflowers in the meadows
+     const nFlower = Math.round(Math.max(0, open - 0.35) * 70 * d);
+     const palette = [[1, 1, 1], [1, 0.86, 0.3], [0.78, 0.6, 1], [1, 0.62, 0.7]];
+diff --git a/src/world/terrain.js b/src/world/terrain.js
+index 1621d23..9cb2c28 100644
+--- a/src/world/terrain.js
++++ b/src/world/terrain.js
+@@ -5,6 +5,7 @@
+ import * as THREE from 'three';
+ import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
+ import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
++import { FOREST_LIGHT } from '../styles.js';
+ import { ART } from '../timeofday.js';
+ import { burnAt } from './burnplan.js';
+ import { vistaOpen, rollFar } from './vistaplan.js';
+@@ -167,6 +168,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
+   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+   const G = ART && ART.ground; // the cartoon look (timeofday.js): the photos read from a coarser mip (smooth, and cheaper), flatter bumps, clean colours
+   mat.onBeforeCompile = (shader) => {
++    if (FOREST_LIGHT) Object.assign(shader.uniforms, { uRider: shared.uRider, uRiderDir: shared.uRiderDir });
+     shader.uniforms.tNoise = { value: noiseTex };
+     shader.uniforms.uFar = shared.uFar;
+     GROUND_LAYERS.forEach((layer, i) => {
+@@ -185,6 +187,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
+         '#include <common>',
+         /* glsl */ `#include <common>
+ uniform sampler2D tNoise;
++${FOREST_LIGHT ? 'uniform vec4 uRider; uniform vec3 uRiderDir;' : ''}
+ uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)
+ ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
+ varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
+@@ -279,7 +282,21 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
+     col *= mix(vec3(1.0), vec3(0.7, 0.66, 0.62), wall * (1.0 - ribbon) * (1.0 - lip)) * (1.0 + 0.3 * lip);
+     // worn centre line of the tread is a touch paler and smoother
+     float worn = ribbon * (1.0 - smoothstep(0.0, 0.5, td));
+-    col *= 1.0 + 0.12 * worn;
++    col *= 1.0 + 0.12 * worn;${FOREST_LIGHT ? `
++    // A compacted, sun-dried centre wanders within the existing ribbon. Broken edges
++    // pick up damp soil and moss. The same three noise reads feed the layer blend.
++    float packedDirt = ribbon * (1.0 - smoothstep(0.13, 0.59, td + 0.19 * (nzM.g - 0.5) + 0.14 * (nzS.b - 0.5)));
++    col *= mix(vec3(1.04, 0.80, 0.64), vec3(1.25, 1.06, 0.88), packedDirt) * b.w
++         + mix(vec3(0.86, 0.88, 0.78), vec3(0.69, 1.12, 0.67), b.z) * (1.0 - b.w);
++    col *= 1.0 - 0.26 * shoulder * smoothstep(0.32, 0.67, nzS.r);
++    // Soft contact beneath the deck and wheel, fading with clearance during a jump.
++    vec3 gap = vWPos - uRider.xyz;
++    if (dot(gap, gap) < 2.25) {
++      vec2 deck = vec2(dot(gap.xz, uRiderDir.xz), dot(gap.xz, vec2(uRiderDir.z, -uRiderDir.x)));
++      vec2 scaled = deck * vec2(1.38, 2.65);
++      float contact = 0.48 * exp(-2.0 * dot(scaled, scaled)) + 0.42 * exp(-58.0 * dot(deck, deck));
++      col *= 1.0 - contact * (1.0 - smoothstep(0.05, 0.56, abs(gap.y)));
++    }` : ''}
+     // a Sidewinder's hillside (land.js granite, carried as a biome far below the noise's range):
+     // pale decomposed granite, greyer and lighter than forest dirt, the tread palest of all
+     float granite = smoothstep(-1.3, -2.6, vLand.z);
+@@ -312,6 +329,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
+ 
+     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
+     vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};
++    ${FOREST_LIGHT ? 'nxy *= 1.0 - 0.32 * packedDirt;' : ''}
+     // texture u runs along world +x and v along world +z
+     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
+     owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
+diff --git a/tools/lupine.py b/tools/lupine.py
+new file mode 100644
+index 0000000..5670fd9
+--- /dev/null
++++ b/tools/lupine.py
+@@ -0,0 +1,111 @@
++"""From the repo root: blender -b --factory-startup --python tools/lupine.py
++
++One instanced clump of lupines, in metres. Paint the leaves and petals on
++the Blender mesh, then pack its triangles like the other Trail Float props.
++"""
++import base64
++import json
++import math
++import struct
++from pathlib import Path
++
++import bpy
++from mathutils import Vector
++
++verts, faces, colors = [], [], []
++up = Vector((0, 0, 1))
++
++
++def unit(a):
++    return Vector((math.cos(a), math.sin(a), 0))
++
++
++def vertex(p, color):
++    verts.append(p)
++    colors.append(color)
++    return len(verts) - 1
++
++
++def stalk(base, direction, height, phase):
++    def axis(t):
++        return base + height * (t * up + (1.6 * t - 0.6 * t * t) * direction)
++
++    for i, t in enumerate((0, .5, 1)):
++        ring = [vertex(axis(t) + unit(j * math.tau / 3) * (.006 - .003 * t),
++                       (.045 + .14 * t, .13 + .22 * t, .035)) for j in range(3)]
++        if i:
++            for j in range(3):
++                faces.append((prev[j-1], prev[j], ring[j], ring[j-1]))
++        prev = ring
++
++    # Palmate fans of folded leaflets. Darker near the stem and the soil.
++    for i in range(6):
++        angle = phase + i * 2.4
++        p = axis(.12 + .065 * i)
++        hub = p + .09 * unit(angle) + .04 * up
++        tang = unit(angle + math.pi / 2)
++        root = vertex(hub, (.06, .16, .04))
++        faces.append((vertex(p - tang * .004, (.02, .08, .02)),
++                      vertex(p + tang * .004, (.02, .08, .02)), root))
++        for j in range(5):
++            a = angle + (j - 2) * .72
++            v = (unit(a) + up * (.08 * i - .19)) * (.135 - .01 * i)
++            w = unit(a + math.pi / 2) * .018
++            mid = hub + v * .56
++            tip = vertex(hub + v, (.14, .37, .072))
++            ridge = vertex(mid + up * .011, (.104, .29, .07))
++            left = vertex(mid + w, (.05, .18, .046))
++            right = vertex(mid - w, (.035, .14, .03))
++            faces.extend([(root, right, ridge), (right, tip, ridge),
++                          (tip, left, ridge), (left, root, ridge)])
++
++    # Violet whorls taper to pale buds. A pale flag above two folded wings.
++    for i in range(32):
++        t = i / 31
++        a = phase + 2.4 * i
++        p = axis(.54 + .46 * t)
++        size = (.052 - .032 * t * t) * height / .76
++        out = unit(a) * size
++        side = unit(a + math.pi / 2) * size * .42
++        lift = up * size
++        violet = (.24 + .34 * t, .09 + .26 * t, .76 + .23 * t)
++        foot = vertex(p, (.076, .019, .22))
++        left = vertex(p + out * .74 + side, violet)
++        right = vertex(p + out * .74 - side, violet)
++        keel = vertex(p + out - lift * .18, (.17, .044, .55))
++        flag = vertex(p + out * .61 + lift * .69, (.83, .73, 1))
++        faces.extend([(foot, right, keel), (foot, keel, left),
++                      (left, keel, flag), (keel, right, flag)])
++
++
++stalk(Vector((0, 0, -.04)), unit(.25) * .13, .82, .3)
++stalk(Vector((-.07, .04, -.04)), unit(2.9) * .16, .61, 2)
++mesh = bpy.data.meshes.new("Lupinus")
++mesh.from_pydata(verts, [], faces)
++mesh.update()
++paint = mesh.color_attributes.new(name="Petals", type="FLOAT_COLOR", domain="POINT")
++for item, color in zip(paint.data, colors):
++    item.color = (*color, 1)
++plant = bpy.data.objects.new("Trail lupines", mesh)
++bpy.context.scene.collection.objects.link(plant)
++mesh.calc_loop_triangles()
++
++
++def pack(fmt, values):
++    items = list(values)
++    return base64.b64encode(struct.pack(f"<{len(items)}{fmt}", *items)).decode()
++
++
++def y_up(v):
++    return (v.x, v.z, -v.y)
++
++
++data = {
++    "position": pack("h", (round(c * 32767) for v in mesh.vertices for c in y_up(v.co))),
++    "normal": pack("b", (round(c * 127) for v in mesh.vertices for c in y_up(v.normal))),
++    "color": pack("B", (round(c * 255) for v in paint.data for c in v.color[:3])),
++    "index": pack("H", (i for tri in mesh.loop_triangles for i in tri.vertices)),
++}
++dest = Path(__file__).resolve().parents[1] / "public/assets/props/lupine.json"
++dest.write_text(json.dumps(data) + "\n")
++print(dest, len(mesh.loop_triangles), "triangles")
+diff --git a/tools/ranges.py b/tools/ranges.py
+new file mode 100644
+index 0000000..f09af24
+--- /dev/null
++++ b/tools/ranges.py
+@@ -0,0 +1,54 @@
++"""Bake a full turn of alpine relief with Blender's ridged terrain noise.
++
++Run from repo root with blender -b --factory-startup --python tools/ranges.py.
++R = diffuse relief, G = snow, B = distance into the range, A = silhouette.
++Project the height field front to back into a strip. The game colours it at
++runtime so both times of day share the same peaks, snowline and download.
++"""
++import math
++from pathlib import Path
++import bpy
++from mathutils import noise
++import numpy as np
++
++W, H = 4096, 192
++steps = 240
++az = np.arange(W) * (2 * math.pi / W)
++cs, sn = np.cos(az), np.sin(az)
++strip = np.zeros((H, W, 4), np.float32)
++horizon = np.zeros(W, dtype=int)
++prev = np.zeros(W)
++cols = np.arange(W)
++noise.seed_set(47)
++
++for j in range(steps):
++    t = j / (steps - 1)
++    # A circular path around the noise field closes the seam at north.
++    r = 3.6 + 1.8 * t
++    ridge = np.array([noise.ridged_multi_fractal((x, y, 2.6), .91, 2.13, 7, 1, 2)
++                      for x, y in zip(cs * r, sn * r)])
++    envelope = np.sin(t * np.pi * .5) ** .75
++    mass = .77 + .16 * np.cos(az * 5 + 1.6) + .07 * np.sin(az * 13 + 4 * t)
++    h = envelope * (24 + ridge * 81) * mass
++    # Gradient of the slope in cylindrical coordinates. The low ridges are
++    # in front. Draw only newly visible faces of each successive ridge.
++    dx = (np.roll(h, -1) - np.roll(h, 1)) * .5
++    dy = (h - prev) * .83
++    nz = 1 / np.sqrt(1 + dx * dx + dy * dy)
++    light = np.clip((.59 - dx * np.sin(az - .48) * .79 + dy * np.cos(az - .48) * .32) * nz, 0, 1)
++    snow = np.clip((h + 30 * nz - 111 - 9 * np.cos(az * 7)) / 12, 0, 1)
++    top = np.minimum(H, np.rint(h).astype(int))
++    for k in range(max(0, (top - horizon).max())):
++        i = cols[horizon + k < top]
++        strip[horizon[i] + k, i] = np.stack((light[i], snow[i], np.full(len(i), t), np.ones(len(i))), axis=1)
++    horizon = np.maximum(horizon, top)
++    prev = h
++
++# Non-colour data. Store straight alpha and preserve numeric channel values.
++img = bpy.data.images.new("Alpine relief", width=W, height=H, alpha=True, is_data=True)
++img.alpha_mode = 'CHANNEL_PACKED'
++img.pixels.foreach_set(strip.ravel())
++img.filepath_raw = str(Path(__file__).resolve().parents[1] / "public/assets/ranges.webp")
++img.file_format = 'WEBP'
++img.save()
++print(img.filepath_raw, horizon.min(), horizon.max())
