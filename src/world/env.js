@@ -406,7 +406,11 @@ const CLEAR_RANGES = (ranges, snow, sunC) => /* glsl */ `  if (d.y < 0.26) {
         // and gullies running down from each crest (noise along the ring's radius, so they fall straight on every bearing)
         vec2 q0 = owC * (2.2 + fi * 1.9) + vec2(fi * 17.3, fi * 5.1);
         vec2 qs = owT * 0.03;
+#ifdef OW_SKY_LITE
+        float lean = 0.0; // (a touch screen or Low: one tone a range, the outline and the haze do the work)
+#else
         float lean = owNoise(q0 + qs) - owNoise(q0 - qs) + 0.5 * (owNoise(q0 * 2.1 + vec2(3.7, 0.0) + qs * 2.1) - owNoise(q0 * 2.1 + vec2(3.7, 0.0) - qs * 2.1));
+#endif
         float drop = line - d.y;
 #ifdef OW_SKY_LITE
         float gully = 0.6;
@@ -417,8 +421,12 @@ const CLEAR_RANGES = (ranges, snow, sunC) => /* glsl */ `  if (d.y < 0.26) {
         float feet = smoothstep(0.0, 0.06 - fi * 0.015, drop); // 0 at the crest, 1 well below it
         vec3 rock = ${ranges} * mix(0.62, 1.35, lit) + ${sunC} * (0.05 * lit * (1.0 - fi * 0.4));
         // snow: only on the far range's highest crests, held in the gullies and broken on the bare ribs
+#ifdef OW_SKY_LITE
+        float owSnow = (1.0 - min(fi, 1.0)) * smoothstep(0.136, 0.14, d.y);
+#else
         float snowLine = 0.13 + 0.01 * owNoise(owC * 24.0) - 0.022 * gully + 0.012 * (1.0 - lit);
         float owSnow = (1.0 - min(fi, 1.0)) * smoothstep(snowLine, snowLine + 0.004, d.y) * smoothstep(0.25, 0.55, gully + 0.3 * owNoise(owC * 150.0) * (1.0 - smoothstep(0.3, 0.7, owPx * 150.0)));
+#endif
         rock = mix(rock, ${snow} * mix(0.5, 0.92, lit), owSnow * 0.85);
         float owAir = (0.62 + fi * 0.13) * rise * (1.0 - (0.5 - fi * 0.12) * feet);
         col = mix(col, mix(haze, rock, owAir), under);
@@ -576,7 +584,7 @@ export class Environment {
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
         uniforms: { uTime: shared.uTime },
-        ...(CLEAR_LIGHT && quality.ground === 'lite' ? { defines: { OW_SKY_LITE: '' } } : {}), // (Clear Light's ranges, cheaper on Low)
+        ...(CLEAR_LIGHT && (quality.touch || quality.ground === 'lite') ? { defines: { OW_SKY_LITE: '' } } : {}), // (Clear Light's ranges, cheaper on a touch screen and on Low)
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: true,

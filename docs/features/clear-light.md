@@ -28,15 +28,17 @@ wheel to the bend through sun and shade; near things have weight; far forms lose
 | Rider | `skin.js` `riderSkyLight` | Cool sky fill on faces turned up, warm bounce on faces turned down, scaled by the material's own colour (the jacket stays black, its folds show), plus a faint sky sheen on upper edges at grazing view. No outline, textures untouched. |
 | Flowers | `groundcover.js` `PETAL_KNEE` (atlas flower cards only) | A soft knee on albedo: above 0.42 a petal's brightest channel rises at a third of the rate. Whites drop the most (no bloom smear), coloured petals keep their hue, leaves untouched. Codex scaled the whole card by 0.59. |
 | Plants | `groundcover.js` `propMaterial` (ferns, 3D grass) | Darker at the root: the first 30 cm of a frond down to 0.58 of its colour, so a fern sits in the ground. |
-| Horizon | `env.js` `CLEAR_RANGES` (replaces the three sine outlines on the page sky only) | Ridged noise sampled round a ring (no seam at the bearing wrap, nothing to download): a craggy far range with sunward and shaded flanks, gullies and a little snow on its highest crests, a rounder middle range, near foothills with a fringe of distant trees. Each stands in more haze toward its feet. Detail finer than about a pixel fades out (`fwidth`), so it does not crawl as the camera turns. Low (`ground: 'lite'`) gets 3 octaves and no gullies (`OW_SKY_LITE`). |
+| Horizon | `env.js` `CLEAR_RANGES` (replaces the three sine outlines on the page sky only) | Ridged noise sampled round a ring (no seam at the bearing wrap, nothing to download): a craggy far range with sunward and shaded flanks, gullies and a little snow on its highest crests, a rounder middle range, near foothills with a fringe of distant trees. Each stands in more haze toward its feet. Detail finer than about a pixel fades out (`fwidth`), so it does not crawl as the camera turns. A touch screen (any preset: the owner's phone and iPad default to High) and Low get `OW_SKY_LITE`: 3 octaves, one tone a range, no gullies, a plain snow line. |
 
 ## Costs
 
-- Draw calls: +0. Render targets: +0. Textures: +0 bytes. Download: +0 bytes. Programs: the same count (each patched
-  material is a variant in place of the old one).
+- Draw calls: +0, measured (`renderer.info` for one scene render, flag off / on: 143 / 143 at the meadow by day, 186 / 186
+  in the forest at sunset; triangles, programs, textures and geometries identical too). Render targets: +0. Textures and
+  download: +0 bytes. Programs: the same count (each patched material is a variant in place of the old one).
 - Pixel cost (unmeasured, no GPU here): terrain about 15 more ALU ops a pixel and a branch near the board; rider and
-  plants a few ops; the sky band below 15 degrees up pays about 25 value-noise reads a pixel on High (about 15 on Low)
-  where it is not hidden by trees (the dome is drawn after the opaque scene, so hidden sky is skipped).
+  plants a few ops. The sky band below about 15 degrees up, where not hidden by trees (the dome is drawn after the opaque
+  scene), reads value noise: on desktop about 17 reads a pixel above the ridgelines and up to about 38 below them; with
+  `OW_SKY_LITE` (touch, Low) about 11.
 - Compare Forest Light: a 179 KiB `ranges.webp` (about 3 MiB decoded), a 14 KiB lupine mesh plus one instanced
   layer (+1 draw call), and on desktop High/Ultra a resolved depth texture and 8 depth taps a pixel.
 
