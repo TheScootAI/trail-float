@@ -416,6 +416,12 @@ More tool lines moved from the CLAUDE.md Layout tree (2026-12-05, verbatim, to m
   build_riders.mjs rider_kit.mjs  rider characters
 ```
 
+Tool lines added here directly (CLAUDE.md is at its cap):
+
+```
+  lupine.py ranges.py  Blender (Codex's): Clear Light's lupine clump, far ranges strip (docs/features/clear-light.md)
+```
+
 Gotcha lines moved from CLAUDE.md (2026-12-05, verbatim, to make room for the Bigfoot entry; their detail is in `docs/gotchas.md`):
 
 ```

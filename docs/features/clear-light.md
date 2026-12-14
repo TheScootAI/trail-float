@@ -39,14 +39,15 @@ wheel to the bend through sun and shade; near things have weight; far forms lose
 
 ## Costs
 
-- Draw calls (`renderer.info`, one scene render incl. the shadow pass, flag off / on): meadow by day (z 496, High) 143 / 144;
+- Draw calls (`renderer.info`, one `renderer.render(scene, camera)` call, flag off / on): meadow by day (z 496, High) 143 / 144;
   forest at sunset (z 120, High) 186 / 187; phone Low touch (z 496) 146 / 147; phone High touch 149 / 150. The +1 is the lupine
-  layer (it casts no shadow). Programs +2, textures +2 (the strip and the clear texel), geometries +1. Triangles: 532 a
+  layer (built without a shadow mesh). Programs +2, textures +2 (the strip and the clear texel), geometries +1. Triangles: 532 a
   clump, 5 to 13 clumps in those views (+2.7k to +6.9k), 68k at the 128 cap.
 - Download: `ranges.webp` 179 KiB (4096 x 192 RGBA, about 3 MiB decoded, plus mips about 4 MiB), `lupine.json` 14 KiB. Both
   only with the flag on; never in other styles.
 - Sky pixels: one `textureGrad` read where the old desktop path read 17 to 38 value-noise taps (11 with `OW_SKY_LITE`), plus
-  two sine ranges: cheaper than Clear Light's procedural ranges on every preset, so `OW_SKY_LITE` was dropped.
+  two sine ranges: by count of operations (not measured on a GPU) cheaper than Clear Light's procedural ranges on every
+  preset, so `OW_SKY_LITE` was dropped.
 - Terrain, rider, plants: unchanged from Clear Light (terrain about 15 more ALU ops a pixel, a branch near the board).
 - Phone: lupines on Low reach 17 m at 0.4 density (5 clumps in the phone meadow view); no extra cap was needed. Frame rate
   on a real phone is not measured (no GPU here).
