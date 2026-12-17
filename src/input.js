@@ -106,6 +106,7 @@ export class Input {
     this.lookBack = false; // held: look behind (B, gamepad RB / R1; the owner: "R2 should be jump. R1 should be lookback")
     this.touchJump = false;
     this.steerOnly = false; // true: every touch steers (it was Redwood's while Redwood had no speed stick; nothing sets it now)
+    this.oneStick = false; // Redwood (the owner: "Lets try redwood being controlled all by the left stick.  Turning and speed."): the left stick up / down is speed AND left / right is steer; any touch is that one stick; the right stick does nothing. main.js sets it (?twostick=1 keeps Redwood's two sticks)
     this.orbitX = 0; // accumulated camera yaw offset request (rad)
     this.orbitY = 0;
     this.zoom = 0; // m of camera arm asked for (the wheel), taken by camera.js
@@ -276,13 +277,14 @@ export class Input {
       return;
     }
     // steerOnly: any touch, wherever it lands, is the one steering stick
-    const i = this.steerOnly || e.clientX >= innerWidth * 0.5 ? 1 : 0;
+    const single = this.steerOnly || this.oneStick; // (oneStick: any touch is the left stick, slot 0, which does both)
+    const i = this.steerOnly ? 1 : this.oneStick ? 0 : e.clientX >= innerWidth * 0.5 ? 1 : 0;
     const t = this.touchSticks[i];
     const at = now();
     // A new finger always wins with steerOnly (one stick, so one stale id must not kill steering) and
     // wins over an occupant that is the same pointer or has gone quiet; two live fingers share the sticks.
-    if (t.id !== null && t.id !== e.pointerId && !this.steerOnly && at - t.seen < STALE_MS) return;
-    if (this.steerOnly) {
+    if (t.id !== null && t.id !== e.pointerId && !single && at - t.seen < STALE_MS) return;
+    if (single) {
       // the other slot cannot be in use with steerOnly: free it so no stale id lingers there
       const o = this.touchSticks[1 - i];
       if (o.id !== null) {
@@ -350,7 +352,8 @@ export class Input {
     const [tl, tr] = this.touchSticks;
     const tx = (t) => (t.active ? clamp((t.x - t.x0) / TOUCH_R_STEER, -1, 1) : 0);
     const ty = (t) => (t.active ? clamp(-(t.y - t.y0) / TOUCH_R, -1, 1) : 0);
-    this._sticks(ty(tl), tx(tr), o);
+    if (this.oneStick) this._sticks(ty(tl), steerAxis(tx(tl), -ty(tl)), o); // (one stick: steer as a pad's stick does, by its side and how hard, so a straight push up does not turn)
+    else this._sticks(ty(tl), tx(tr), o);
 
     let jump = k.has('Space') || this.touchJump;
     let look = k.has('KeyB') || this.touchLook;
@@ -381,7 +384,8 @@ export class Input {
       // standard layout: axes 0, 1 = left stick x, y (y grows downward); 2, 3 = the right stick
       const [lx, ly] = radial(gp.axes[0] || 0, gp.axes[1] || 0);
       const [rx, ry] = radial(gp.axes[2] || 0, gp.axes[3] || 0);
-      this._sticks(-ly, this._look ? 0 : steerAxis(gp.axes[2] || 0, gp.axes[3] || 0), o); // (steer: the right stick's side, by how hard it is pushed at any angle: steerAxis) // (looking around, the right stick turns the view: look())
+      const sa = this.oneStick ? steerAxis(gp.axes[0] || 0, gp.axes[1] || 0) : steerAxis(gp.axes[2] || 0, gp.axes[3] || 0); // (oneStick: the left stick steers too, the right does nothing)
+      this._sticks(-ly, this._look ? 0 : sa, o); // (steer: the right stick's side, by how hard it is pushed at any angle: steerAxis) // (looking around, the right stick turns the view: look())
       // the triggers are not speed (the owner: "Remove the use of R2 trigger for speed", "and L2"): the stick only
       const trig = (j) => (gp.buttons[j] && gp.buttons[j].value > TRIGGER_DZ ? gp.buttons[j].value : 0);
       const lt = trig(6);

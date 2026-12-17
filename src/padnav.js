@@ -207,15 +207,16 @@ export function hints(screen, fam = 'xbox', { paused = false } = {}) {
  * The device in use goes first ('pad', 'touch' or 'keys'); the other two follow, since a phone can
  * have a controller too. One table: the Controls screen (index.html #times, main.js) shows it as it is.
  */
-export function controlsHelp(fam = 'xbox', first = 'keys') {
+export function controlsHelp(fam = 'xbox', first = 'keys', oneStick = false) {
   const L = (b) => label(fam, b);
   const groups = [
     {
       id: 'pad',
       title: fam === 'ps' ? 'PlayStation controller' : fam === 'nintendo' ? 'Nintendo controller' : 'Controller',
       rows: [
-        ['left stick ↑ ↓', 'speed: lean forward to go, back to brake or ride switch'],
-        ['right stick ← →', 'steer'],
+        ...(oneStick
+          ? [['left stick', 'Redwood: ↑ ↓ speed (forward to go, back to brake), ← → steer; the right stick does nothing']]
+          : [['left stick ↑ ↓', 'speed: lean forward to go, back to brake or ride switch'], ['right stick ← →', 'steer']]),
         [`${L('a')} or ${L('rt')}`, 'jump: hold to load, let go as you hit a rock to bonk'],
         [`hold ${L('rb')}`, 'look behind'],
         [L('b'), 'trick: a body varial, reverse the stick after it (Skyline)'],
@@ -250,8 +251,9 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
       id: 'touch',
       title: 'Touch screen',
       rows: [
-        ['left thumb ↑ ↓', 'speed: up to go, down to brake or stick a landing'],
-        ['right thumb ← →', 'steer'],
+        ...(oneStick
+          ? [['one thumb, anywhere', 'Redwood: ↑ ↓ speed (up to go, down to brake), ← → steer']]
+          : [['left thumb ↑ ↓', 'speed: up to go, down to brake or stick a landing'], ['right thumb ← →', 'steer']]),
         ['Jump button', 'hold to load, let go as you hit a rock to bonk'],
         ['❚❚ top right', 'pause and menu'],
         ['stand still', 'the rider steps off; push to go'],

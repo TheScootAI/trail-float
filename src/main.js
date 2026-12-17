@@ -877,7 +877,8 @@ async function boot() {
       sim.varialGrace = 0;
       sim.varialDue = false;
     }
-    // (input.steerOnly stays off: Redwood has the speed stick now, so touch splits the screen as in Skyline)
+    // Redwood is the left stick alone (input.oneStick; ?twostick=1 the old two sticks): speed up / down, steer left / right
+    input.oneStick = controls === 'redwood' && !params.has('twostick');
     for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
     refreshMenu();
     if (!save) return;
@@ -1591,7 +1592,7 @@ async function boot() {
     if (timesOpen || respawning || (state !== 'menu' && state !== 'paused')) return;
     timesOpen = true;
     input.takeActions();
-    if (what === 'controls') timesPanel.showControls(controlsHelp(input.padFamily, input.pad ? 'pad' : matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'));
+    if (what === 'controls') timesPanel.showControls(controlsHelp(input.padFamily, input.pad ? 'pad' : matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys', input.oneStick));
     else timesPanel.show(segments.table());
     if (padui.ring) padui.ensure(timesPanel.el, navPreferred('times'));
   }

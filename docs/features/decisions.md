@@ -107,3 +107,6 @@ The owner: "it feels like you can really cut down the number of these grass obje
 
 ## Workshop, tuning above the colours and a loading screen (2026-12-17)
 The owner: "Put the setting right above the color selection section.  And we need a loading screen for the workshop because it takes a bit to load now"
+
+## Redwood on the left stick (2026-12-17)
+The owner: "Lets try redwood being controlled all by the left stick.  Turning and speed.  Did we have it that way before?"

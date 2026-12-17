@@ -704,3 +704,29 @@ test('right stick steers by which side it is pushed and how hard, at any angle (
   pads = [];
   input.poll();
 });
+
+test('oneStick (Redwood; the owner: "Lets try redwood being controlled all by the left stick.  Turning and speed."): the left stick is speed and steer, the right does nothing, any touch is the one stick', () => {
+  const { input, touch } = makeInput();
+  input.oneStick = true;
+  pads = [pad([0, -1, 0, 0])]; // left stick straight up: speed, no steer
+  input.poll();
+  assert.deepEqual(state(input), [1, 0, 0, 0]);
+  pads = [pad([1, 0, 0, 0])]; // left stick right: steer, no speed
+  input.poll();
+  assert.deepEqual(state(input), [0, 1, 0, 0]);
+  pads = [pad([-1, -1, 0, 0])]; // up-left, far: both
+  input.poll();
+  assert.equal(input.thr > 0.9, true);
+  assert.equal(input.steer < -0.5, true);
+  pads = [pad([0, 0, 1, -1])]; // the right stick: nothing
+  input.poll();
+  assert.deepEqual(state(input), [0, 0, 0, 0]);
+  pads = [];
+  // touch: a finger on the right half is the same one stick
+  touch('pointerdown', 1, 700, 300);
+  touch('pointermove', 1, 790, 240); // right 90 px (full steer), up 60 px
+  input.poll();
+  assert.equal(input.steer > 0.5, true);
+  assert.equal(input.thr > 0.5, true);
+  input.oneStick = false;
+});
