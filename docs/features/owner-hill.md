@@ -25,8 +25,18 @@ Measured (2026-12-17, `tests/ownerhill.test.mjs`):
   about z 1786 and rolls back, so `node tools/section_check.mjs tests/fixtures/section-owner-hill-1809.json --ride`
   says "NOT ridable" (its verdict without `--ride` is "ridable"). Skyline over 20 mph on the face can wobble off the
   rocks and roots at 1782, 1791 and 1798 (one run held at 22 mph and leaning in from z 1785 fell at 1790, cause `wobble`).
-- **Friends** (`buddy.js`) ride over it behind a player holding 20 mph (they reach it at 24 to 25 mph). Not measured:
-  a friend left to climb it slowly on its own.
+- **A stall is a tail fall, and the restart is over the top.** With the player's tail drag on (`sim.tailDrag`), a board
+  that stops on the face rolls back and its tail digs: a fall, cause `tail` (13 mph steady: at z 1792; 16 mph leaning
+  in: at 1800). `BoardSim.respawn` puts a tail fall above the face (`faceTop`): at z 1820, past the top, facing on.
+  So a rider who cannot make it is set over it after one slow fall, never looped on the face. A fall on the face for
+  another cause (a wobble at 1790) restarts there, rolls back and makes a second, tail, fall.
+- **From a standstill**: full lean from z 1752 reaches 23 mph at the foot and crests at about 6 mph (Skyline and Redwood).
+- **Start at**: before, the first skills checkpoint (the seesaw at 1883) started at z 1817.5, on the far face (standing still there
+  is a tail fall in about 5 s), and the fourth landmarks one (the powerline at 1835) at 1762.9, 17 m before the foot. `checkpoints.js`
+  `clearAt` now refuses a section's hill and the 20 m before it (`sectionHeightSpans()`): they start at 1751.6 and
+  1753.6. No section laid: no change.
+- **Friends** (`buddy.js`) ride over it behind a player holding 20 mph (they reach it at 24 to 25 mph, chasing after
+  the steep drop at 1712), and behind a player at 13 mph who stalls.
 
 ## How it is laid
 
@@ -51,7 +61,8 @@ Measured (2026-12-17, `tests/ownerhill.test.mjs`):
 and grades above; no step; every `trail*` list in the zone unchanged; with and without in child processes
 (`tests/sections-world.mjs ... ownerhill`: the world outside z 1700 to 1900, the base world everywhere and every list
 hash the same); the climb at 20 mph leaning in (Skyline and Redwood) and the 13 mph roll-back; main.js's gating; the
-friends over it. (`tests/sections-world.mjs` now passes `treeDensity` and `openness` no out object: their third
+friends over it; a stall's tail fall and its restart over the top; no Start at spot on the hill, and full lean from
+the nearest crests it. `sectionRidable` puts the built-in section back as built-in. (`tests/sections-world.mjs` now passes `treeDensity` and `openness` no out object: their third
 argument is a pump circuit edit, which threw near the circuit at 1332.)
 
 ## Not verified

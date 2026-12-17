@@ -6365,6 +6365,8 @@ export function baseWorld(fn) {
 }
 /** The active section's report (setSection's), or null. */
 export const getSection = () => (SEC ? SEC.report : null);
+/** The stretches of trail parameter the active section's height points lift ([[lo, hi], ...] in order); none with no section. (checkpoints.js: no Start at on a section's hill.) */
+export const sectionHeightSpans = () => (SEC === null ? NONE : SEC.heightSpans);
 /** The section an editor test ride laid (?section=), or null: never the game's own built-in one (sectionload.js OWNER_HILL), which is part of the trail, so records and trips go on as with none. */
 export const editorSection = () => (SEC !== null && SEC.report !== null && !SEC.report.builtin ? SEC.report : null);
 const NONE = Object.freeze([]);

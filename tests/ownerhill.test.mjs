@@ -12,6 +12,7 @@ import { parseSection } from '../src/world/sections.js';
 import { BoardSim, STEP_MAX } from '../src/rider/physics.js';
 import { holdThrottle, applyControls } from '../src/controls.js';
 import { autopilotSteer, DT, MPH } from './helpers.mjs';
+import { KINDS, startFor } from '../src/checkpoints.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const node = (...args) => JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26 }));
@@ -146,10 +147,41 @@ test('main.js lays it on an ordinary ride only: not with ?section=, the tutorial
   assert.ok(main.indexOf('layOwnerHill()') > main.indexOf('setTutorialField(tutorialFieldDef())'), 'after the section and the tutorial are decided');
 });
 
-test('the friends (buddy.js) ride over it behind a player holding 20 mph', async () => {
+test('the friends (buddy.js) ride over it, behind a player holding 20 mph and behind one at 13 mph who does not', async () => {
   const { world } = await import('./passersby-harness.mjs');
   const w = world({ start: 1600, hold: true });
   w.run(45, 9.5);
   assert.ok(w.player.z > 1900, `the player at ${w.player.z.toFixed(0)}`);
   for (const b of w.buddies) assert.ok(b.sim.z > 1900 && !b.sim.crashed, `a friend at ${b.sim.z.toFixed(0)}`);
+  const slow = world({ start: 1600, hold: true });
+  slow.run(45, 5.8);
+  for (const b of slow.buddies) assert.ok(b.sim.z > 1840 && !b.sim.crashed, `a friend at ${b.sim.z.toFixed(0)} (the player at ${slow.player.z.toFixed(0)})`);
+});
+
+test('stalled on the face with the tail drag on (the player\'s board): a tail fall, and the restart is over the top, not back on the face', () => {
+  const sim = new BoardSim([], 1700);
+  sim.tailDrag = true;
+  for (let t = 0; t < 60 && !sim.crashed; t += DT) sim.step(DT, { thr: holdThrottle(sim.v, 13 / MPH), steer: autopilotSteer(sim), jump: false });
+  assert.ok(sim.crashed && sim.crashCause === 'tail' && sim.z > 1780 && sim.z < 1810, `${sim.crashCause} at ${sim.z.toFixed(1)}`);
+  sim.respawn();
+  assert.ok(sim.z > 1809.5 && sim.z < 1845, `restarted at ${sim.z.toFixed(1)}`);
+});
+
+test('Start at: no checkpoint puts the board on the hill or in its last 20 m of run-up; from the nearest, full lean crests it', () => {
+  const near = [];
+  for (const k of KINDS) {
+    for (let n = 0; n < 80; n++) {
+      const st = startFor(k.id, n);
+      if (!st || st.s > 2400) break;
+      assert.ok(!(st.s > 1759.5 && st.s < 1844.5), `${k.id} ${n} starts at ${st.s.toFixed(1)}`);
+      if (st.s > 1650 && st.s < 1780) near.push(st.s);
+    }
+  }
+  assert.ok(near.length >= 1, 'the seesaw at 1883 and the powerline at 1835 start before the hill');
+  for (const s0 of near) {
+    const sim = new BoardSim([], s0);
+    sim.tailDrag = true;
+    for (let t = 0; t < 40 && sim.z < 1860 && !sim.crashed; t += DT) sim.step(DT, { thr: sim.z < 1812 ? 1 : holdThrottle(sim.v, 13 / MPH), steer: autopilotSteer(sim), jump: false });
+    assert.ok(!sim.crashed && sim.z >= 1860, `from ${s0.toFixed(1)}: ${sim.crashCause} at ${sim.z.toFixed(1)}`);
+  }
 });

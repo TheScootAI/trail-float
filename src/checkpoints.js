@@ -3,7 +3,7 @@
 // any ruts that time."). Pure: no three.js, no DOM (tests/checkpoints.test.mjs). The places come from
 // the world's own pickers (land.js, skillplan.js, brushplan.js, slowplan.js, burnplan.js, vistaplan.js, tripplan.js), which never sample the
 // ground; main.js wires the title screen's "Start at" stepper and `?start=`. Details: docs/features/checkpoints.md.
-import { inFlow, trailAhead, trailFlows, trailGrandHills, trailGreatLakes, trailLandmarks, trailLongBridges, trailLongSteeps, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailBerms } from './world/land.js';
+import { inFlow, trailAhead, trailFlows, trailGrandHills, trailGreatLakes, trailLandmarks, trailLongBridges, trailLongSteeps, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailBerms, sectionHeightSpans } from './world/land.js';
 import { trailSkills } from './world/skillplan.js';
 import { trailBrush } from './world/brushplan.js';
 import { trailBurns } from './world/burnplan.js';
@@ -97,6 +97,9 @@ export function clearAt(s) {
   if (trailSteepDrops(s - 30, s + 40).length) return false;
   for (const d of trailLongSteeps(s - 300, s + 60)) if (s > d.a - 20 && s < d.b + 5) return false;
   for (const r of trailRutSections(s - 300, s + 60)) if (s > r.a - 10 && s < r.b + 5) return false;
+  // (nor on a section's hill, the owner's at 1780..1840 included: stood still on its far face the tail drags, and its near
+  // face is climbed with a run-up: 20 m of flat-ish trail before its foot. No section: none)
+  for (const [lo, hi] of sectionHeightSpans()) if (s > lo - 20 && s < hi + 5) return false;
   return true;
 }
 
