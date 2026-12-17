@@ -1,5 +1,6 @@
 // What the world is outside a section's zone (and what the base world is everywhere), as hashes:
-//   node tests/sections-world.mjs <a> <b> [section.json] [--late]
+//   node tests/sections-world.mjs <a> <b> [section.json | ownerhill] [--late]
+// (`ownerhill`: the game's own built-in section, sectionload.js layOwnerHill, as main.js lays it)
 // With a section it is laid first; --late samples everything once before laying it (the order must
 // not matter). tests/sections.test.mjs compares the three (one world per process).
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ function sample(base) {
       for (const k of WRAPPED) put(L[name(k)](s));
       const x = L[name('trailX')](s);
       for (const d of [0, 0.7, -3, 9, -26, 60]) {
-        for (const k of FIELD) put(L[name(k)](x + d, s, o));
+        for (const k of FIELD) put(L[name(k)](x + d, s, k === 'groundHeight' || k === 'surfaceHeight' ? o : undefined)); // (treeDensity's and openness's third is a pump circuit edit, not an out)
         const nt = L[name('nearestTrail')](x + d, s, {});
         put(L[name('dirtDistance')](x + d, s, nt));
         put(nt.s);
@@ -83,6 +84,7 @@ function lists() {
 let before = null;
 if (late) before = { outside: sample(false), base: sample(true), lists: lists() };
 let report = null;
-if (file) report = L.setSection(fs.readFileSync(file, 'utf8'));
+if (file === 'ownerhill') report = (await import('../src/sectionload.js')).layOwnerHill();
+else if (file) report = L.setSection(fs.readFileSync(file, 'utf8'));
 const res = { outside: sample(false), base: sample(true), lists: lists(), before, applied: report ? report.applied : null, names: LISTS.length };
 console.log(JSON.stringify(res));

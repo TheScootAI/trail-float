@@ -7,7 +7,7 @@
 // storage and the fetch are handed in (tests/sections.test.mjs).
 import { SECTION_DRAFT_KEY, parseSection, hillEditsOf } from './world/sections.js';
 import { sectionRidable } from './world/sectioncheck.js';
-import { trailAhead, setGrandHillEdits } from './world/land.js';
+import { trailAhead, setGrandHillEdits, setSection } from './world/land.js';
 import { LEAD, clearBefore } from './checkpoints.js';
 
 /** The text of the document `param` names, or throws an Error that says what was not there. */
@@ -73,3 +73,22 @@ export async function loadSection(param, { storage = globalThis.localStorage, fe
     warnings,
   };
 }
+
+// The owner's hill (2026-12-17: "i want to add this hill here like this", with an editor section; docs/features/owner-hill.md).
+// The game's own built-in section, laid on every ordinary ride (main.js) the way ?section= lays one: the land.js
+// "Sections" overlay, so the base world and every picker are untouched and nothing outside the zone moves. Only the
+// document's height point is here: its two world edits (every pump circuit, grand hill 13) were the world's own numbers.
+// The owner's file as sent: tests/fixtures/section-owner-hill-1809.json. ?ownerhill=0 rides without it; a ?section= ride,
+// the tutorial's field and the Sidewinder course never get it (one section at a time: land.js setSection).
+export const OWNER_HILL = Object.freeze({
+  format: 'trailfloat-section',
+  version: 0,
+  name: 'The owner\'s hill',
+  author: '',
+  zone: { a: 1700, b: 1900 },
+  features: [],
+  height: [{ id: 'h1', s: 1809.5, dy: 11.75, span: 30 }],
+});
+
+/** Lay the owner's hill (OWNER_HILL) over the world, before anything samples it: setSection's report (`builtin` set). */
+export const layOwnerHill = () => setSection(OWNER_HILL, { builtin: true });

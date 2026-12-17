@@ -104,3 +104,6 @@ Then "The hikers are a bit too quiet now, bump up their chances of saying someth
 
 ## Grass, halved again (2026-12-17)
 The owner: "it feels like you can really cut down the number of these grass objects by 50% and have the same effect but increase frame rate with less objects to render.  I don't mean in this one spot I mean over the entire map."
+
+## The owner's hill (2026-12-17)
+The owner, sending an editor section (`tests/fixtures/section-owner-hill-1809.json`): "i want to add this hill here like this". Laid on every ordinary ride as the game's own built-in section (`sectionload.js` `OWNER_HILL`, `?ownerhill=0` without it): `docs/features/owner-hill.md`.

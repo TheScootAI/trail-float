@@ -6365,6 +6365,8 @@ export function baseWorld(fn) {
 }
 /** The active section's report (setSection's), or null. */
 export const getSection = () => (SEC ? SEC.report : null);
+/** The section an editor test ride laid (?section=), or null: never the game's own built-in one (sectionload.js OWNER_HILL), which is part of the trail, so records and trips go on as with none. */
+export const editorSection = () => (SEC !== null && SEC.report !== null && !SEC.report.builtin ? SEC.report : null);
 const NONE = Object.freeze([]);
 /** The active section's own timber (skillplan.js records: a seesaw, a balance beam, a log ride), in order; none with no section, and none while a picker looks at the base world (baseWorld). */
 // (and the tutorial's playground's, when its field is laid: land.js "The tutorial field"; a section and the field are never both laid)
@@ -6957,8 +6959,10 @@ function secTreadTaken(things, s) {
  * is put is dropped, each with its reason, and the rest is laid. The base world is never changed, so
  * this may be called at any time as far as this file goes; whoever keeps what it sampled (the terrain,
  * the forest, physics.js's bends) must start afresh, which is why the game reloads the page for a section.
+ * `builtin`: the game's own section (sectionload.js OWNER_HILL, laid on every ordinary ride): its report says so, and
+ * editorSection() does not count it.
  */
-export function setSection(input) {
+export function setSection(input, { builtin = false } = {}) {
   SEC = null;
   if (input === null || input === undefined) return null;
   const doc = parseSection(input);
@@ -7320,7 +7324,7 @@ export function setSection(input) {
     SEC = null;
     throw e;
   }
-  S.report = { doc, name: doc.name, author: doc.author, zone: { a, b }, applied: { curve: S.curve.length, height: S.height.length, terrain: S.mounds.length, features: built.length - world.length, ...(world.length ? { world: world.length } : {}) }, built, dropped, world };
+  S.report = { doc, name: doc.name, author: doc.author, zone: { a, b }, applied: { curve: S.curve.length, height: S.height.length, terrain: S.mounds.length, features: built.length - world.length, ...(world.length ? { world: world.length } : {}) }, built, dropped, world, ...(builtin ? { builtin: true } : {}) };
   return S.report;
 }
 
