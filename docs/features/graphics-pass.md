@@ -713,3 +713,13 @@ high  844x390  1.06M tris  155 calls
 ```
 
 Frames per real second, the slowest frame gap in that half second, `30 Hz pace` when every gap is a steady ~33 ms (the browser or iOS Low Power Mode caps rAF at 30 Hz: the number is then honest), and `N cb/M drawn` if callbacks and drawn frames differ. A gap over 1 s (hidden tab) restarts the window. `tests/fpsmeter.test.mjs`, `tests/hud.test.mjs`. The older example `60 fps  low  844x390 ...` above is the old one-line format.
+
+## Half the grass again (2026-12-17)
+
+The owner, with a screenshot of a grassy slope beside the trail: "it feels like you can really cut down the number of these grass objects by 50% and have the same effect but increase frame rate with less objects to render.  I don't mean in this one spot I mean over the entire map."
+
+`GRASS_NEAR` 0.5: beside the trail (within `GRASS_THIN[0]`) half the grass objects are kept now, not all; far out `grassKeep`
+is 0.25 (High, Medium, Ultra; Low 0.35), the ramp between as before. `GRASS_GROW` 0.6 -> 0.45 so the kept clumps grow less
+wide (at 0.25 they are 1.9 x 1.3). Rocks, logs and colliders do not move (the hash decides after every draw, as in
+"Half the grass"). Switches: `?grass=1&grassnear=1` the amount before this change; `?grassnear=<share>` the near share.
+Not measured here (no GPU): the frame-rate gain; the screenshot (software GL) shows the field thinner and covered.

@@ -101,3 +101,6 @@ Then: "The race a little to hard now. ... Also the light is great. I think it ne
 
 ## Moved: Trail traffic (from CLAUDE.md, verbatim)
 Then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (`PASSER_SPEAK_CHANCE`, `FIRST_KINDS`). Rangers, Karens always ("The rangers should always speak"; `SHOUT_WAIT`).
+
+## Grass, halved again (2026-12-17)
+The owner: "it feels like you can really cut down the number of these grass objects by 50% and have the same effect but increase frame rate with less objects to render.  I don't mean in this one spot I mean over the entire map."

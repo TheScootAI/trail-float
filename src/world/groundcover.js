@@ -42,8 +42,12 @@ const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that quality
 // is 1.52 x 1.15 wide and tall, and the far field keeps 0.87 of its card area. ?grassthin=2.2,7 and
 // ?grassgrow=0.6,0.2 try other numbers.
 const GRASS_THIN = [2.2, 7];
+// Halved again (the owner, 2026-12-17: "it feels like you can really cut down the number of these grass objects by 50% and have the
+// same effect but increase frame rate with less objects to render.  I don't mean in this one spot I mean over the entire map."):
+// beside the trail only GRASS_NEAR of them are kept now too (it was all), far out quality.grassKeep (0.25, it was 0.5). ?grassnear=1 the old near.
+const GRASS_NEAR = 0.5;
 const FIELD_GRASS = 0.45; // the tutorial's field: its grass this tall of the meadow's (short, so the rocks and the floor read)
-const GRASS_GROW = 0.6;
+const GRASS_GROW = 0.45;
 const GRASS_GROW_H = 0.2;
 const _nt = { s: 0, d: 0 };
 const _pm = new THREE.Matrix4();
@@ -883,6 +887,7 @@ export class GroundCover {
     // passes close is what gives the sense of speed (docs/features/speed-feel.md).
     const bias = this.q.vergeBias || 0;
     const keep = this.keep;
+    const near = Math.max(keep, this.q.grassNear ?? GRASS_NEAR); // the share kept beside the trail (never under the far share)
     const thinNear = this.q.grassThin || GRASS_THIN;
     const [gw, gh] = this.q.grassGrow || [GRASS_GROW, GRASS_GROW_H];
     let thinned = false; // the last clear(.., thin) dropped its plant (GRASS_THIN)
@@ -921,8 +926,8 @@ export class GroundCover {
       if (inBrush(x, z)) return null; // nor in a brush run's field: the bushes are all there is (forest.js), no double planting
       if (rockDistance(x, z) < 0.25) return null; // nor inside a boulder (slowplan.js)
       if (sceneClear(x, z) < 1 && (!thin || sceneBare(x, z))) return null; // nor a prop in a side trail's destination clearing (destplan.js), nor a plant in a bare yard
-      if (thin && keep < 1) {
-        const k = 1 - (1 - keep) * smoothstep(thinNear[0], thinNear[1], dd);
+      if (thin && (keep < 1 || near < 1)) {
+        const k = near - (near - keep) * smoothstep(thinNear[0], thinNear[1], dd);
         if (hash2i(Math.floor(x * 29), Math.floor(z * 29), 3301) / 4294967296 >= k) {
           thinned = true;
           return v.set(x, 0, z);
