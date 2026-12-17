@@ -9,7 +9,7 @@
 // long bridges, the Sidewinder from its top to its bottom). Nothing here samples the ground. The
 // pickers are asked only about a few hundred metres just ahead of the player (where the world has
 // already built them), never from the start of the trail: a cold scan costs up to half a second.
-import { PLACE_PERIOD, getCourse, getSection, slotType, trailFlows, trailGrandHills, trailLength, trailLongBridges, trailLongSteeps, trailPlaces, trailRutSections } from './world/land.js';
+import { PLACE_PERIOD, getCourse, editorSection, slotType, trailFlows, trailGrandHills, trailLength, trailLongBridges, trailLongSteeps, trailPlaces, trailRutSections } from './world/land.js';
 import { trailBoulders, trailSplits } from './world/slowplan.js';
 import { trailBurns } from './world/burnplan.js';
 import { trailTrips } from './world/tripplan.js';
@@ -263,7 +263,7 @@ export class SegmentTimer {
     const time = Math.round(t * 1000) / 1000; // (to the millisecond: no 4.999999 in the records)
     const len = this.length(seg);
     if (odo - r.odo0 < CUT_SHARE * len - CUT_SLACK) return { seg, time, void: 'cut' };
-    if (getSection()) return { seg, time, prev: null }; // (an editor section reshapes the trail: timed, never a record, the real ones left alone)
+    if (editorSection()) return { seg, time, prev: null }; // (an editor section reshapes the trail: timed, never a record, the real ones left alone; the built-in hill, sectionload.js OWNER_HILL, is trail and keeps its records)
     let rec = this.records[seg.key];
     if (rec && Math.abs(rec.len - len) > Math.max(2, len * 0.02)) rec = null; // (the world changed under it: a different stretch now)
     const prev = rec ? rec.best : null;

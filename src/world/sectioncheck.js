@@ -154,12 +154,13 @@ function pumpReasons(w) {
  */
 export function sectionRidable(doc, { keep = false } = {}) {
   const before = getSection() ? getSection().doc : null;
+  const builtin = !!(getSection() && getSection().builtin); // (the game's own built-in section, sectionload.js OWNER_HILL, goes back as built-in)
   const reasons = [];
   let report = null;
   try {
     report = setSection(doc);
   } catch (e) {
-    setSection(before);
+    setSection(before, { builtin });
     return { ok: false, reasons: [{ severity: 'error', rule: 'invalid', s: null, message: e.message }], report: null, stats: null };
   }
   const stats = { tightest: Infinity, steepest: 0, step: 0, slant: 0, narrow: 1, tilt: 0 };
@@ -217,7 +218,7 @@ export function sectionRidable(doc, { keep = false } = {}) {
     for (const r of worldReasons(report)) reasons.push(r);
     for (const d of report.dropped) reasons.push({ severity: 'warn', rule: 'dropped', s: d.s, id: d.id, message: `${d.kind} ${d.id} at ${Math.round(d.s)} was left out: ${d.reason}` });
   } finally {
-    if (!keep) setSection(before);
+    if (!keep) setSection(before, { builtin });
   }
   return { ok: !reasons.some((r) => r.severity === 'error'), reasons, report, stats };
 }

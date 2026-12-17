@@ -30,7 +30,7 @@
 //   * Never in the tutorial's field or with an editor section laid (asked at query time: the cached layout is the
 //     base world's), nor with ?trip=0 (setTripDebug: the pictures only; the place stays, open meadow).
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { placeAt, PLACE_PERIOD, MUSH_FIELD_SLOT, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX, tutorialField, getSection } from './land.js';
+import { placeAt, PLACE_PERIOD, MUSH_FIELD_SLOT, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX, tutorialField, editorSection } from './land.js';
 import { burnAt } from './burnplan.js';
 import { hash2i, makeNoise2D, makeRng, smoothstep } from '../util.js';
 
@@ -139,7 +139,7 @@ function groupAt(k) {
 }
 
 /** Is there any trip on this page? Not in the tutorial's field, not with an editor section, not with ?trip=0. */
-const tripsOn = () => DEBUG !== 'off' && tutorialField() === null && getSection() === null;
+const tripsOn = () => DEBUG !== 'off' && tutorialField() === null && editorSection() === null; // (the game's own built-in section, sectionload.js OWNER_HILL, is trail: trips go on)
 
 /**
  * ?trip= (main.js, before anything samples the world): 'off' no trips at all; { at: s } the world's trips replaced by

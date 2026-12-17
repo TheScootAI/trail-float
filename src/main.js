@@ -10,7 +10,7 @@ import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSecti
 import { setTripDebug, tripZone, tripAt, trailTrips, tripState } from './world/tripplan.js';
 import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
-import { loadSection } from './sectionload.js';
+import { loadSection, layOwnerHill } from './sectionload.js';
 import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
 import { STYLE_NAME, DEFAULT_STYLE, KIT, CLEAR_LIGHT } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
@@ -161,6 +161,9 @@ const section = params.has('section') && course !== 'sidewinder' ? await loadSec
 // before anything samples the world. Without ?tutorial=1 nothing here runs and the world is the world.
 const TUTORIAL = params.get('tutorial') === '1' && course !== 'sidewinder' && !section;
 if (TUTORIAL) setTutorialField(tutorialFieldDef());
+// The owner's hill at z 1780..1840 (sectionload.js OWNER_HILL, docs/features/owner-hill.md): the game's own built-in section,
+// on every ordinary ride; not with ?section= (one section at a time), the tutorial or the Sidewinder; ?ownerhill=0 rides without.
+const ownerHill = !section && !TUTORIAL && course !== 'sidewinder' && params.get('ownerhill') !== '0' ? layOwnerHill() : null;
 // the tutorial's finish card, Redwood or Skyline (leaveTutorial): this page starts a ride at once, with that ride's own rider,
 // friends, time and control mode (tutorial.js tutorialRide; the time was read by timeofday.js already). Read once and gone:
 // rider, friends and time are never saved as picks (the control mode was saved by leaveTutorial: the player chose it).
@@ -2957,7 +2960,7 @@ async function boot() {
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
     stoke, odometer: () => odometer, findMeshes, unlocks: () => unlocks, // (stoke.js, world/finds.js: points, odometer, finds)
-    section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, destinations, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
+    section, ownerHill, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, destinations, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,
     /** the mushroom trip's kit (tripKit): built, warming, buildMs, warmMs, programs compiled by its warm-up */

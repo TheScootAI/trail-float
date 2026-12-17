@@ -479,3 +479,10 @@ Tests: `tests/hilledit.test.mjs` (harness `tests/hilledit-world.mjs`, fixture
 inspector, **Ride this hill** and **Test ride** each wrote the draft and opened `/?section=draft&z=6626`, which
 loaded with "grand hill 13 reshaped (76.9 m drop)" and no page errors; the copied text matched the sliders. Not
 verified: the feel of a reshaped hill, frame rate and the phone (no GPU).
+
+## A section made permanent: the owner's hill (2026-12-17)
+
+The owner: "i want to add this hill here like this", with a section whose only new thing was a height point (11.75 m at
+s 1809.5, span 30). It is laid on every ordinary ride as a built-in section (`sectionload.js` `OWNER_HILL`,
+`layOwnerHill`, land.js `setSection(doc, { builtin: true })`, `editorSection()`); `?section=` replaces it for that ride.
+The editor does not draw it. Details: `docs/features/owner-hill.md`.

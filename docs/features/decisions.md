@@ -110,3 +110,5 @@ The owner: "Put the setting right above the color selection section.  And we nee
 
 ## Redwood on the left stick (2026-12-17)
 The owner: "Lets try redwood being controlled all by the left stick.  Turning and speed.  Did we have it that way before?"
+## The owner's hill (2026-12-17)
+The owner, sending an editor section (`tests/fixtures/section-owner-hill-1809.json`): "i want to add this hill here like this". Laid on every ordinary ride as the game's own built-in section (`sectionload.js` `OWNER_HILL`, `?ownerhill=0` without it): `docs/features/owner-hill.md`.
