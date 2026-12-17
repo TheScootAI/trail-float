@@ -1547,7 +1547,7 @@ async function boot() {
       applyBoardStyle();
     },
   });
-  function openWorkshop() {
+  function openWorkshop(sync = false) {
     if (state !== 'menu' && state !== 'paused') return;
     workshopFrom = state;
     state = 'workshop';
@@ -1555,7 +1555,7 @@ async function boot() {
     input.takeActions();
     workshop.setTune(boardTune);
     workshop.setSens(input.steerSens);
-    workshop.open(boardStyle, riderChoice);
+    workshop.open(boardStyle, riderChoice, sync);
   }
   function closeWorkshop() {
     if (state !== 'workshop') return;
@@ -3167,7 +3167,7 @@ async function boot() {
   window.__tf.workshop = {
     ws: workshop,
     open() {
-      openWorkshop();
+      openWorkshop(true);
       workshop.render();
       return workshop.rest; // { angle, touches, gap }: the resting pose found
     },

@@ -104,3 +104,6 @@ Then "The hikers are a bit too quiet now, bump up their chances of saying someth
 
 ## Grass, halved again (2026-12-17)
 The owner: "it feels like you can really cut down the number of these grass objects by 50% and have the same effect but increase frame rate with less objects to render.  I don't mean in this one spot I mean over the entire map."
+
+## Workshop, tuning above the colours and a loading screen (2026-12-17)
+The owner: "Put the setting right above the color selection section.  And we need a loading screen for the workshop because it takes a bit to load now"

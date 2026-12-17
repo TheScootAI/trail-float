@@ -90,3 +90,11 @@ The colour grid (9 across, 20 and 18 swatches) measured 33 px a swatch at 844 x 
 | held upright (390 x 664) | full width | 7 across | 48 x 44 px |
 
 Real 44 x 44 does not fit at 292 px of height (header, two labels and four rows leave about 160 px for the rows), so there the hit area is 44 wide and 40 tall: the one exception, and still twice the old 28. Narrower landscape screens than 844 (667 x 375: cells 35 px wide) shrink the width; the height stays 44. The wider panel needed room: the Board tuning card's "Board sensitivity" label is now "Sensitivity" and its buttons 54 px minimum, so the card (left) ends at x 390, clear of the panel at 844 x 390 (393). `tests/boardstyle.test.mjs` pins the numbers. Screenshots at 844 x 390, 874 x 292, 390 x 664 and 667 x 375; touch not tried.
+
+## Tuning above the colours, and a loading veil (2026-12-17)
+
+The owner, on a portrait phone: "Put the setting right above the color selection section.  And we need a loading screen for the workshop because it takes a bit to load now".
+
+- On a tall screen (`max-aspect-ratio: 1/1`) the board tuning box (Pushback warning, Sensitivity) is moved into the panel, between the header and "Rail guards" (`placeTune` in `workshop.js`; it moves back on a wide screen, where it keeps its bottom-left corner).
+- `open()` raises a veil ("Loading the workshop…", a spinner) at once, builds the room one frame later (`_build`, so the veil is painted first) and takes the veil down after the room's first two drawn frames (the shaders compile in the first). Back works under it; a close during the load cancels the build (`_token`). `open(style, rider, true)` is the synchronous form for tests and `window.__tf.workshop.open()`.
+- Not verifiable here: how long the load really takes on a phone (no GPU).

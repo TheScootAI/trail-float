@@ -520,11 +520,18 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
   #wsBack { height: 38px; }
   #wsHint { display: none; }
 }
+/* the loading veil (open() builds the room in a later frame; the owner: "we need a loading screen for the workshop because it takes a bit to load now") */
+#wsLoading { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #120d09; color: var(--ink); font-size: 15px; letter-spacing: 0.04em; }
+#workshop.loading #wsLoading { display: flex; }
+#wsLoading i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.16); border-top-color: var(--accent); animation: wsSpin 0.8s linear infinite; }
+@keyframes wsSpin { to { transform: rotate(360deg); } }
+#wsBack { z-index: 6; }
+.wsSensRow { flex-wrap: wrap; }
 @media (max-aspect-ratio: 1/1) {
   .wsGrid { grid-template-columns: repeat(7, 1fr); }
   #wsPanel { left: 12px; right: 12px; width: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; max-height: 58%; }
   #wsHint { display: none; }
-  #wsTuneBox { left: auto; right: 12px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 52px); padding: 0 0 0 14px; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; border-radius: 22px; }
+  #wsTuneBox { position: static; padding: 6px 10px 8px; gap: 4px; background: rgba(255, 255, 255, 0.05); border-radius: 14px; backdrop-filter: none; } /* (in the panel, right above the colours: placeTune) */
   .wsTuneHead { display: none; }
 }
 `;
@@ -539,6 +546,7 @@ function buildUI() {
   el.id = 'workshop';
   el.innerHTML = `
     <div id="wsView" aria-label="Drag to look around the board"></div>
+    <div id="wsLoading" role="status"><i></i><span>Loading the workshop…</span></div>
     <button id="wsBack" aria-label="Back to the title screen">&#8249; Back</button>
     <div id="wsHint">Drag to look around · pinch or scroll to zoom</div>
     <div id="wsTuneBox" role="group" aria-label="Board tuning"><span class="wsTuneHead">Board tuning</span><div class="wsTune"><span id="wsPbLabel">Pushback warning</span><button id="wsPb" role="switch" aria-checked="true" aria-labelledby="wsPbLabel" title="The buzz and rumble as you near the nosedive. Off: silent. The board itself does not change.">On</button></div><div class="wsTune wsSensRow"><span id="wsSensLabel" title="How much the right stick steers. Normal is how it always was. Keyboard and the speed stick do not change.">Sensitivity</span><div id="wsSens" role="radiogroup" aria-labelledby="wsSensLabel">${SENS_HTML}</div></div></div>
@@ -576,6 +584,7 @@ export class Workshop {
     this.zoom = 1; // times the standing-back distance (ZOOM_MIN .. 1): pinch or scroll
     this.buildMs = {}; // what each stage of building the scene took (ms): shop, board, rest
     this.t = 0;
+    this.ready = false; // the room is built and has been drawn: open() builds it a frame after the loading veil is up
     this.el = buildUI();
     const $ = (id) => this.el.querySelector('#' + id);
     this.panel = $('wsPanel');
@@ -591,6 +600,16 @@ export class Workshop {
       e.currentTarget.blur();
       this.setTune({ ...this.tune, pushbackWarning: !this.tune.pushbackWarning }, true);
     });
+    // on a tall (portrait) screen the tuning sits inside the panel, right above the colours (the owner: "Put the setting right above the
+    // color selection section"); on a wide one it keeps its corner
+    this.tuneBox = $('wsTuneBox');
+    const tall = matchMedia('(max-aspect-ratio: 1/1)');
+    const placeTune = () => {
+      if (tall.matches) this.panel.insertBefore(this.tuneBox, this.panel.querySelector('.wsLabel'));
+      else this.el.insertBefore(this.tuneBox, this.panel);
+    };
+    placeTune();
+    tall.addEventListener?.('change', placeTune);
     // board sensitivity (controls.js STEER_STEPS): the right stick's steering response, saved by main.js through onSens
     this.sens = DEFAULT_STEER;
     this.sensBtns = Array.from(document.querySelectorAll('#wsSens button'));
@@ -713,10 +732,11 @@ export class Workshop {
     this.zoom = Math.max(ZOOM_MIN, Math.min(1, z));
   }
 
-  open(style, rider) {
-    const t0 = performance.now();
-    this._build();
-    this.buildMs.open = Math.round(performance.now() - t0);
+  /** Open the screen. The loading veil is up at once and the room is built a frame later (`sync`: now, for tests). */
+  open(style, rider, sync = false) {
+    const token = (this._token = (this._token || 0) + 1);
+    this.ready = false;
+    this.el.classList.toggle('loading', !sync); // (sync, for tests and screenshots: no veil)
     this.isOpen = true;
     this.idle = true;
     this.t = 0;
@@ -725,10 +745,23 @@ export class Workshop {
     this.zoom = 1;
     document.body.classList.add('workshop');
     this.show(style, rider);
+    const build = () => {
+      if (token !== this._token || !this.isOpen) return; // (closed meanwhile)
+      const t0 = performance.now();
+      this._build();
+      this.buildMs.open = Math.round(performance.now() - t0);
+      this.show(this.style, this.rider);
+      this.ready = true;
+      this._veil = sync ? 0 : 2; // the veil comes down after the room's first two frames are drawn (the shaders compile in the first)
+    };
+    if (sync) build();
+    else requestAnimationFrame(() => setTimeout(build, 40)); // (a frame to paint the veil before the build blocks)
   }
 
   close() {
     this.isOpen = false;
+    this.ready = false;
+    this.el.classList.remove('loading');
     document.body.classList.remove('workshop');
   }
 
@@ -812,7 +845,7 @@ export class Workshop {
   }
 
   render() {
-    if (!this.scene) return;
+    if (!this.scene || !this.ready) return;
     const r = this.renderer;
     const size = r.getSize((this._size ||= new THREE.Vector2())); // (one vector, not one a frame)
     const W = size.x || innerWidth;
@@ -841,5 +874,6 @@ export class Workshop {
     r.toneMappingExposure = 1;
     r.render(this.scene, cam);
     r.toneMappingExposure = exposure;
+    if (this._veil > 0 && --this._veil === 0) this.el.classList.remove('loading');
   }
 }
