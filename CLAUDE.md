@@ -42,6 +42,8 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 
 The owner's rule for every session and repo: "Use sub agents as much as possible and have the orchestrator pick the appropriate model for the job. Architecture and creative tasks use fable, but simple adjustments to existing logic use sonnet and different levels in between." Run independent jobs in parallel; pick each one's `model`: `fable` architecture, design, creative work; `opus` implementation, refactors, careful review, hard debugging, judgment reviews (`fable` when `opus` did not settle it); `sonnet` fixes, tuning, tests, docs, publishing; `haiku` lookups, running a command and reporting its output. Brief each fully; decisions and the final report stay here.
 
+A helper starts from nothing: it loads this file and the docs again, and you read its report. So do a job of a few reads or one small edit here, and give one job to one helper, not several.
+
 ## Commands
 
 `node tools/testsum.mjs [pattern]`: failing tests, first errors (log saved); never raw `npm test` (about 5 minutes). Tools: `docs/measurements.md`.
