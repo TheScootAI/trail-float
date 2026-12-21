@@ -1,5 +1,9 @@
 // CPU cost of the per-frame world updates (present() in main.js), measured in the browser:
 //   node tools/cpuframe.cjs [--q high] [--z 120] [--seconds 6] [--speed 7] [--base URL] [--extra 'grass=1&thin=0'] (--extra touch=1: the iPad's Ultra)
+//                           [--draw] [--w 844 --h 390]
+// --draw also times render submission (post.render: three.js walking the scene and issuing the WebGL calls for every pass)
+// and prints the draw calls and triangles. Software GL can block inside a call while it rasterises, so take it with a small
+// viewport (--w 211 --h 98, the same aspect) and as an upper bound (docs/features/webgpu-proto.md "Baseline").
 // Rides the autopilot without drawing and, at every 60 Hz step, times each of present()'s updates
 // (the same calls in the same order) and the simulation tick (t.run of one step). Prints the mean
 // and the 95th percentile per frame in microseconds. JavaScript time only: no GPU work is in it,
@@ -19,11 +23,11 @@ async function main() {
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ args: ARGS });
   try {
-    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    const page = await browser.newPage({ viewport: { width: +opt('--w', 844), height: +opt('--h', 390) } });
     page.on('pageerror', (e) => console.log('[pageerror]', e.message));
     await page.goto(`${base}?play&frames=3&q=${opt('--q', 'high')}&time=${opt('--time', 'day')}&z=${opt('--z', '120')}${opt('--extra', '') ? '&' + opt('--extra', '') : ''}`, { waitUntil: 'load' });
     await page.waitForFunction('window.__ready === true', null, { timeout: 300000 });
-    const r = await page.evaluate(([seconds, speed]) => {
+    const r = await page.evaluate(([seconds, speed, draw]) => {
       const t = window.__tf;
       const cam = t.camera;
       const s = t.sim;
@@ -43,6 +47,7 @@ async function main() {
         traffic: () => t.traffic.update(cam),
         env: () => t.env.update(cam, 1 / 60, false),
       };
+      if (draw && t.post) parts.draw = () => (t.renderer.info.reset(), t.post.render(1 / 60, 0.5, 0)); // (every preset has the post chain)
       const times = Object.fromEntries(Object.keys(parts).map((k) => [k, []]));
       const total = [];
       // warm up (cells generated round the start), then measure
@@ -64,8 +69,9 @@ async function main() {
       };
       const out = { total: stat(total) };
       for (const k of Object.keys(times)) out[k] = stat(times[k]);
+      if (draw) out.calls = [t.renderer.info.render.calls, Math.round(t.renderer.info.render.triangles / 1000) + 'k tris'];
       return out;
-    }, [+opt('--seconds', 6), +opt('--speed', 7)]);
+    }, [+opt('--seconds', 6), +opt('--speed', 7), argv.includes('--draw')]);
     console.log('microseconds per frame: mean, p95, worst');
     for (const [k, v] of Object.entries(r)) console.log(`  ${k.padEnd(11)} ${v.join(' / ')}`);
   } finally {

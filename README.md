@@ -504,6 +504,7 @@ guide lost nothing. `.claude/skills/` has `playtest`, `publish`, `add-scanned-as
 | `tools/docs_diff.mjs [ref]` | prove a reshuffle of `CLAUDE.md` lost no line or owner quote |
 | `tools/popmeter.cjs`, `tools/fademeter.cjs`, `tools/gpucost.cjs`, `tools/cpuframe.cjs`, `tools/cullcheck.cjs`, `tools/soundlevel.cjs`, `tools/imgdiff.mjs`, `tools/swim.cjs` | measuring (see Working on it, and `docs/measurements.md`) |
 | `tools/make-artifact.mjs`, `tools/sw-manifest.mjs`, `tools/make_icons.mjs` | the artifact build, the service worker's file list, the home-screen icons |
+| `proto/webgpu/` (`/proto/webgpu/` on the dev server, `npm run build:proto`, `node proto/webgpu/headless.cjs`) | the WebGPU grass prototype, not part of the game: the game's grass culled on the CPU as today or by a compute shader with an indirect draw (`docs/features/webgpu-proto.md`) |
 | `tools/blender_server.py` | run inside Blender by `blender_up.sh`: the MCP add-on's socket server |
 
 `.claude/settings.json` registers two hooks: one installs dependencies when a cloud session starts,

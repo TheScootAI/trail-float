@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>WebGPU grass test</title>
+    <style>
+      :root { --bg: #0d1410; --ink: #eef3ea; --dim: #a9b8a4; --acc: #f2b84b; --panel: rgba(12, 18, 14, 0.82); }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      #ui { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); max-width: min(440px, calc(100vw - 20px)); background: var(--panel); border-radius: 10px; padding: 10px 12px; }
+      #ui h1 { margin: 0 0 4px; font-size: 14px; }
+      #ui p { margin: 0 0 8px; color: var(--dim); font-size: 12px; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+      button { font: inherit; color: var(--ink); background: #24332a; border: 1px solid #3c5143; border-radius: 7px; padding: 7px 10px; min-height: 36px; cursor: pointer; }
+      button.sel { background: var(--acc); color: #1d1606; border-color: var(--acc); font-weight: 600; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      #stats { font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre; margin: 0; }
+      #ui.min p, #ui.min .row.more { display: none; }
+      @media (max-height: 430px) { #ui p { display: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="ui">
+      <h1>WebGPU grass test <button id="hide" style="min-height: 0; padding: 1px 7px; float: right">–</button></h1>
+      <p>The game's own grass (High, the meadow at z 350 to 650) ridden by a chase camera. <b>A</b>: the game's way today, the CPU
+        culls 12 m cells and copies the visible blades into the instance buffer when the camera has moved. <b>B</b>: every blade
+        in a GPU buffer, a compute shader culls each one every frame and writes the draw count itself (an indirect draw). Read
+        the CPU ms and GPU ms of each. Both run on WebGPU: this compares the culling, not WebGL against WebGPU.</p>
+      <div class="row" id="modes"><button data-mode="A">A: CPU cells (game)</button><button data-mode="B">B: GPU compute</button></div>
+      <div class="row more" id="counts"><button data-count="game">Game (High)</button><button data-count="100000">100k</button><button data-count="500000">500k</button><button data-count="1000000">1M</button></div>
+      <div class="row more"><button id="move">Pause ride</button></div>
+      <pre id="stats">loading…</pre>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
