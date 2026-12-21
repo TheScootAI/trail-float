@@ -1,7 +1,7 @@
 # Trail Float
 
 A third-person onewheel ride on endless singletrack through a procedurally grown forest.
-three.js r187 + Vite, plain ES modules, no game engine and no physics library.
+three.js r188 + Vite, plain ES modules, no game engine and no physics library.
 `README.md` has the player-facing overview; this file is for whoever changes the code.
 
 **Keep this file and `README.md` current**: a change that adds a module, tool, control or gotcha updates both; a new module, test or tool goes in the Layout tree (`tests/docs.test.mjs`).

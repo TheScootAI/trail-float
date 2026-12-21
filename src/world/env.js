@@ -272,6 +272,17 @@ export function installShaderPatches(quality, opts = {}) {
   );
   if (before === C.lights_fragment_begin) console.warn('shadow fade patch did not apply (three.js chunk changed?)');
 
+  // three r188 made ambient and hemisphere lights reflect as specular on every Standard material
+  // (getIndirectLightRadiance), on top of the sky's environment map, which already reflects that same sky:
+  // shade went grey-blue and washed out (docs/threejs.md). Keep r187's light: only the environment map reflects.
+  const ind = C.lights_fragment_begin;
+  const indAt = ind.indexOf('#if defined( RE_IndirectSpecular )');
+  if (indAt < 0 || !ind.includes('getIndirectLightRadiance(') || !C.lights_pars_begin.includes('vec3 getIndirectLightRadiance(')) {
+    console.warn('indirect light radiance patch did not apply (three.js chunk changed?)');
+  } else {
+    C.lights_fragment_begin = ind.slice(0, indAt) + '#define getIndirectLightRadiance( v, n, r ) vec3( 0.0 )\n' + ind.slice(indAt) + '\n#undef getIndirectLightRadiance\n';
+  }
+
   // The board's headlight (docs/features/headlight.md): three shades every spot light on every lit
   // pixel, even where it adds nothing. Outside its cone and reach, and when it is off (intensity 0: the
   // title screen, the adapt ladder's first rung), getSpotLightInfo says so (`visible` false), and the

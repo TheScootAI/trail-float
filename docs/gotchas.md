@@ -168,7 +168,7 @@ measure, set `info.autoReset = false`, render, read, then render again with
 ## The three.js documentation (moved from CLAUDE.md)
 
 threejs.org is not reachable from the cloud environment: read the JSDoc in `node_modules/three/src` and
-`examples/jsm` (exactly our version). The findings of a review of r187 (shadows, InstancedMesh and
+`examples/jsm` (exactly our version). The findings of a review of r187 and r188 (shadows, InstancedMesh and
 BatchedMesh, `compileAsync`, Standard vs Lambert cost, `alphaToCoverage`, bloom, KTX2, why WebGPU would
 be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instancing or materials.
 

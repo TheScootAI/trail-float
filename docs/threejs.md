@@ -1,4 +1,4 @@
-# three.js r187: what the documentation says that matters here
+# three.js r188: what the documentation says that matters here
 
 Moved out of `CLAUDE.md`. threejs.org is not reachable from the cloud environment. The API docs are generated from
 the JSDoc in `node_modules/three/src` and `examples/jsm` (exactly our version: read those),
@@ -20,9 +20,11 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
 - **Programs are keyed on the bound render target.** `renderer.compileAsync(scene, camera)`
   only prevents first-use hitches if the scene target is bound when it is called, and it
   does not cover shadow depth materials.
-- **MeshStandardMaterial without an environment map** still pays a `dfgLUT` fetch,
-  multiscatter and indirect specular per fragment; Lambert's direct term is one dot
-  product. Foliage and cards are already Lambert; terrain, bark and solid props are Standard.
+- **MeshStandardMaterial** pays a `dfgLUT` fetch, multiscatter and indirect specular per
+  fragment; Lambert's direct term is one dot product. Foliage and cards are already Lambert;
+  terrain, bark and solid props are Standard. The main scene has an environment map (the
+  sky, `env.js`) as well as the HemisphereLight; since r188 the ambient / hemisphere lights
+  would reflect too, which `installShaderPatches()` turns off (see the r188 section).
 - **`alphaToCoverage`** works on a multisampled `WebGLRenderTarget` (not only the canvas)
   and smooths `alphaTest` edges; changing it needs `material.needsUpdate`. On for tree
   leaves on presets with MSAA (smoother silhouettes); tried on grass cards and dropped,
@@ -35,6 +37,40 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   ground textures; needs an encoder in the asset pipeline. Not done.
 - **WebGPURenderer** ignores `onBeforeCompile` and `ShaderChunk` edits: moving this project
   is a rewrite of every shader patch in TSL, not a switch.
+
+## The r188 upgrade (2026-12-21)
+
+Reviewed: a diff of the npm packages 0.187.0 and 0.188.0 (`src/` and the `examples/jsm` files
+we import: GLTFLoader, BufferGeometryUtils, UnrealBloomPass, Pass, RoomEnvironment,
+OrbitControls) and the wiki's Migration Guide, "187 → 188". What touched this game:
+
+- **Ambient and hemisphere lights reflect on Standard materials** (#35580: `lights_pars_begin`
+  `getIndirectLightRadiance`, used by `lights_fragment_begin`). With our sky environment map
+  plus the HemisphereLight the fill was reflected twice: shade went grey-blue and washed out
+  (trailhead luma 62.5 to 68.4, sunset 58.4 to 64.0, half the pixels changed). The guide says
+  "consider lowering its `intensity`", but that also dims the hemisphere's diffuse fill, so
+  `installShaderPatches()` instead wraps the `RE_IndirectSpecular` block of
+  `lights_fragment_begin` in `#define getIndirectLightRadiance( v, n, r ) vec3( 0.0 )` ...
+  `#undef`: only the environment map reflects, as in r187 (and it saves that lookup's
+  `dFdx` / `dFdy` and two `sqrt` per Standard pixel). Shots after: within 0.4 mean, about 1%
+  of pixels, the rest is the new multiscatter (`radiance * ( single + multi )`). It also
+  covers the forest's bake scene (`forest.js`, an AmbientLight), as ShaderChunk is global.
+- **`iblIrradiance` is gone**, environment irradiance goes to `irradiance` and
+  `RE_IndirectSpecular()` lost its `irradiance` argument (#35570). No patch of ours used
+  either (`skin.js` appends after `lights_fragment_end`, still fine).
+- **Multi-bounce AO** (#35586): only with an `aoMap`; no material or `.glb` of ours has one.
+  Never raise `aoMapIntensity` above 1.
+- **`LightProbe` no longer lights** (#35615), `Object3D.DEFAULT_MATRIX_*` deprecated, many
+  examples removed (SSR, Water2, TAA, GammaCorrectionShader, SSAO / GTAO / SAO passes, ...):
+  none used here. `Float16BufferAttribute` needs `Float16Array`: not used.
+- Other shader text: shadow-map, dfg and LTC fetches are `textureLod(..., 0.0)` now; the
+  shadow line our fade patch replaces did not change.
+- `setPixelRatio` returns early on an unchanged ratio; viewport and scissor round instead of
+  floor (a 1 px edge at a fractional ratio). `mergeVertices` was rewritten (same result
+  for our uses). Unchanged: `Timer`, the shadow map code (`PCFShadowMap` rule stands).
+- `tests/original-shader.test.mjs` now also fails if any patch target is missing from
+  three's text (env.js warnings, the headlight patch, trees.js's leaf regex, and every
+  `replace('#include <x>'` in `src/`). Its hash moved only by the 13 chunks three changed.
 
 ## renderer.info (moved from CLAUDE.md "Verifying changes")
 

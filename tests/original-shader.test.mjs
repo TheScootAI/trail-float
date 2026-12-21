@@ -17,9 +17,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-const ORIGINAL = 'd2e3b8aea043785b8467358a4e3456b7bfb9c81b084d37ba666e45ea18456336';
+const ORIGINAL = '4b4428ff87d8dcd333ae37753265048f013d947309cc5feeb9b9a9edb696eb2c';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
+const warnings = []; // console.warn from installShaderPatches ("... patch did not apply (three.js chunk changed?)")
 
 /** Every piece of Original's shader text: { name: text }. */
 async function pieces() {
@@ -27,7 +28,16 @@ async function pieces() {
   const { pickQuality } = await import('../src/quality.js');
   const quality = pickQuality(new URLSearchParams('q=high'), { touch: false });
   const env = await import('../src/world/env.js');
-  env.installShaderPatches(quality, { headlight: false });
+  const warn = console.warn;
+  console.warn = (...a) => {
+    warnings.push(a.join(' '));
+    warn(...a);
+  };
+  try {
+    env.installShaderPatches(quality, { headlight: false });
+  } finally {
+    console.warn = warn;
+  }
   const out = {};
   for (const [k, v] of Object.entries(THREE.ShaderChunk)) out['chunk:' + k] = v;
   for (const [k, v] of Object.entries(env)) if (typeof v === 'string') out['env:' + k] = v;
@@ -118,4 +128,47 @@ if (process.argv.includes('--dump')) {
     assert.notEqual(tripTerrainVariant(base).customProgramCacheKey(), base.customProgramCacheKey());
     assert.deepEqual(tripTerrainVariant(base).defines, base.defines);
   });
+
+  // After a three.js upgrade (CLAUDE.md: "after a three.js upgrade read the console first"): every patch finds its
+  // target in three's own text, so none silently stops matching. The ones node can run are run; the rest (trees.js,
+  // groundcover.js, ... import what node cannot load) are read from the source: each `replace('#include <x>'`
+  // names a chunk three still has, included by one of its programs.
+  test("every shader patch finds its target in three's chunks", async () => {
+    const THREE = await import('three');
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { spawnSync } = await import('node:child_process');
+    await pieces();
+    assert.deepEqual(warnings, [], 'installShaderPatches warned');
+    const C = THREE.ShaderChunk;
+    assert.match(C.lights_fragment_begin, /owFade/, 'the shadow fade patch is in');
+    assert.match(C.lights_fragment_begin, /#define getIndirectLightRadiance[^\n]*\n[\s\S]*#if defined\( RE_IndirectSpecular \)[\s\S]*\n#undef getIndirectLightRadiance\n/, "r188's ambient / hemisphere radiance is off (r187's light)");
+    assert.ok(C.normal_fragment_begin.includes('#ifdef FLAT_SHADED'), "the low-poly flat shading patch's target");
+    // the headlight's spot loop patch: its own process, installShaderPatches runs once
+    const code = `const T = await import('three'); const { pickQuality } = await import('./src/quality.js'); const env = await import('./src/world/env.js');
+      const w = []; console.warn = (...a) => w.push(a.join(' ')); env.installShaderPatches(pickQuality(new URLSearchParams('q=high'), { touch: false }), { headlight: true });
+      console.log(JSON.stringify({ w, spot: T.ShaderChunk.lights_fragment_begin.includes('if ( directLight.visible ) RE_Direct( directLight,') }));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: join(import.meta.dirname, '..'), encoding: 'utf8' });
+    const out = JSON.parse(r.stdout.trim().split('\n').pop());
+    assert.deepEqual(out.w, [], 'installShaderPatches warned with the headlight');
+    assert.ok(out.spot, 'the headlight spot patch is in');
+    // trees.js's leaf lighting: its regex against three's Lambert chunk
+    const trees = readFileSync(join(import.meta.dirname, '../src/world/trees.js'), 'utf8');
+    const m = trees.match(/lights_lambert_pars_fragment\)\.replace\(\s*\/(.+)\/,\s*\n/);
+    assert.ok(m, "trees.js's leaf lighting regex");
+    assert.match(C.lights_lambert_pars_fragment, new RegExp(m[1]), "the leaf lighting patch's target");
+    // every '#include <x>' a patch replaces
+    const lib = Object.values(THREE.ShaderLib).map((s) => s.vertexShader + s.fragmentShader).join('\n');
+    const files = readdirSync(join(import.meta.dirname, '../src'), { recursive: true }).filter((f) => f.endsWith('.js'));
+    const seen = new Set();
+    for (const f of files) {
+      for (const [, name] of readFileSync(join(import.meta.dirname, '../src', f), 'utf8').matchAll(/\.replace\(\s*['"`]#include <(\w+)>/g)) {
+        seen.add(name);
+        assert.ok(typeof C[name] === 'string', `${f}: chunk <${name}> is gone from three`);
+        assert.ok(lib.includes(`#include <${name}>`), `${f}: no three program includes <${name}>`);
+      }
+    }
+    assert.ok(seen.size >= 15, `found the patches (${[...seen].join(', ')})`);
+  });
 }
+
