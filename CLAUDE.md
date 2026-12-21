@@ -40,7 +40,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 
 ## Working with subagents
 
-The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, pick each one's `model`: `fable` design, hard debugging, judgment reviews; `opus` implementation, refactors, careful review; `sonnet` fixes, tuning, tests, docs, publishing; `haiku` lookups. Brief each fully; decisions and the final report stay here.
+The owner's rule for every session and repo: "Use sub agents as much as possible and have the orchestrator pick the appropriate model for the job. Architecture and creative tasks use fable, but simple adjustments to existing logic use sonnet and different levels in between." Run independent jobs in parallel; pick each one's `model`: `fable` architecture, design, creative work; `opus` implementation, refactors, careful review, hard debugging, judgment reviews (`fable` when `opus` did not settle it); `sonnet` fixes, tuning, tests, docs, publishing; `haiku` lookups, running a command and reporting its output. Brief each fully; decisions and the final report stay here.
 
 ## Commands
 
