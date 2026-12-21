@@ -13,7 +13,9 @@ case "$f" in
   *) exit 0 ;;
 esac
 
-cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+# Test the checkout the edited file is in (a git worktree has its own tests), not the session's project folder.
+root=$(git -C "$(dirname "$f")" rev-parse --show-toplevel 2>/dev/null) || root="${CLAUDE_PROJECT_DIR:-.}"
+cd "$root" || exit 0
 
 if ! out=$(node --check "$f" 2>&1); then
   echo "Syntax error in $f:" >&2
@@ -45,7 +47,7 @@ case "${f##*/}" in
   tutorial.js) T="tutorial" ;;
   util.js) T="physics world" ;;
   *.test.mjs) T="${f##*/}"; T="${T%.test.mjs}" ;;
-  *) T="" ;;
+  *) T="${f##*/}"; T="${T%.*}" ;; # any other module: its same-named test, if there is one
 esac
 if [ -n "$T" ] && [ -d node_modules ]; then
   files=()

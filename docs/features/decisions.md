@@ -112,3 +112,6 @@ The owner: "Put the setting right above the color selection section.  And we nee
 The owner: "Lets try redwood being controlled all by the left stick.  Turning and speed.  Did we have it that way before?"
 ## The owner's hill (2026-12-17)
 The owner, sending an editor section (`tests/fixtures/section-owner-hill-1809.json`): "i want to add this hill here like this". Laid on every ordinary ride as the game's own built-in section (`sectionload.js` `OWNER_HILL`, `?ownerhill=0` without it): `docs/features/owner-hill.md`.
+
+## Moved from CLAUDE.md (2026-12-21, verbatim): superseded by one-stick Redwood
+- **Redwood (Easy) steers from anywhere on the touch screen** ("When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).

@@ -227,7 +227,7 @@ board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bu
 
 ### Verifying changes (read this before claiming something works)
 
-1. `npm test`: the headless core and the stick mapping; read it with `node tools/testsum.mjs`. It cannot see anything visual.
+1. `node tools/testsum.mjs <patterns for what you changed>`: the headless tests (the full suite only when the owner asks). They cannot see anything visual.
 2. Anything visual needs a screenshot you actually look at. No GPU here (SwiftShader, under 1 fps), so
    - always add `?frames=3` (the render loop stops after N frames) and drive the game
      through `window.__tf` (see `playtest`);
