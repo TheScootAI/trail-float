@@ -2552,7 +2552,9 @@ async function boot() {
   }
   gl.restore = restoreGraphics;
 
+  let worldMs = 0; // (the FPS readout's CPU split: present()'s world updates this frame, timed only while it is on)
   function present(dt, sync = false) {
+    const w0 = hud.showFps ? performance.now() : 0;
     tripKit(camera.position.z, sync);
     env.tripLook(forest.alt && cover.tripTurn ? tripAt(camera.position.z) : 0); // (the sky, haze and light: by where the camera is, once the kit is shown)
     terrain.update(camera.position.x, camera.position.z, sync);
@@ -2572,6 +2574,7 @@ async function boot() {
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
+    if (w0) worldMs += performance.now() - w0;
     if (headlight) {
       // (eased over about a fifth of a second, so a fall or a respawn does not switch it like a lamp; a sync frame snaps)
       if (adaptive.level.shed > 0) headlightShed = true;
@@ -2911,6 +2914,9 @@ async function boot() {
   const maxFrames = +(params.get('frames') || 0); // test hook: stop the loop after N frames
   function frame(time) {
     hud.fpsMeter.frame(time); // (the readout counts raw rAF timestamps, not the clamped dt below)
+    const prof = hud.showFps; // (the CPU split: performance.now() only while the readout is on)
+    const c0 = prof ? performance.now() : 0;
+    worldMs = 0;
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
     if (gl.down) {
@@ -2932,11 +2938,13 @@ async function boot() {
       update(dt);
     }
     padFrame(dt);
+    const c1 = prof ? performance.now() : 0;
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     if (gl.down) {
       // (a lost context, or one not refilled yet: restoreGraphics draws nothing until it is)
     } else if (state === 'workshop') workshop.render();
     else render(dt);
+    if (prof) hud.cpuMeter.frame(time, worldMs, c1 - c0 - worldMs, performance.now() - c1);
     if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
     if (!maxFrames && state === 'riding') {
       // still slow with nothing left to shed: say so once (adapt.js LowFps; ?lowfps=1 shows it at once)

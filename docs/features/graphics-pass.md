@@ -712,7 +712,7 @@ The owner: "The fos always says 30 when i turn it on in the game.  And it is not
 high  844x390  1.06M tris  155 calls
 ```
 
-Frames per real second, the slowest frame gap in that half second, `30 Hz pace` when every gap is a steady ~33 ms (the browser or iOS Low Power Mode caps rAF at 30 Hz: the number is then honest), and `N cb/M drawn` if callbacks and drawn frames differ. A gap over 1 s (hidden tab) restarts the window. `tests/fpsmeter.test.mjs`, `tests/hud.test.mjs`. The older example `60 fps  low  844x390 ...` above is the old one-line format.
+Frames per real second, the slowest frame gap in that half second, `30 Hz pace` when every gap is a steady ~33 ms (the browser or iOS Low Power Mode caps rAF at 30 Hz: the number is then honest), and `N cb/M drawn` if callbacks and drawn frames differ. A gap over 1 s (hidden tab) restarts the window. `tests/fpsmeter.test.mjs`, `tests/hud.test.mjs`. Since 2026-12-21 two more lines under the fps give the CPU ms per frame (world / game / draw) and a CPU-bound or GPU-bound verdict: `webgpu-proto.md` "How to read it". The older example `60 fps  low  844x390 ...` above is the old one-line format.
 
 ## Half the grass again (2026-12-17)
 

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hud } from '../src/hud.js';
-import { FpsMeter } from '../src/fpsmeter.js';
+import { FpsMeter, CpuMeter, cpuVerdict } from '../src/fpsmeter.js';
 
 /** A Hud with only what the readout touches (no DOM). */
 function readout() {
@@ -12,6 +12,7 @@ function readout() {
   h.el = { fps: { textContent: '', style: { display: 'none' } } };
   h.showFps = false;
   h.fpsMeter = new FpsMeter();
+  h.cpuMeter = new CpuMeter();
   return h;
 }
 const fpsOf = (h) => +h.el.fps.textContent.split(' ')[0];
@@ -44,6 +45,55 @@ test('the FPS readout: raw rAF frames, honest at 60 and at 30; turning it on sta
   h.toggleFps();
   h.toggleFps();
   assert.equal(h.fpsMeter.text, '');
+});
+
+// CPU vs GPU (docs/features/webgpu-proto.md "How to read it"): the CPU ms per frame and its split under the FPS, fed by
+// main.js frame() only while the readout is on; the verdict compares the CPU ms with the frame interval.
+function cpuRun(h, t0, n, ms, world, game, draw) {
+  let t = t0;
+  for (let i = 0; i < n; i++) {
+    t += ms;
+    h.fpsMeter.frame(t);
+    h.cpuMeter.frame(t, world, game, draw);
+    h._fps(() => 'high');
+  }
+  return t;
+}
+test('the CPU line: mean ms per frame, world / game / draw, the frame interval and the verdict', () => {
+  const h = readout();
+  h.toggleFps();
+  let t = cpuRun(h, 1000, 60, 1000 / 60, 3, 2, 4);
+  const lines = h.el.fps.textContent.split('\n');
+  assert.equal(lines.length, 4, 'fps, CPU, interval, tail info');
+  assert.equal(lines[1], 'CPU 9.0 of 16.7 ms: smooth');
+  assert.equal(lines[2], 'world 3.0 game 2.0 draw 4.0');
+  assert.equal(lines[3], 'high');
+  // 24 fps with 6 ms of JavaScript: the GPU (or the browser) is the limit
+  t = cpuRun(h, t, 40, 1000 / 24, 2, 1, 3);
+  assert.match(h.el.fps.textContent, /\nCPU 6\.0 of 41\.7 ms: GPU-bound\n/);
+  // a steady 30 Hz pace (iOS Low Power Mode) with 9 ms: the cap, not the GPU
+  t = cpuRun(h, t, 40, 1000 / 30, 3, 2, 4);
+  assert.match(h.el.fps.textContent, /\nCPU 9\.0 of 33\.3 ms: 30 Hz cap\n/);
+  // 30 fps with 30 ms of JavaScript: the CPU is
+  t = cpuRun(h, t, 40, 1000 / 30, 12, 8, 10);
+  assert.match(h.el.fps.textContent, /CPU 30\.0 of 33\.3 ms: CPU-bound\nworld 12\.0 game 8\.0 draw 10\.0/);
+  for (const l of h.el.fps.textContent.split('\n').slice(1, 3)) assert.ok(l.length <= 31, `"${l}": short enough to clear the speed digits on a phone`);
+  // off and on again: a fresh count, no CPU line until a window finishes
+  h.toggleFps();
+  h.toggleFps();
+  assert.equal(h.cpuMeter.text, '');
+  run(h, t + 2000, 60, 1000 / 60);
+  assert.equal(h.el.fps.textContent.split('\n').length, 2, 'not fed (as when main.js did not time it): no CPU line');
+});
+
+test('the CPU verdict: over a 60 Hz budget is CPU-bound even at a 30 Hz snap; 10 to 16.7 ms is both; the cap only when the CPU is light', () => {
+  assert.equal(cpuVerdict(5, 1000 / 60), 'smooth');
+  assert.equal(cpuVerdict(20, 1000 / 30), 'CPU-bound', 'Safari snaps a 20 ms frame to 30 Hz: 60% of the interval, still the CPU');
+  assert.equal(cpuVerdict(20, 1000 / 30, true), 'CPU-bound', 'capped or not');
+  assert.equal(cpuVerdict(13, 1000 / 30), 'CPU and GPU');
+  assert.equal(cpuVerdict(13, 1000 / 30, true), '30 Hz cap');
+  assert.equal(cpuVerdict(6, 1000 / 30), 'GPU-bound');
+  assert.equal(cpuVerdict(32, 1000 / 24), 'CPU-bound', '0.77 of 41.7 ms');
 });
 
 // The owner (2026-12-03): "You can remove the -20 for the health in the top message when you crash.  Just put the text

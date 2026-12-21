@@ -3,7 +3,7 @@
 import { RUT_SAFE, V_PUSHBACK } from './rider/physics.js';
 import { LOW, MID } from './health.js';
 import { formatTime } from './segments.js';
-import { FpsMeter } from './fpsmeter.js';
+import { FpsMeter, CpuMeter } from './fpsmeter.js';
 
 const $ = (id) => document.getElementById(id);
 export const PTS_POP = 5; // points gained at once that pop the readout (less, the distance's point a 10 m: a small tick)
@@ -37,6 +37,7 @@ export class Hud {
     this.hintTimer = 14;
     this.showFps = false;
     this.fpsMeter = new FpsMeter(); // (fed the raw rAF timestamps by main.js frame(): fpsmeter.js)
+    this.cpuMeter = new CpuMeter(); // (CPU ms per frame, world / game / draw: fed by main.js frame() only while the readout is on)
   }
 
   progress(f, text) {
@@ -73,6 +74,7 @@ export class Hud {
   toggleFps() {
     this.showFps = !this.showFps;
     this.fpsMeter.reset(); // (a fresh count: nothing left over from the last time it was on)
+    this.cpuMeter.reset();
     this.el.fps.style.display = this.showFps ? 'block' : 'none';
   }
   /** Race mode on or off (the taunt, docs/features/taunt.md): a short RACE at the end of the TOP / BEST line while it is on. */
@@ -342,6 +344,7 @@ export class Hud {
   /** The FPS readout: the meter's last half second of raw rAF frames (fpsmeter.js) and the tail info on a second line (a short line each: the phone is 844 wide). Shown only once a window has finished. */
   _fps(info) {
     const t = this.fpsMeter.text;
-    if (t) this.el.fps.textContent = `${t}\n${info()}`;
+    const c = this.cpuMeter.text; // (two lines: the CPU ms and its split, then the frame interval and the verdict)
+    if (t) this.el.fps.textContent = `${t}\n${c ? c + '\n' : ''}${info()}`;
   }
 }
