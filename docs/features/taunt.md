@@ -302,3 +302,13 @@ From "Taunt":
 ```text
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Taunt
+(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `taunt.test`.
+Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": own pace (`RACE_PACE`).
+Then (2026-12-08): "in Race mode even with all the riders they are not keeping up.  I am going around 25-28 and staying out in front of them all.": vs Skyline, `RACE_PACE_OPEN`.
+Then (2026-12-05): "Also, when we are in Race mode no one should stop for the steeps or anything.  It is all out.": `raceSlowSpeed`.
+Then (2026-12-10): "if we are in race mode and the rider goes down, the other racers should not stop, they should just keep going": no `return`.
+Details: `taunt.md`.

@@ -39,3 +39,9 @@ Once the ladder is spent and the average stays under 32 fps for 6 s riding, a no
 ## Must not break (moved from CLAUDE.md, 2026-12-10, verbatim)
 
 Must not break: once per session; never on Low or in a fall.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Low frame rate warning
+(the owner: "can you give the player a warning that the frame rate is low and they should adjust the settings?") `adapt.js` `LowFps`, `hud.notice`, `main.js`; `tests/lowfps.test.mjs`.
+Details: `lowfps.md`.

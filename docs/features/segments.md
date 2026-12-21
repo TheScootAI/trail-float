@@ -137,3 +137,9 @@ From "Segment timing":
 ## Must not break (moved from CLAUDE.md, 2026-12-10, verbatim)
 
 Must not break: game time, the player only; a fall only costs time (`respawned`).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Segment timing
+(the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") `src/segments.js`, `src/times.js`; `segments.test`.
+Details: `segments.md`.

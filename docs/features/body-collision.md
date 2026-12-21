@@ -284,3 +284,11 @@ From "Body collision":
 (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") Over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `tests/bodycollide.test.mjs`.
 Details: `docs/features/body-collision.md`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Body collision
+(the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") Over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `bodycollide.test`.
+Then: "I was able to ride right through all these objects.   All objects like these should be collisions".
+Then: "And the collisions with other riders is better, but now a little to forgiving.  I keep running into them and nothing happens.  I also hit a rock and just bounced off.  Not all rocks, there is some condition that causes it": `pileups.md`, `body-collision.md`.
+Details: `body-collision.md`.

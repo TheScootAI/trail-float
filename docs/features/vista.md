@@ -355,3 +355,10 @@ From "Vistas":
 ```text
 (the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Vistas
+(the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest, less haze. `world/vistaplan.js`; `vista.test`.
+Long views (then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent.").
+Details: `vista.md`.

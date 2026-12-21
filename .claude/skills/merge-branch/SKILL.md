@@ -23,9 +23,9 @@ It refuses when tracked files are modified (untracked worktrees under `.claude/w
 3. `git add <files> && git commit --no-edit`, then `node tools/testsum.mjs <pattern> docs`.
 4. Tests fail after a clean merge: fix forward, or `git reset --hard ORIG_HEAD` and send the helper the failing lines.
 
-## CLAUDE.md over its 61,440-byte cap
+## CLAUDE.md over its 32,768-byte cap
 
-`tests/docs.test.mjs` fails over 61,440 bytes (`wc -c CLAUDE.md`). Move text out, never delete it:
+`tests/docs.test.mjs` fails at 32,768 bytes (`wc -c CLAUDE.md`). Move text out, never delete it:
 - prose with no owner quote: verbatim into a `## Moved from CLAUDE.md (<date>, verbatim)` block in `docs/rules.md`;
 - owner quotes: verbatim into `docs/features/decisions.md`, leaving a short entry behind;
 - a long feature write-up: `docs/features/<name>.md` (`owner-quote-docs` skill).

@@ -208,3 +208,10 @@ From "Pop-in":
 ```text
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `forest.js`, `trees.js`, `env.js` `shadowPlan`; `tests/shadowcast.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Pop-in
+(the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `forest.js`, `trees.js`, `env.js` `shadowPlan`; `shadowcast.test`.
+Then (dictated): "There are a lot of pushes that I can see drawing in and it makes me a bit nautious. they need to come in further out": `quality.js` `FAR`; `popfar.test`.
+Details: `pop-in.md`.

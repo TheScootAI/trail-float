@@ -202,3 +202,9 @@ The owner, on a TV: "The text in the top left does not scale with screen size.  
 About short side / 620: whatever the screen, the menu lays out in a viewport of 600+ short-side CSS px (`tests/hud.test.mjs` pins `w / scale >= 600`). That matters because the phone tiers (`max-height: 480px`, `340px`, `min-aspect-ratio`) read the REAL viewport, not the zoomed one, so a step must never lay the menu out in less room than the roomy (untiered) layout was made for. At scale 1 nothing changes: 390 x 664, 844 x 390 and 874 x 292 are the same pixels as before (screenshots compared). `zoom` is standard CSS now (Chrome, Safari, Firefox 126+); a browser without it shows the old small menu. In a zoomed overlay `getBoundingClientRect` and `clientWidth` are in zoomed units (the overlay fills the viewport: `clientWidth` is viewport / scale); nothing in the game reads them for these screens.
 
 Checked headless at 1920 x 1080 (launch page, Rider, Settings, Ride steps) and at the three phone sizes; touch and a real TV were not. The Workshop is its own screen and has its own sizes (`workshop.md`).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Title screen steps
+(the owner: "We need to rethink the selection process here. I am fine with it being the rider selection step, the friends selection step, the ride settings step and then Let's Ride!") `src/menuflow.js`, `index.html`, `main.js` `goStep`; `menuflow.test`.
+Details: `menu.md`.

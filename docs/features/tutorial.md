@@ -609,3 +609,15 @@ Must not break: no field = the world; no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `tutorial.md`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Learn to ride (tutorial)
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") `src/tutorial.js`; `tutorial.test`.
+Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.".
+Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial".
+Then, the bonk, nosedive, wobble and finish-card quotes: `docs/features/decisions.md` "Moved: tutorial".
+Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail".
+Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat".
+Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"). Add-to-Home-Screen hint on the launch page ("It is impossible to play in landscape in browser").
+Details: `tutorial.md`.

@@ -723,3 +723,11 @@ is 0.25 (High, Medium, Ultra; Low 0.35), the ramp between as before. `GRASS_GROW
 wide (at 0.25 they are 1.9 x 1.3). Rocks, logs and colliders do not move (the hash decides after every draw, as in
 "Half the grass"). Switches: `?grass=1&grassnear=1` the amount before this change; `?grassnear=<share>` the near share.
 Not measured here (no GPU): the frame-rate gain; the screenshot (software GL) shows the field thinner and covered.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Graphics pass
+(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
+Then: "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up": `quality.js` `TOUCH`. "I still think you could cut the amount of the number grass objects in half and it would still look good and increase performance?": `GRASS_THIN`.
+Then (2026-12-02, off the trail in a thick stretch): "I went off the trail and see all these trees close together and foliage.  This is where i think we could save triangles by thinning these areas out?  Also there are a bit too many branches that grow over the trail and block the vision.  It is good here and there but there are too many.": `forest.js` `CROWD` (`?crowd=0`), `OVERHANG` (`?overhang=0`).
+Details: `graphics-pass.md`.

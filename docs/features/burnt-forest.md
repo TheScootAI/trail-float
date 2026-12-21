@@ -198,3 +198,10 @@ From "Burnt forest":
 (the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") `world/burnplan.js`; `tests/burn.test.mjs`.
 Details: `docs/features/burnt-forest.md`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Burnt forest
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") `world/burnplan.js`; `burn.test`.
+Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
+Details: `burnt-forest.md`.

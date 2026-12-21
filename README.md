@@ -475,7 +475,7 @@ Every module has a line in `CLAUDE.md`'s Layout.
 
 ### Developer skills and scripts
 
-`CLAUDE.md` is the developer guide (the owner's decisions, rules, a short entry per feature and
+`CLAUDE.md` is the developer guide (the owner's decisions, rules and
 which doc to read for which job); `docs/features/` has each feature's full write-up and the rest of
 `docs/` the long versions, history and measurements; `docs/conventions.md` is how work is done here
 (and why), `docs/next.md` the open questions. `tools/docs_diff.mjs` checks a reshuffle of the

@@ -365,3 +365,12 @@ From "Friends":
 ```text
 Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js`, `rider/friends.js`; `tests/buddy.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Friends
+Riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js`, `rider/friends.js`; `buddy.test`.
+Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": `LEFT_BEHIND`.
+Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a friend's ceiling is 1 mph under the nosedive (`topSpeed`, `V_FAR`).
+(2026-12-05): "When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode": own random 0 to `START_DELAY_MAX` 5 s each; a taunt or fall ends it; `startdelay.test`.
+Details: `friends.md`.

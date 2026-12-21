@@ -155,3 +155,9 @@ From "Valley meadow cards":
 Flower cards: 28 Valley species, 20 to 30% the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `tests/meadowcards.test.mjs`.
 Details: `docs/features/valley-cards.md`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Valley meadow cards
+Flower cards: 28 Valley species, 20 to 30% the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `meadowcards.test`.
+Details: `valley-cards.md`.

@@ -111,3 +111,9 @@ From "Landmarks":
 ```text
 (the owner: "Some more things like a tv tower, etc as well".) `land.js` `trailLandmarks` / `landmarkAt` / `landmarkCollide`, `world/landmarks.js`; `tests/landmarks.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Landmarks
+(the owner: "Some more things like a tv tower, etc as well".) `land.js` `trailLandmarks`, `world/landmarks.js`; `landmarks.test`.
+Details: `landmarks.md`.

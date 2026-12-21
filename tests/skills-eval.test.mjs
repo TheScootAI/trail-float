@@ -51,7 +51,7 @@ test('trail-float-art: original shader and clearlight=0', () => {
 test('new skills exist', () => {
   for (const n of ['staging-compare', 'owner-quote-docs']) assert.ok(dirs.includes(n), n);
   assert.ok(text('staging-compare').includes('--mark-published'));
-  assert.ok(text('owner-quote-docs').includes('61,440'));
+  assert.ok(text('owner-quote-docs').includes('32,768'));
 });
 
 test('no skill tells a session to run the whole suite by default', () => {

@@ -142,3 +142,10 @@ turn in yourself. Random can draw them too. `sideTrailInfo` gained `dest` (the d
 ## The list (2026-12-12)
 
 The owner: "For selecting a starting point, if I click on the name it should show me a list of all the short cuts I can just scroll through and select the one I want." Tapping the name in Start at opens `#startSheet` (`index.html`, `main.js` `openStartList`): a scrolling sheet, a row per kind with a button per checkpoint (`startList(home)` in `checkpoints.js`, the first `LIST_MAX` 12 of each, found lazily), Start and Random on top; the current pick is highlighted and scrolled to. Esc, the x or a tap outside closes it. The arrows still step through the kinds and the `›|` button the next of a kind. Not checked here: the look on a phone, a controller on the sheet (it has no pad focus yet).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Start at (checkpoints)
+(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time."; "I need side trails as selectable starting points to test them."; "if I click on the name it should show me a list of all the short cuts I can just scroll through and select the one I want.") `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
+Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`), never a mushroom field ("you should never start there."). Then "Should picking the mushroom checkpoint by hand stay allowed? - Yes".
+Details: `checkpoints.md`.

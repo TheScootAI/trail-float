@@ -386,3 +386,11 @@ From "Tail drag":
 ```text
 (the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Past about 37% down; stopped on it, a fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Tail drag
+(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
+Then (2026-12-10) "when your tail is dragging you should not be able to turn.  if you try a little it just won't turn and if you try a little harder then you will bail": `TAIL_TURN_*`.
+Then (2026-12-12) "For the gran hill now I am tail dragging and then just falling.  Need to loosen up how long you can tail drag before falling a bit and check to make sure if i am pressing forward I am lifting the tail.  It could also just be a bit to steep, but want to check the first two things first": `TAIL_TURN_*`.
+Details: `tail-drag.md`.

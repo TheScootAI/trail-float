@@ -228,3 +228,11 @@ The owner (2026-12-12): "How about riding switch scores 1.25x multiplier for eve
 (and side trails), bonks, landings, berm carving (and its per-wall cap, 25 instead of 20), skills and the destination arrival.
 Discrete awards are rounded after the multiply (a Max bonk is 63). A fall's cost is still 10% of the points as they stand, so
 it is not multiplied. Friends never score, so it is the player only. Test: `tests/stoke.test.mjs` (last test).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Stoke: points, odometer, finds
+(the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end"; 2026-12-12: "The lime bumpers came way to close to the first found item. Need to space these finds out so it takes a while to find them all": `finds.js` `SPOTS`) `src/stoke.js`, `world/finds.js`, `findmeshes.js`; tests stoke, finds.
+Then "Should a fall ever cost points? - Yes": `fallCost`. "The points should be up under the mph so you know they are happening.": `#pts`.
+Then "How about riding switch scores 1.25x multiplier for everything": `SWITCH_MULT`.
+Details: `stoke.md`.

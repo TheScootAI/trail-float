@@ -383,3 +383,12 @@ The owner: "It still does not feel right when going slow and turning. ... Right 
 The owner: "Lets try redwood being controlled all by the left stick.  Turning and speed.  Did we have it that way before?" (No: Redwood was first the right stick steering with a fixed 13 mph, then a left speed picker, then Skyline's two sticks with a 25 mph cap.)
 
 `Input.oneStick` (set by `main.js` `setControls`: Redwood and not `?twostick=1`): the gamepad's left stick is speed (up / down) AND steer (left / right, by `steerAxis`: its side and how hard, so a straight push up does not turn); the right stick does nothing. Touch: any finger, either half of the screen, is the one stick (slot 0): up / down speed, left / right steer. Keyboard unchanged; Skyline and the tutorial unchanged (two sticks). The Controls screen lists the Redwood layout (`controlsHelp(.., oneStick)`). Test: `tests/input.test.mjs`. Not verifiable here: how it feels on a controller or a phone.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Slow turning follows the lean
+(the owner: "if I am rolling slow and going left and right it is less sensative to turns. But if I lean forward it is more sensative."; "it is better.  Not quite there, but better.") `lowLean`; `controls.md`.
+
+### Look behind
+(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; R1 as in Sticks above) Hold RB / R1 or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `lookback.test`).
+Details: `controls.md`.

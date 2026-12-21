@@ -32,3 +32,9 @@ The owner: "Add some menu music". Standing decision, 2026-12-05: "Forget we ever
 - Never plays while riding, paused, over or in the tutorial; never a mute button; starts only after the first tap (on the launch page when it shows).
 - One copy: the launch page's element is adopted, never restarted; the inline numbers equal menumusic.js (test).
 - Audio generation is ElevenLabs only (no Suno).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Menu music
+(the owner: "Add some menu music"; "Forget we ever used suno.  Eleven labs is all we should be using from now on": all audio is ElevenLabs only; then "Music should start on the art style select screen": its first tap, `index.html`; `Sound.music` adopts it.) `menumusic.js`, `audio.js`, `music/menu.mp3`; `menumusic.test`.
+Details: `menu-music.md`.

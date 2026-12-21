@@ -1,4 +1,4 @@
-// Doc drift guard: the Layout tree in CLAUDE.md must match the files, CLAUDE.md stays under 60 KB
+// Doc drift guard: the Layout tree in CLAUDE.md must match the files, CLAUDE.md stays under 32 KB
 // (feature detail lives in docs/features/), every docs/ file it names exists, and the docs still say
 // how long `npm test` takes. Cheap: reads two text files and lists src/.
 import test from 'node:test';
@@ -60,9 +60,9 @@ test('every src module is in the Layout tree', () => {
 
 test('CLAUDE.md stays small (it is loaded whole into every session and helper)', () => {
   const bytes = Buffer.byteLength(claude, 'utf8');
-  assert.ok(bytes < 60 * 1024,
-    `CLAUDE.md is ${bytes} bytes, over the 60 KB ceiling: put the new feature's detail in docs/features/<name>.md ` +
-    'and keep a 3 to 6 line entry in CLAUDE.md (owner decisions and quotes stay in CLAUDE.md)');
+  assert.ok(bytes < 32 * 1024,
+    `CLAUDE.md is ${bytes} bytes, over the 32 KB ceiling: put the new feature's detail in docs/features/<name>.md ` +
+    'and only a "Read first" row in CLAUDE.md (whole-game owner decisions stay there word for word)');
 });
 
 test('every docs/ file CLAUDE.md names exists', () => {

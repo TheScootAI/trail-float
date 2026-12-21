@@ -387,3 +387,11 @@ Must not break: hooked at `land.js`'s exported wrappers only (base world, main t
 ## Camp obstacles are solid (2026-12-12)
 
 The owner, with a screenshot of the camp's log benches: "I can go through the obstacles in the camp site." The four benches round the fire and the pond's bench had no collider (only the tables, flagpole and stones did). `destplan.js` `bench()` now makes each solid along its 1.8 m length (three circles, 0.34 m, top 0.5 m) and the fire pit a 0.95 m circle. A bench that would lie across the dirt path to the find is left out (`clearOf`), so the way in stays open (the destinations test rides it). Test: `tests/destinations.test.mjs` (last test).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Side trails
+(the owner: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust") Narrow lines off the main trail; the test: z 872 to 1024. `world/sidetrailplan.js`; `sidetrail.test`.
+Then "for the side trail the trail is good, but there is no reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force you to stay on it.": `edgesOf`, `BANK`.
+Destinations (2026-12-12: "so if there are reasons to take sidetrails to get the bonus items then you can add them anywhere.  they should be pretty long to get to the reward.  Be fun to take a side trail down to a pond with a bunch of flowers and animals around it and get a new rail guard color.  Things like that.   Maybe another one is taking a long trail into the forrest to find a kids camp of a bunch of cabins, a lake etc.   Another one ends in a weird scene.  One ends at a cave where big foot lives.  One with the bear. etc.  Can have some fun with these!"): pond, kids camp, stone circle, Bigfoot's cave, bear; a find each, +200. `destplan.js`, `destinations.js`; `destinations.test`. Then "I can go through the obstacles in the camp site.": the log benches and fire pit are solid (`bench`, `destplan.js`).
+Details: `side-trails.md`.

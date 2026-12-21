@@ -98,3 +98,9 @@ The owner, on a portrait phone: "Put the setting right above the color selection
 - On a tall screen (`max-aspect-ratio: 1/1`) the board tuning box (Pushback warning, Sensitivity) is moved into the panel, between the header and "Rail guards" (`placeTune` in `workshop.js`; it moves back on a wide screen, where it keeps its bottom-left corner).
 - `open()` raises a veil ("Loading the workshop…", a spinner) at once, builds the room one frame later (`_build`, so the veil is painted first) and takes the veil down after the room's first two drawn frames (the shaders compile in the first). Back works under it; a close during the load cancels the build (`_token`). `open(style, rider, true)` is the synchronous form for tests and `window.__tf.workshop.open()`.
 - Not verifiable here: how long the load really takes on a phone (no GPU).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Board sensitivity, right stick steer
+(the owner: "I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity." Then: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved."; then "So here is the issue i have with the controller.  If i push up and to the right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should be the same.") `steerAxis()`, `steerStick`; `steersens.test`.
+Details: `workshop.md`, `controller.md`.

@@ -284,3 +284,10 @@ From "Pile-ups":
 ```text
 (the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Pile-ups
+(the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `pileup.test`.
+Then "Then have a setting to make it so riders can collide with other riders to make passing harder.": "Riders collide setting option should be on the Friends tab.  When selecting friends can decide if they can collide or not"; "and when I ride into another rider, they should go down too": a Friends step switch (`ridersCollide`, off; `?collide=1`). Then "i am running into others and no one is going down now.  maybe tweek it a bit.": from 3.5 mph closing both go down. Then "The rider collisions need a bit of forgiveness.  A bit." then "I think hitting arms should not count as collision with riders.  That alone would help a lots." then "And then anything under 10mph should not count": `BUMP_GAP`, `CRASH_V`.
+Details: `pileups.md`.

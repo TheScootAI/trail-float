@@ -254,3 +254,9 @@ Must not break: not in `faunaBetween`; never appears, vanishes, crosses near a r
 ## Must not break (moved from CLAUDE.md, 2026-12-10, verbatim)
 
 Must not break: Bigfoot is not in `faunaBetween`; never appears, vanishes or crosses near a rider.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Wildlife, Bigfoot
+(the owner: "Add some animals. Deer, a bear, squirrels, etc."; "Add bigfoot as an animal": rare, a glimpse in the trees or crossing far ahead) `world/fauna.js` (logic), `critters.js`, `wildlife.js`; `fauna.test`, `bigfoot.test`.
+Details: `wildlife.md`.

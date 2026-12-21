@@ -486,3 +486,13 @@ The owner: "i want to add this hill here like this", with a section whose only n
 s 1809.5, span 30). It is laid on every ordinary ride as a built-in section (`sectionload.js` `OWNER_HILL`,
 `layOwnerHill`, land.js `setSection(doc, { builtin: true })`, `editorSection()`); `?section=` replaces it for that ride.
 The editor does not draw it. Details: `docs/features/owner-hill.md`.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Trail editor sections
+(the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `/?section=draft` rides it; `sections.test`.
+Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07.
+Trees (the owner: "Can I place trees as well?"). Test ride off while anything is dropped (the owner: "I should not be able to do a test run").
+Pump circuits (the owner: "i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I want to be able to edit everything in the editor."; "In my test rides until I save it and show it to you to make the updates to the real one.  all pump tracks should update when I change one.  I couldn't figure out how to edit the pump track.  I wanted to make it bigger and maybe even change the shape some."): `worldedit.test`.
+Grand hills (the owner: "I want to be able to make the adjustments in the editor, test ride it and then give you the new values though.  That is what the editor is for"): `grandHill` edits, laid before sampling (`setGrandHillEdits`); "Copy values for Claude"; `hilledit.test`.
+Details: `editor.md`.

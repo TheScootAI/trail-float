@@ -175,3 +175,9 @@ over a crest); see the report for the frames looked at.
 
 The bends' feel: whether 23 to 28 m bends on a lake's legs read as a winding shore path at speed, and how the
 water reads round the S from the chase camera on a phone (the screenshots in the report are software GL).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Straights
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots, bends. `land.js` "Straights", "Shore bends"; `straights.test`.
+Details: `straights.md` (rules there).

@@ -68,3 +68,10 @@ the sun at sunset above the far range, the meadow with both optional downloads m
 and lupines close up: before / after / Forest Light. Not verifiable here: frame rate, a real phone
 GPU, controller, motion in a real ride (shimmer was judged on stills only). The `phone-ride` autopilot ends in one of two
 positions from run to run with the flag on or off alike (frame timing), so it is not evidence either way.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Clear Light
+(the owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare what you did to what codex did"; then "combine mine with Codex's lupines and horizon".) Original only: warmer sun, warm tread, Codex's lupines and baked horizon. `env.js`, `groundcover.js`, `styles.js` `CLEAR_LIGHT`; `tests/clearlight.test.mjs`.
+Must not break: `?clearlight=0` is the old look; Original's shader hash and placement unchanged; other styles never see it.
+Details: `docs/features/clear-light.md`.

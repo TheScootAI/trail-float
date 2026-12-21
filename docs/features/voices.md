@@ -579,3 +579,15 @@ then: it took his sprite 2,875 B over the old 2,000,000 B cap), then, after the 
 (2026-12-12), `gent.10` appended and the other four of each (`gent.11`, `michelle.13`). Their script order is the
 sprite's (`tools/voices.mjs` `TRIP_FIRST`). Neither is in a trip conversation (none of 57 to 59 has a turn for them).
 
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Voices
+Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."; then "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."). `chatter.js`, `audio.js` `Sound.say`, `tools/voices.mjs`, `voices` skill; `chatter.test`.
+Catch phrase: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.": once a session (`CATCH`).
+Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`. Sprites up to 3 MB ("Voice caps can always be raised.").
+Must not break: as `docs/rules.md` "Moved (skillbail)" lists; the rut song (`rutsong`) at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), the PLAYER's Rootbeer only.
+Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` (`bart.test`; rules in `docs/rules.md`).
+Gummy bears out (2026-12-05: "Change that gummy bears line it sounds to childish. Need something more for the dude onewheelers"): burritos.
+Conversations (`CONVOS`, 59): `voices.md`.
+Details: `voices.md`; recording log `docs/voices.md`.

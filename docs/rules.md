@@ -1134,3 +1134,14 @@ The read-first line as CLAUDE.md had it before the conventions link (verbatim):
 Layout tree lines of tools/, word for word (these tools are listed in README.md's script table):
 
 
+
+## Moved (features to their docs): lines of CLAUDE.md reworded (2026-12-21, verbatim)
+
+The Features entries went to the end of their `docs/features/` docs; these lines were reworded to match:
+
+```text
+**Loaded whole into every session: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry, a table row, Layout lines, a README line. Owner decisions and quotes stay here word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main`).
+- **Voices** ("dialog voices for things like when people fall to make comments and such, or fun noises when people bonk etc. Use all the onewheel lingo"): Features, "Voices".
+Read `docs/rules.md` ("Verifying changes") before claiming something works (`playtest` skill).
+  - Sticks (gamepad and the touch sticks, one mapping, `Input._sticks()`): left up/down = speed, right left/right = steer, **nothing else** (the camera: "nuts"). `input.test`. Jump: Space, A (Cross), R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB; on touch a button (right edge; with Look, Stop, Taunt: "how do i look back, stop, taunt, etc?"). Curved steering (`STEER_EXPO`): "a tad too sensitive". Full: `docs/rules.md`.
+```

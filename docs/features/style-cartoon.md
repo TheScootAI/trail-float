@@ -189,3 +189,9 @@ GPU's mip filtering.
 
 See `art-styles-plan.md` ("Steps for the helper merging one style"): one entry in `src/styles.js`, a knob in
 `timeofday.js` keyed on `STYLE_NAME`, every line of GLSL behind it.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Cartoon, Pixar, Low-poly (art styles)
+(Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/toon/`, `world/paper.js`, `lowpoly.js`; `toon.test`, `paper.test`.
+Details: `style-cartoon.md`, `style-pixar.md`, `style-lowpoly.md`.

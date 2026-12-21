@@ -87,3 +87,10 @@ From "Steep drops":
 ```text
 (the owner: "there should be some spots where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time.") `land.js` `trailSteepDrops` / `steepAhead` / `trailSteepSigns`, `buddy.js` `_ponder`; `tests/steepdrop.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Steep drops
+(the owner: "there should be some spots where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time.") `land.js` `trailSteepDrops`, `buddy.js` `_ponder`; `steepdrop.test`.
+Then "Just have that be a random thing riders do so they don't always stop." and "All the riders stopped at the first drop.  We wanted it to be a random thing for each rider to stop or just send it": `P_SKIP`.
+Details: `steep-drops.md`.

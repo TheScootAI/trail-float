@@ -62,3 +62,9 @@ shows `camlag <n>` when it is not `CAMLAG`. `?camlag=0` is the old camera bit fo
 
 No GPU in the build sessions: how the lag feels on the phone, and whether 1 is the right amount, is for the owner to say
 (`?camlag=0.5`, `?camlag=2` to compare).
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Camera lag
+(the owner: "Right now when you turn the camera turns with the rider. Isn't a technique to have the camera to lag behind a bit? Because for things like going through the boulders it is real herky jerky at low speed") Two-stage yaw easing, slower when slow. `camera.js` `followYaw`, `CAMLAG` 1, `?camlag=<n>` kept; `camlag.test`.
+Details: `camera-lag.md`.

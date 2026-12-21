@@ -6,9 +6,9 @@
 // 1. Every line of the old file longer than 40 characters must appear verbatim (whitespace
 //    collapsed) in the new CLAUDE.md or in some docs/**/*.md. Lines deliberately dropped are
 //    listed in DROPPED by their line range in the default ref.
-// 2. Every double-quoted string in the old "How the owner works" section (the binding decisions
-//    and the owner's own words), and every quote following "the owner" anywhere in the old file,
-//    must still be in CLAUDE.md itself, not only in docs/.
+// 2. Every double-quoted string in the old "How the owner works" section (the whole-game decisions
+//    and the owner's own words) must still be in CLAUDE.md itself; every quote following "the owner"
+//    anywhere else in the old file must be in CLAUDE.md or, word for word, in docs/.
 // Exit code 1 when anything is missing.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -57,16 +57,17 @@ old.forEach((line, i) => {
 const text = old.join('\n');
 const a = text.indexOf('\n## How the owner works');
 const b = text.indexOf('\n## ', a + 5);
-const quotes = new Set();
+const quotes = new Set(); // whole-game: must stay in CLAUDE.md
+const featureQuotes = new Set(); // about one feature: CLAUDE.md or docs/
 const QUOTE = /"([^"\n]+?)"|“([^”]+?)”/g; // short ones too ("59"), or the pairs slip
 for (const m of squash(text.slice(a, b)).matchAll(QUOTE)) { const q = m[1] ?? m[2]; if (q.length >= 3) quotes.add(q); }
-for (const m of squash(text).matchAll(/the owner[^"“]{0,40}?["“]([^"”]{3,}?)["”]/gi)) quotes.add(m[1]);
+for (const m of squash(text).matchAll(/the owner[^"“]{0,40}?["“]([^"”]{3,}?)["”]/gi)) if (!quotes.has(m[1])) featureQuotes.add(m[1]);
 // The owner's words in the old Features sections that do not follow "the owner" (found by hand: the
 // quoted strings of 8+ characters there that are not UI text, signs or recorded lines).
 for (const q of ['have the signs be much further apart', 'spread out some more',
   'make the trail signs look like hiking trail signs. Brown and white', 'Add hikers as well',
   'the other riders match my speed too well. If I slow down they should not slow right down.',
-  'I feel the mannequin voice and the trooper voices are reversed']) quotes.add(q);
+  'I feel the mannequin voice and the trooper voices are reversed']) featureQuotes.add(q);
 // Quotes the owner allowed to leave CLAUDE.md for a named doc (each must be there verbatim instead):
 // the two removed styles' entries, question 8 of docs/handoff/mushroom-trip-design.md (approved 2026-12-08).
 const MOVED = {
@@ -76,11 +77,11 @@ const MOVED = {
   ],
 };
 const movedOk = (q) => Object.entries(MOVED).some(([f, list]) => list.includes(q) && squash(readFileSync(join(ROOT, f), 'utf8')).includes(q));
-const lostQuotes =[...quotes].filter((q) => !claudeSq.includes(q) && !movedOk(q));
+const lostQuotes = [...[...quotes].filter((q) => !claudeSq.includes(q) && !movedOk(q)), ...[...featureQuotes].filter((q) => !corpus.includes(q))];
 
 console.log(`ref ${ref}: ${checked} lines checked, ${skipped} deliberately dropped, ${missing.length} missing`);
 for (const m of missing) console.log('  missing ' + m);
-console.log(`owner quotes: ${quotes.size} checked, ${lostQuotes.length} not in CLAUDE.md`);
+console.log(`owner quotes: ${quotes.size + featureQuotes.size} checked, ${lostQuotes.length} lost`);
 for (const q of lostQuotes) console.log('  lost quote: "' + q + '"');
 if (ref === BASE) for (const [x, y, why] of DROPPED) console.log(`dropped ${x}-${y}: ${why}`);
 process.exitCode = missing.length || lostQuotes.length ? 1 : 0;

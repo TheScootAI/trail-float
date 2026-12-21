@@ -307,3 +307,9 @@ Right stick steering (`steerAxis`, `input.js`): the side is the direction and ho
 ## The Volume slider (2026-12-08)
 
 The Settings step's master volume ("Need a volume slider in settings."; `docs/features/sound.md`, "Master volume") is a stop for the ring: `padui.js` `shown()` takes `button, input[type=range]`. With the ring on it, left / right (D-pad, left stick, arrow keys; held: the usual repeat) change it in 5% steps instead of moving the ring (`main.js` `navMove`), with a `focus` rumble per step; up / down leave it. A (Cross) on it does nothing. Checked headless with a fake standard pad; `__tf.pad.reach()` still finds every button reachable.
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Controller
+(the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `padnav.test`, `rumble.test`, `input.test`.
+Details: `controller.md`.

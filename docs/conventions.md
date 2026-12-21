@@ -8,8 +8,8 @@ file and a rule's own home disagree, the rule's home (or `CLAUDE.md`) wins. Writ
 ## 1. The owner's words come first
 
 - **Start from the quote.** Every feature and every change begins with what the owner said, word for word, typos and
-  double spaces included. It goes into `CLAUDE.md` (the feature's entry, or "How the owner works" for a standing
-  decision) and into the feature's `docs/features/<name>.md`. Never paraphrase a quote inside quotation marks.
+  double spaces included. It goes into the feature's `docs/features/<name>.md`, or into `CLAUDE.md` ("How the owner works") for a
+  standing decision about the whole game. Never paraphrase a quote inside quotation marks.
   Why: the owner reports by feel ("controls are opposite", "the fall is lame"); the exact words are the spec, and later
   sessions need them to tell a decision from an accident.
 - **Decisions already made are not revisited without being asked** (CLAUDE.md, "Decisions already made"). A later quote
@@ -17,19 +17,19 @@ file and a rule's own home disagree, the rule's home (or `CLAUDE.md`) wins. Writ
   history is not deleted.
 - **A bug report is reproduced first** with a test or a screenshot, then fixed.
 - **A question the owner has not answered** goes into `docs/next.md` with the default the game keeps meanwhile and who
-  decides. An answer goes, word for word, into `docs/features/decisions.md` and the feature's CLAUDE.md entry
+  decides. An answer goes, word for word, into `docs/features/decisions.md` and the feature's doc
   (2026-12-12 is the model: "Should a fall ever cost points? - Yes").
 - **Do not invent reasons.** A Why section says "reason not recorded" when nobody wrote one down.
 
 ## 2. Where documentation goes
 
 - **`CLAUDE.md` is loaded whole into every session and helper**, so it is capped: `tests/docs.test.mjs` fails at
-  61,440 bytes (60 KB). A new feature gets a 3 to 6 line Features entry (the owner's request quoted, modules, test,
-  `Details:`), a "Read first" row, Layout lines and a README line. Detail goes to `docs/features/<name>.md`.
+  32,768 bytes (32 KB). A new feature gets a "Read first" row, Layout lines and a README line there; the write-up, with
+  the owner's request quoted, modules and test, goes to `docs/features/<name>.md`.
 - **Making room**: when an addition does not fit, move non-quote prose out of `CLAUDE.md` **verbatim** into
   `docs/rules.md` under a dated heading `## Moved (<branch>): ... (verbatim, to make room for ...)`. Owner quotes and
-  decisions stay in `CLAUDE.md` word for word. Then run `node tools/docs_diff.mjs <ref>` (the ref before your change,
-  e.g. `origin/main`): it proves every old line still exists somewhere under `docs/` and every owner quote is still in
+  decisions about the whole game stay in `CLAUDE.md` word for word (a feature's are in its doc). Then run `node tools/docs_diff.mjs <ref>` (the ref before your change,
+  e.g. `origin/main`): it proves every old line still exists somewhere under `docs/` and every whole-game owner quote is still in
   `CLAUDE.md`. Never edit inside a block headed "verbatim", "As CLAUDE.md had it" or "Moved (...)": append a dated
   "(Superseded ...)" note after it instead.
 - **Every `src/` module is in the Layout tree** (`tests/docs.test.mjs` checks it) and every `docs/` file `CLAUDE.md`

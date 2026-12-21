@@ -198,3 +198,9 @@ From "Mountains":
 ```text
 (the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Mountains
+(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?"; of its legs: "one of those long boring sections is the ones around 1170M mark.  Those long straights down the hill.") `land.js` `mountain(k)`, "Mountain legs" (`straights.mjs --legs`), `structures.js` `buildLookout`; `mountain.test`, `mountainlegs.test`.
+Details: `mountains.md`.

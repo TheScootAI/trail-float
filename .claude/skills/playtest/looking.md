@@ -16,7 +16,7 @@ opened it: say nothing about a picture you have not read, and name its path when
 
 1. What the owner sees: 844 x 390, chase camera, at a place where the change shows.
 2. A close view of the thing changed (`t.view` from a few metres). Small things at the phone size
-   need cropping and enlarging before judging (see the Wildlife recipe).
+   need cropping and enlarging before judging (the Wildlife recipe in `recipes.md`).
 3. If it moves, a frame mid-motion (mid-run, mid-crash, mid-jump), not only the rest pose.
 4. If many copies are placed, judge ONE first, then several places: the ground differs under each
    (the "check every instance" rule). Name places by kind and index (`node tools/where.mjs <kind>`;

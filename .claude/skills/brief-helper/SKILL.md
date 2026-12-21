@@ -36,9 +36,8 @@ Other helpers are editing <files>: avoid them / keep changes there minimal.
 Verify: node tools/testsum.mjs <patterns for what you changed> plus docs (the full suite only if asked); screenshots with node tools/shotset.cjs '<views>'
 --out <scratchpad>/shots, and LOOK at them; say what cannot be checked here (frame rate, audio,
 touch, gamepad).
-Docs: in the same change, put the detail in docs/features/<name>.md (new feature: a new file) and keep
-CLAUDE.md to a 3 to 6 line entry + a "Read first" row + Layout lines; owner quotes verbatim in
-CLAUDE.md; a README line. Measured numbers, not guesses. CLAUDE.md must stay under 61,440 bytes (tested; see owner-quote-docs).
+Docs: in the same change, the write-up with the owner's words verbatim in docs/features/<name>.md (new feature: a new file);
+CLAUDE.md gets only a "Read first" row + Layout lines; a README line. Measured numbers, not guesses. CLAUDE.md must stay under 32,768 bytes (tested; see owner-quote-docs).
 Screenshots: node tools/shotset.cjs <views.json> --out <scratchpad>/shots (recipes: tools/shotset.cjs header, .claude/skills/trail-float-art/references/views.json), A/B pair with node tools/imgdiff.mjs <dirA> <dirB>; for a look change also give a baseline | mine comparison sheet (see the staging-compare skill).
 Permissions: you may NOT push, merge or publish unless this brief says so here: <none (default) / publish a staging artifact to its own URL>. Commit on your branch only.
 Process: commit in your worktree; messages end with the two trailer lines

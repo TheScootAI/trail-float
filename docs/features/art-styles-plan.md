@@ -498,3 +498,10 @@ The owner approved question 8 of `docs/handoff/mushroom-trip-design.md` (2026-12
 ### Cartoon, Pixar, Low-poly (art styles; Storybook removed)
 Storybook was removed (the owner, 2026-12-05: "Remove storybook art style."): a saved or `?style=storybook` pick is Original (`styles.test`).
 ```
+
+## From CLAUDE.md, Features (moved 2026-12-21, verbatim)
+
+### Art styles and the launch page
+(the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js`, `index.html` `#launch`, `styles.test`.
+Then "just to be clear, we only need to worry about the default art style for any changes right now. I am still undecided what to do with the other art styles right now so no need to be testing for those.": Original only.
+Details: `art-styles-plan.md`.
