@@ -5,10 +5,12 @@ description: Write the brief an orchestrating Trail Float session sends to a hel
 
 # Brief a helper
 
-Model by job (CLAUDE.md "Working with subagents"): `fable` design, creative work, hard
-debugging, judgment reviews; `opus` substantial implementation of an agreed design, multi-file
-refactors, careful review; `sonnet` small adjustments, tuning numbers, small fixes, tests,
-docs, routine publishing; `haiku` mechanical lookups. Run independent jobs in parallel.
+Delegate independent or substantial work; a few reads or one small edit, do directly. Model by job
+(CLAUDE.md "Working with subagents"): `fable` design and creative work; `opus`, always with
+`effort: high`, substantial implementation of an agreed design, multi-file refactors, careful or
+judgment review, hard debugging (`fable` if `opus` does not settle it); `sonnet` small adjustments,
+tuning numbers, small fixes, tests, docs, routine publishing; `haiku` mechanical lookups. Run
+independent jobs in parallel.
 
 ## Template (fill the <...>; drop lines that do not apply)
 

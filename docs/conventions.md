@@ -44,8 +44,9 @@ file and a rule's own home disagree, the rule's home (or `CLAUDE.md`) wins. Writ
 
 ## 3. Branches, helpers and shipping
 
-- **The orchestrating session delegates** to helper subagents, in parallel where jobs are independent, and picks each
-  one's model by job (CLAUDE.md "Working with subagents"). Briefs follow the `brief-helper` skill: the owner's words, the
+- **The orchestrating session delegates** independent or substantial work to helper subagents (small jobs it does
+  itself), in parallel where jobs are independent, and picks each one's model and effort by job (CLAUDE.md "Working with
+  subagents"). Briefs follow the `brief-helper` skill: the owner's words, the
   docs to read (only those), hard rules, what not to do, observable "done when" checks.
 - **A helper works in its own worktree and branch** (`git worktree add .claude/worktrees/<name> -b <name> <base>`, then
   `bash tools/wt-setup.sh`: links `node_modules`, prints a free dev-server port). It commits there, every message ending
