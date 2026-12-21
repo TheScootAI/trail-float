@@ -56,7 +56,7 @@ file and a rule's own home disagree, the rule's home (or `CLAUDE.md`) wins. Writ
   keep both sides' docs; never hand-merge `voices.json` or the `.mp3` sprites. Check `git diff --stat ORIG_HEAD..HEAD`
   against the helper's report (lines removed from `CLAUDE.md` or an owner quote are a stop).
 - **Shipping** is the orchestrator's (`publish` skill, `tools/ship.mjs`): commit (the title shows `build <commit>`;
-  `ship.mjs` refuses a dirty tree), `node tools/ship.mjs --against <live sw-manifest.json>` (runs the tests, builds,
+  `ship.mjs` refuses a dirty tree), `node tools/ship.mjs --no-test` once the targeted tests pass (the baseline is its ledger; builds,
   prints the Artifact `files` map), publish to the artifact (always with `sw-manifest.json`, and `sw.js` when it
   changed), read the manifest back (its `build` must match), `node tools/ship.mjs --mark-published`, then
   `node tools/ship.mjs --push` (the branch, then fast-forward `main`, never force; `main` redeploys GitHub Pages).

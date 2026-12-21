@@ -14,11 +14,11 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | --- | --- | --- |
 | Acceleration / braking from lean | `src/rider/physics.js` | `A_LEAN`, `A_BRAKE`, `A_PEAK` |
 | Top speed (power limit) | same | `POWER_PER_KG`, `DRAG`, `ROLL_TRAIL`, `ROLL_OFF` |
-| Pushback, buzz and nosedive | same | `V_PUSHBACK` (beep), `PUSHBACK_CUT`, `V_BUZZ`, `V_NOSE` / `V_NOSE_DOWN` / `V_NOSE_UP` / `NOSE_GRADE` (`noseSpeed`), `NOSE_RATE`; `sim.beep` / `sim.haptic` are what the sound, vibration and HUD read |
+| Pushback, buzz and nosedive | same | `V_PUSHBACK` (HUD and rumble pulse; its beep is silent), `PUSHBACK_CUT`, `V_BUZZ`, `V_NOSE` / `V_NOSE_DOWN` / `V_NOSE_UP` / `NOSE_GRADE` (`noseSpeed`), `NOSE_RATE`; `sim.beep` / `sim.haptic` are what the sound, vibration and HUD read |
 | Hills when standing neutral | same | `SLOPE_HOLD` |
 | Carving | same | `A_LAT_TRAIL`, `A_LAT_OFF`, `PIVOT_RATE` |
 | How twitchy the steering stick is | `src/input.js` | `STEER_EXPO` (response curve), `TOUCH_R_STEER` (thumb travel for full lock) |
-| Riding switch | same | `V_REVERSE_MAX`, `travelSign` hysteresis |
+| Riding switch | `src/rider/physics.js` | `travelSign` hysteresis (the speed laws are mirrored: same limits both ways) |
 | Berms: what a banked wall gives, the pull down a side slope | same | `BANK_MAX`, `BANK_DEAD`, `BANK_MIN_GRIP`, `SIDE_PULL`; pinned by `tests/berms.test.mjs` |
 | Pumping rollers (speed from the down faces) | same | `PUMP`, `PUMP_FAST`, `PUMP_CAP`, `PUMP_GRADE`; `sim.pumping = false` to measure without |
 | Berm shape and which bends get one | `src/world/land.js` | `BERM_W`, `BERM_BACK`, `BERM_RAMP`, `bermHeightFor()` |

@@ -20,7 +20,7 @@ touches, from CLAUDE.md's "Read first" table>, and the skills <playtest / voices
 other docs/features files.
 Setup: you have your OWN git worktree (never share one); bash tools/wt-setup.sh (links node_modules, prints a free dev-server port).
 Art styles: the owner's standing decision: only the default (Original) art style matters now; the other art styles are locked ("soon"). Do not touch or test them beyond the Original-shader hash test.
-Look changes: gate every visual change behind ONE flag (e.g. CLEAR_LIGHT in src/world/env.js / timeofday.js) with a URL switch as the A/B off switch (e.g. ?clearlight=0 gives today's look bit for bit).
+Look changes: gate every visual change behind ONE flag (e.g. CLEAR_LIGHT in src/styles.js) with a URL switch as the A/B off switch (e.g. ?clearlight=0 gives today's look bit for bit).
 Design / scope: <what to build; what is decided already; what NOT to change>.
 Hard rules: the headless core imports no three.js and touches no DOM (the module list is in docs/rules.md,
 the last "Headless-testable core" list there); one world function (meshes, physics, placement all sample land.js);
