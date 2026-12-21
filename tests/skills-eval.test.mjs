@@ -53,3 +53,10 @@ test('new skills exist', () => {
   assert.ok(text('staging-compare').includes('--mark-published'));
   assert.ok(text('owner-quote-docs').includes('61,440'));
 });
+
+test('no skill tells a session to run the whole suite by default', () => {
+  assert.ok(!/run `npm test`/.test(text('add-scanned-asset')));
+  assert.ok(!text('trail-float-art').includes('full suite when practical'));
+  assert.ok(!text('playtest').includes('(always)'));
+  assert.ok(!text('brief-helper').includes('node tools/testsum.mjs; commit'));
+});

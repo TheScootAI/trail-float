@@ -9,13 +9,15 @@ The container has no GPU. Chromium renders with SwiftShader (software GL) at far
 1 fps, so you verify by **stepping the simulation and rendering single frames**, never by
 watching it run.
 
-## 1. Headless tests (always)
+## 1. Headless tests (for what you changed)
 
 ```bash
-node tools/testsum.mjs            # all files, a few lines out (npm test prints thousands); a pattern runs some: buddy steep
+node tools/testsum.mjs physics jump    # the patterns for the files you changed, a few lines out
 ```
 
-Covers ride feel (top speed, pushback, nosedive, coasting), steering direction forward
+Run the whole suite (no pattern, about 5 minutes) only when the owner asks. Owner rule (verbatim): "You do not need to run the full test suite every time you push to main. We are building, so it is more important to get things in my hands to test than to make it perfect. It is fine to push to main after just testing the change you made."
+
+The suite covers ride feel (top speed, pushback, nosedive, coasting), steering direction forward
 and switch, jumps, bonk timing, drops, obstacle crashes, the ragdoll, the world functions
 and which stick does what (gamepad and touch). If you changed
 behaviour on purpose, update the expectation in `tests/` in the same change.
@@ -51,7 +53,7 @@ URL parameters:
 | `z=1600` | Start that far along the trail |
 | `q=low\|medium\|high\|ultra` | Force a detail preset |
 | `rider=michelle\|rootbeer\|trooper\|gent\|bolt\|ranger\|pixie\|howlau\|mannequin` | Force a rider |
-| `friends=trooper,gent` | Who rides along (up to two; `friends=` for a solo ride). Default: two who are not the rider |
+| `friends=trooper,gent` | Who rides along (up to eight; `friends=` for a solo ride). Default: HowLau and Gent (the next in line if one of them is the rider) |
 | `auto` | Autopilot rides the trail |
 | `nopost` | Bypass post-processing |
 
@@ -91,11 +93,9 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   it clears the speed readout at 844 x 390. Hearing them is not possible here.
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
-- **Places** come every 520 m in rotation: meadow `z=496`, mountain `1040`, stream `1558`,
-  lake `2063`, cabin `2590`, river `3092`, then the great lake `3640`, the Sidewinder `4420` (two slots: it took the mountain at `4160` and the stream at `4692`),
-  lake `5194`, cabin `5716`. Bridges at s 1555-1562, 3085-3099. `L.trailPlaces(z0, z1)`
-  lists them, `L.trailBridges` / `L.trailCabins` the built things; `L.waterAt(x, z)` is
-  the distance to a shore.
+- **Places** come every 520 m in rotation: list them with `node tools/where.mjs place` (bridges `bridge`,
+  cabins `cabin`). In a view `L.trailPlaces(z0, z1)`, `L.trailBridges` and `L.trailCabins` give the same;
+  `L.waterAt(x, z)` is the distance to a shore.
 - **Great lake** (`s0` 3640, then every 6240): `const p = L.trailGreatLakes(3000, 4000)[0]` has
   `side`, `xc`, `water`, `level`, `island`, `beach`, `dock`, `cabin`, `fire`. `?z=3545` is the
   first sight of it, `3575` passes the dock, `3640` is the apex and the beach, `3690` the cabin.
@@ -119,9 +119,9 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   many mountains, not one: the geometry differs under each, which is what
   `tests/mountain.test.mjs` scans (every mountain in 30 km). Distances along the trail in
   scripts are `L.trailLength(a, b)`, not a difference of `s`.
-- **Warning signs**: `L.trailSigns(z0, z1)` lists them (`s`, `x`, `z`, `dir`, `severity`, `bend`): a
-  sharp right-hander's at `s=645`, hairpins' at `851` (right) and `928` (left). `?z=632` and
-  `?z=845` put the rider about 13 m before one (`t.run(1.2, { speed: 6 })`); `t.signs.near`
+- **Warning signs**: `L.trailSigns(z0, z1)` lists them (`s`, `x`, `z`, `dir`, `severity`, `bend`; `node tools/where.mjs sign`):
+  hairpins' at s 851 (right) and 928 (left). `?z=845` puts the rider about 13 m before the first
+  (`t.run(1.2, { speed: 6 })`); `t.signs.near`
   is what is being drawn. A metre of `z` is 2.5 m of trail on the mountain.
 - **Landmarks**: `L.trailLandmarks(z0, z1)` lists them (`type`, `s`, `x`, `z`, `y`, `dist`); `L.landmarkAt(j)`
   is the one in half slot j (1 water tower s 269, 2 barn 508, 4 TV tower 1003, 7 power line 1835,
@@ -131,8 +131,7 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   (the first meadow, 620 m off). `t.landmarks.near` is what is drawn now; `t.landmarks.group.visible = false`
   for a before / after of draw calls. The red lights blink on game time (`t.run` advances it).
 - **Berms and pump tracks**: `L.trailBerms(z0, z1)` lists bermed bends (`s0`, `s1`, `apex`, `radius`,
-  `dir`, `outside`, `height`): the first at s 320 (16 m, left), 481, 582, 674, a full one on a
-  right-hander at 2306. `L.trailPumps(0, 5000)[0]` is the first pump track (`a` 1298, `b` 1468,
+  `dir`, `outside`, `height`): `node tools/where.mjs berm` for positions. `L.trailPumps(0, 5000)[0]` is the first pump track (`a` 1298, `b` 1468,
   `circuit`, `sign`); `L.pumpParameter(p, u)` is the trail parameter u metres of trail into it
   (sign 23, spur 30, first roller 36, table-top about the middle). On the wall: put the board
   there (`t.sim.x`, `.z`, `.y = .fy = .groundY = L.surfaceHeight(x, z)`, `t.chase.snap(t.sim)`) and
@@ -155,8 +154,8 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   (`localStorage.removeItem('tf-board')`) if other shots should show the default board.
   Check 844 x 390 and 874 x 292: the panel must not clip.
 - **Skills features** (seesaw, skinny, drop, log ride, wave): `const S = await import('/src/world/skillplan.js');
-  S.trailSkills(0, 7000)` lists them (`kind`, `s`, `side`, `L`, `hw`, `x0`, `z0`, `yaw`, `y0`, `sign`): seesaw
-  s 452, skinny 2521, drop 2877, wave 5394, log 5943 (all on the centre line; `t.skills.near` is what is drawn). `S.skillPoint(f, u, w)` is the world point u
+  S.trailSkills(0, 7000)` lists them (`kind`, `s`, `side`, `L`, `hw`, `x0`, `z0`, `yaw`, `y0`, `sign`): `node tools/where.mjs skill` for positions
+  (all on the centre line; `t.skills.near` is what is drawn). `S.skillPoint(f, u, w)` is the world point u
   metres along feature f and w across (+ the rider's left). Put the board on one:
   `const p = S.skillPoint(f, 2, 0); const s = t.sim; s.x = p[0]; s.z = p[1]; s.yaw = f.yaw; s.y = s.fy =
   s.groundY = L.surfaceHeight(s.x, s.z); s.v = 3.5; t.chase.snap(s); t.run(0.25, { input: { thr: 0.25, steer: 0 } })`
@@ -168,7 +167,7 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   `entry.slope` its tilt); `t.skills.group.visible = false` for a before / after of draw calls.
   The chase camera hides what is straight ahead: on the line of a skinny you see little of it.
 - **Steep drops**: `L.trailSteepDrops(z0, z1)` lists them (`s` the lip, `h`, `len`, `end`, `heading`):
-  s 353, 1345, 2447, 3253. Friends at the lip: `const d = L.trailSteepDrops(0, 2000)[0];
+  `node tools/where.mjs steep`. Friends at the lip: `const d = L.trailSteepDrops(0, 2000)[0];
   t.sim.reset(d.s - 75); t.friends.place(t.sim); t.chase.snap(t.sim);` then step
   `t.run(0.1, { speed: 6, render: false })` until `t.sim.z > d.s - 16` and `t.run(3, { speed: 0 })`:
   both should be standing (`slot.buddy.ponder.phase === 'wait'`), 2.4 and 6 m short of the lip,
@@ -176,7 +175,8 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   one after the other. From below: `t.view` from 13 m beyond the lip looking back at it. The
   autopilot (`speed:`) brakes for the lip like the friends; use `input: { thr, steer: 0 }` to send it.
 - **Long steeps**: `L.trailLongSteeps(z0, z1)` lists them (`s` the lip, `len`, `end`, `grade`, `ruts`,
-  `a` / `b` the footprint); the first is at s 2702 (`?z=2640`), then 5828, 8932; the steepest near the start is 18335. On the face:
+  `a` / `b` the footprint); `node tools/where.mjs long` for positions
+  (start about 60 m short: `?z=<s - 60>`). On the face:
   `t.sim.reset(L.trailAhead(d.s, 1)); t.chase.snap(t.sim); t.run(2.2, { speed: 3.2 })` (`t.sim.rut`
   is how far down a groove the wheel is). From below, looking up the ruts: `t.view` from
   `L.trailAhead(d.s, d.len + 6)` at 1.7 m toward `L.trailAhead(d.s, 2)`. `t.ruts.built` is the strip

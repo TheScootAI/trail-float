@@ -70,14 +70,15 @@ Units are SI (m, s, m/s). 1 m/s = 2.237 mph. Sign conventions are at the top of
 
 Plain hop: 1.9 m/s up, about 0.2 m and 0.35 s. Timed bonk off a 15 cm rock at 15 mph:
 3.8 m/s up, about 0.65 m and 0.65 s. A 0.8 m drop at 15 mph: 0.4 s of air by itself,
-0.65 s with a jump at the lip. Riding over a rock unprepared costs 7-12% of speed and
-never crashes. A full preload (held 0.6 s) makes any launch 15% bigger; a boosted bonk adds 0.3 m/s
+0.65 s with a jump at the lip. Riding over a rock unprepared costs 7-12% of speed; over
+20 mph a root or rock can also start a speed wobble that throws the rider (`SW_HZ` and the `SW_*`
+constants, cause `wobble`; easing off or holding jump saves it; never on Redwood). A full preload (held 0.6 s) makes any launch 15% bigger; a boosted bonk adds 0.3 m/s
 up and 0.8 m/s along (see `docs/features/controls.md`). `tests/helpers.mjs` has
 `hitObstacle(ob, speed, releaseOffset, { hold, push, ride })` for measuring.
 
 ## Reference: current GT-S tune
 
-The owner's numbers (2026-11-29): beep and pushback from 22 mph, haptic buzz from 25, nosedive
+The owner's numbers (2026-11-29): pushback from 22 mph (no sound there since the owner asked: rumble pulse and HUD), haptic buzz from 28 (`V_BUZZ`; 25 until the owner asked), nosedive
 at 30 on the flat, 32 down a 10% descent, 28 up a 10% climb. Full lean: 22 mph in about 3.7 s,
 25 in 4 to 5 s, 25 to 30 in 5.5 to 6.5 s on level going (seeded at 25 mph on six great-lake
 shores; climbs stretch it), then the nose drops about 1 s past the nosedive speed. 45% lean cruises at

@@ -135,5 +135,5 @@ or shape, not more texture. Checklist: `.claude/skills/playtest/looking.md`.
 
 ## After adding anything
 
-Update the credits in `README.md`, run `npm test`, take screenshots, and publish with the
+Update the credits in `README.md`, run the tests for what you changed (`node tools/testsum.mjs <pattern> docs`), take screenshots, and publish with the
 `publish` skill (new asset files must be included in the artifact's `files` map).

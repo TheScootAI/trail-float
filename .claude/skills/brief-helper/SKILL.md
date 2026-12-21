@@ -15,15 +15,15 @@ docs, routine publishing; `haiku` mechanical lookups. Run independent jobs in pa
 ```
 Task: <one sentence goal> in "Trail Float" (your working directory is a git worktree on main).
 The owner asked, verbatim: "<owner's words>".
-READ CLAUDE.md first (it is short), then ONLY these docs: <docs/features/<x>.md for the features the task
+READ the CLAUDE.md in your worktree (the copy loaded automatically may be older), then ONLY these docs: <docs/features/<x>.md for the features the task
 touches, from CLAUDE.md's "Read first" table>, and the skills <playtest / voices / ...>. Do not read the
 other docs/features files.
 Setup: you have your OWN git worktree (never share one); bash tools/wt-setup.sh (links node_modules, prints a free dev-server port).
 Art styles: the owner's standing decision: only the default (Original) art style matters now; the other art styles are locked ("soon"). Do not touch or test them beyond the Original-shader hash test.
 Look changes: gate every visual change behind ONE flag (e.g. CLEAR_LIGHT in src/world/env.js / timeofday.js) with a URL switch as the A/B off switch (e.g. ?clearlight=0 gives today's look bit for bit).
 Design / scope: <what to build; what is decided already; what NOT to change>.
-Hard rules: headless core (util, land, fauna, physics, buddy, dims, ragdoll, lakeplan, boardstyle,
-chatter: no three.js, no DOM); one world function (meshes, physics, placement all sample land.js);
+Hard rules: the headless core imports no three.js and touches no DOM (the module list is in docs/rules.md,
+the last "Headless-testable core" list there); one world function (meshes, physics, placement all sample land.js);
 pickers never sample the ground (groundHeight reads what they shape); "metres of trail" use
 trailAhead / trailLength, never s + d; check every instance (all mountains, lakes, drops), not the
 first; never put a time limit on a download; the owner's decisions in CLAUDE.md stand.
@@ -62,7 +62,7 @@ suggestions you add are advice: say which lines the helper may change its mind o
   'Before reporting' steps of your brief and report in the same format."
 - **Merge main in its own worktree**: "main has moved (<what landed>). In your worktree:
   git fetch origin main && git merge origin/main; resolve conflicts keeping both sides' docs
-  and features; node tools/testsum.mjs; commit; report the new head and any conflict you
+  and features; node tools/testsum.mjs <patterns for what both sides touched> docs; commit; report the new head and any conflict you
   resolved by choice."
 - **Fix after review**: "Review found: <numbered list, file:line>. Fix each, test, commit,
   report what changed per item."

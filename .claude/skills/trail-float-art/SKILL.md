@@ -51,7 +51,7 @@ node tools/imgdiff.mjs "$shots/before" "$shots/after" --out "$shots/difference"
 
 The capture helper needs Playwright with Chromium. If unavailable, use local Chrome with the matching URLs in the notes. Open the images and read the console. Check for loading overlays, shader errors, missing props and stale builds. Pixel differences show where something changed. Judge whether it helped by looking at the frames.
 
-Run `npm run build` and relevant tests, then the full suite when practical. Compare failures to the starting commit on the same machine. Review intentional shader changes before refreshing a shader fingerprint. Leave unrelated gameplay expectations alone.
+Run `npm run build` and the relevant tests (`node tools/testsum.mjs <pattern>`; the full suite only when the owner asks). Compare failures to the starting commit on the same machine. Review intentional shader changes before refreshing a shader fingerprint. Leave unrelated gameplay expectations alone.
 
 Show the strongest matched comparison, the hardest case you tested, and any remaining visual or performance uncertainty. Include the branch or local preview when requested. If you only reviewed screenshots, say so.
 
