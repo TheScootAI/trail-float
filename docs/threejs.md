@@ -52,8 +52,9 @@ OrbitControls) and the wiki's Migration Guide, "187 → 188". What touched this 
   `installShaderPatches()` instead wraps the `RE_IndirectSpecular` block of
   `lights_fragment_begin` in `#define getIndirectLightRadiance( v, n, r ) vec3( 0.0 )` ...
   `#undef`: only the environment map reflects, as in r187 (and it saves that lookup's
-  `dFdx` / `dFdy` and two `sqrt` per Standard pixel). Shots after: within 0.4 mean, about 1%
-  of pixels, the rest is the new multiscatter (`radiance * ( single + multi )`). It also
+  `dFdx` / `dFdy` and two `sqrt` per Standard pixel; not measured, no GPU). Shots after:
+  within 0.4 mean and about 1% of pixels of r187, which is the noise floor (two shots of
+  the same r188 build differ by 0.1 to 0.5). Undo: delete that block of `installShaderPatches()`. It also
   covers the forest's bake scene (`forest.js`, an AmbientLight), as ShaderChunk is global.
 - **`iblIrradiance` is gone**, environment irradiance goes to `irradiance` and
   `RE_IndirectSpecular()` lost its `irradiance` argument (#35570). No patch of ours used
@@ -70,7 +71,10 @@ OrbitControls) and the wiki's Migration Guide, "187 → 188". What touched this 
   for our uses). Unchanged: `Timer`, the shadow map code (`PCFShadowMap` rule stands).
 - `tests/original-shader.test.mjs` now also fails if any patch target is missing from
   three's text (env.js warnings, the headlight patch, trees.js's leaf regex, and every
-  `replace('#include <x>'` in `src/`). Its hash moved only by the 13 chunks three changed.
+  `replace('#include <x>'` in `src/`). Its hash (and `clearlight.test.mjs`'s) moved by the 11
+  chunks whose built text three changed (`iridescence_fragment` changed only in a comment, which
+  the build strips) and by the patch above, in `lights_fragment_begin`; no `env:`, `terrain:`,
+  `water:` or post piece moved.
 
 ## renderer.info (moved from CLAUDE.md "Verifying changes")
 
