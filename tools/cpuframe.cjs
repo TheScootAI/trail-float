@@ -2,8 +2,10 @@
 //   node tools/cpuframe.cjs [--q high] [--z 120] [--seconds 6] [--speed 7] [--base URL] [--extra 'grass=1&thin=0'] (--extra touch=1: the iPad's Ultra)
 //                           [--draw] [--w 844 --h 390] [--backend classic|fallback|webgpu]
 // --draw also times render submission (post.render: three.js walking the scene and issuing the WebGL calls for every pass)
-// and prints the draw calls and triangles. Software GL can block inside a call while it rasterises, so take it with a small
+// and, on classic, prints the draw calls and triangles (gpucost.cjs has them for every backend). Software GL can block inside a call while it rasterises, so take it with a small
 // viewport (--w 211 --h 98, the same aspect) and as an upper bound (docs/features/webgpu-proto.md "Baseline").
+// On the new renderer (webgpu, fallback) the draw calls themselves are left out: here they block for seconds a frame, so the
+// number would be the rasteriser's. It is then what three does for a frame, not to be held against classic's, which has them in.
 // Rides the autopilot without drawing and, at every 60 Hz step, times each of present()'s updates
 // (the same calls in the same order) and the simulation tick (t.run of one step). Prints the mean
 // and the 95th percentile per frame in microseconds. JavaScript time only: no GPU work is in it,
@@ -52,6 +54,7 @@ async function main() {
       // (every preset has the post chain; the new renderer may not yet: then its one pass to the screen. updateFrame: a new
       // frame as far as three can tell, or the shadow map is only drawn once in this whole task)
       if (draw) parts.draw = () => (t.renderer.info.reset(), t.renderer.updateFrame?.(), t.post ? t.post.render(1 / 60, 0.5, 0) : t.draw(0));
+      if (draw && t.renderer.backend) t.renderer.backend.draw = () => {};
       const times = Object.fromEntries(Object.keys(parts).map((k) => [k, []]));
       const total = [];
       // warm up (cells generated round the start), then measure
@@ -73,7 +76,7 @@ async function main() {
       };
       const out = { backend: [t.backend], total: stat(total) };
       for (const k of Object.keys(times)) out[k] = stat(times[k]);
-      if (draw) out.calls = [t.renderer.info.render.drawCalls ?? t.renderer.info.render.calls, Math.round(t.renderer.info.render.triangles / 1000) + 'k tris'];
+      if (draw && !t.renderer.backend) out.calls = [t.renderer.info.render.drawCalls ?? t.renderer.info.render.calls, Math.round(t.renderer.info.render.triangles / 1000) + 'k tris'];
       return out;
     }, [+opt('--seconds', 6), +opt('--speed', 7), argv.includes('--draw')]);
     console.log('microseconds per frame: mean, p95, worst');

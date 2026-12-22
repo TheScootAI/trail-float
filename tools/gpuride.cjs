@@ -97,7 +97,7 @@ async function step([every, speed]) {
   if (s.crashed || s.v < 0.5) {
     w.land ||= await import('/src/world/land.js');
     s.reset(w.land.trailAhead(s.z, 6));
-    t.rider.reset?.();
+    t.rider.endFall(); // (or the camera stays with the one lying there)
     t.chase.snap(s);
     t.run(0.5, { speed, render: false });
   }
