@@ -129,11 +129,11 @@ A fresh critic's faults, each compared before and after at the same spot. Same r
 | Flat-bottomed pale strips from 25 m, their front riding along with the player, then a bald hill | With distance a card loses its root shadow and its blade against blade and goes over to its ground's colour, its foot more ragged (`CARD2.fade`). Past `GROUND2.field` the ground takes over: clumps lit from the sun's side, bands of sage and tawny, and further out lines of willow along the hollows. Painted, so nothing pops; no grass added. |
 | **Roots** were three green tubes | `rootGeometry2`: a stout root that wanders over the trail, worn to pale wood where wheels pass, thinner ones leaving it, soil heaped along it, ends running on into the verge. Colours of its own, only the light and dark of the bark photo. Laid on the tread's hollow, which the wheel's surface has under it as well. Where they are and what the wheel feels is untouched. |
 | A burn: gold trail, black ground, clean mossy boulders | Ash on the ground and trodden into the tread (least in its middle: it still reads first); rocks, logs and stumps lose their moss, soot on their sides, ash on top (`BURNT`, `aSite.y`). |
-| **Banks** cut as if by machine | The gravel and the bare bank wander more, and `_shoreline` lays bunches of stones and a few sedges on the waterline, from its own stream of numbers: nothing else moves, nothing is solid, no stone over about half a metre on the dry side. The bank's shape is `land.js`'s, and is as it was. |
+| **Banks** cut as if by machine | The gravel and the bare bank wander more, and `_shoreline` lays bunches of stones and a few sedges on the waterline, from its own stream of numbers: nothing else moves, nothing is solid, no stone over about half a metre on the dry side (those standing in the water are bigger). The bank's shape is `land.js`'s, and is as it was. |
 
 - `aSite` (x how open, y how burnt) is per cell, one more vertex buffer on cards and props. The flower cards now use all 8 that WebGPU allows: a
   new per-instance number for them has to be packed into one there is.
-- Cost: two more noise reads a pixel in a meadow past 14 m; about 1,900 triangles a root (660 before), at most 128 in view.
+- Cost: two more noise reads a pixel in a meadow past 14 m; 1,770 triangles a root (972 before; measured), at most 6 on the tread within its 60 m, plus those along the edges.
 
 ## Must not break (moved from CLAUDE.md)
 

@@ -255,6 +255,7 @@ export function rootGeometry2() {
     });
     for (let i = 0; i < path.length - 1; i++) {
       for (let j = 0; j < seg; j++) {
+        if (Math.cos(((j + 0.5) / seg) * Math.PI * 2) > 0.6) continue; // (its underside: always in the ground)
         const a = base + i * (seg + 1) + j;
         const b = a + seg + 1;
         idx.push(a, b, b + 1, a, b + 1, a + 1);
@@ -285,8 +286,9 @@ export function rootGeometry2() {
     }
   };
   const line = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+  const MAIN = 36;
   // the main one: from a trunk somewhere off -x, thinning toward +x
-  const main = line(46, (f) => {
+  const main = line(MAIN, (f) => {
     const x = -1.95 + 3.75 * f;
     const w = Math.abs(x) / ROOT_B;
     const on = ROOT_TOP * (1 - w ** 4); // the profile the wheel rides
@@ -294,20 +296,20 @@ export function rootGeometry2() {
     const k = smoothstep(0.8, 1.0, w);
     return [x, on + (off - on) * k, 0.1 * wob(0.8, x) + 0.05 * x * Math.abs(x), 0.092 - 0.044 * f + 0.009 * Math.sin(x * 8.7)];
   });
-  const mainAt = (x) => main[Math.round(((x + 1.95) / 3.75) * 45)];
+  const mainAt = (x) => main[Math.round(((x + 1.95) / 3.75) * (MAIN - 1))];
   tube(main, 10, 0.4);
   soil(main.filter((p) => Math.abs(p[0]) < 1.4), 0.5, 0.13, 0.02);
   // [leaves the main one at x, ends at x, how far along the trail by then, radius, top, its own bends, up and down through the dirt]
   for (const [xa, xb, dz, r, top, ph, dip] of [[-0.8, 1.75, 0.34, 0.052, 0.052, 2.2, 0.012], [-0.3, 1.5, -0.32, 0.038, 0.036, 4.4, 0.016], [0.45, -1.7, 0.36, 0.034, 0.032, 1.1, 0.016], [-1.2, 0.15, -0.36, 0.036, 0.034, 5.3, 0.014]]) {
     const z0 = mainAt(xa)[2];
-    const path = line(22, (f) => {
+    const path = line(16, (f) => {
       const x = xa + (xb - xa) * f;
       const w = Math.min(Math.abs(x) / ROOT_B, 1.2);
       const t = top * (1 - 0.35 * w ** 4) + dip * Math.sin(x * 5.1 + ph) - 0.1 * smoothstep(0.8, 1, f);
       return [x, Math.min(t, top + 0.012), z0 + dz * Math.sqrt(f) * (1 - 0.15 * f) + 0.035 * wob(ph, x * 1.4) * f, r * (1.15 - 0.65 * f)];
     });
-    tube(path, 7, ph);
-    soil(path.slice(2, -3), 0.5, 0.07, 0.012);
+    tube(path, 6, ph);
+    soil(path.slice(1, -2), 0.5, 0.07, 0.012);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
