@@ -8,11 +8,12 @@ import { COLORS, SUN_INTENSITY, HEMI_INTENSITY } from '../world/env.js';
 
 export const impostors = true; // forest.js bakes the atlas
 
+const photo = ownMap();
+const bakedLeaf = vec4(unpremultiply(photo), photo.a); // (one node for every tile: one shader)
 /** Patch the material a tree's leaves are baked with, in place (GLSL: UNPREMULTIPLY_GLSL); three keeps the node when it converts it. */
 export function bakeLeaf(mat) {
   mat.name = 'ow-bake-leaf';
-  const photo = ownMap();
-  mat.colorNode = vec4(unpremultiply(photo), photo.a);
+  mat.colorNode = bakedLeaf;
   return mat;
 }
 
