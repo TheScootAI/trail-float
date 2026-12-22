@@ -202,4 +202,9 @@ crawled with specks, and the conifers were rounded yellow-green lobes. Both rend
   swelled as it went away (`uLeafCut`: 0 gain for conifers, the old numbers for every other tree). Twig cards are 0.7 as wide and 1.12 as long (`slimCards`; saplings all but keep their width, having few):
   narrow sprays, not maple leaves. The billboards bake the same tint and cut, and carry the same glow.
 - Must not break: a tree's size, `crownRadius`, `lowReach`, colliders, placement and shadow (`shadowLeaves` is made before the cards are slimmed) are the grown tree's.
+- Measured (classic, High, day, before / after). `popmeter.cjs`, forest set changes: z 1236 53 / 53 px per metre at 10 / 7 of brightness, z 486 1 / 0. The trees'
+  fades moved 1 m nearer with the camera held, at the same six places (`fademeter.cjs` rides on, so two runs of it do not stand in the same places): conifers full mesh to mid LOD
+  248 / 43 px, mid LOD to billboard 138 / 158 (the colours now match, mesh 68, 84, 80 and billboard 67, 82, 83 of 255 where they were 49, 69, 42 and 66, 81, 76;
+  what is left is dark outlines on a pale sky), every other tree 424 / 505. All: 810 / 706.
+- Still to do: far conifer billboards keep rounded tops (a tile is 256 x 512); charred twigs under a quarter of a pixel wide still break into dashes.
 - Cost: no texture, draw call or triangle; two `exp` a sky pixel; conifer cards draw about a fifth less area. Frame rate not measured (no GPU here).

@@ -14,7 +14,7 @@
 // fog (FAR_FOG_GLSL): the usual haze up to a few metres above the camera's own height, thinning to a
 // far lighter one 40 m above it ("the haze lies in the valleys", as env.js has it for
 // the camera on a mountain). So a mast rises out of the haze over the treetops while its
-// foot, and anything short, fades exactly as the forest does: there is nothing to pop.
+// foot, and anything short, fades exactly as the forest does: there is nothing to pop. (Original since LOOK2: by height in the view, RISE.)
 // Tall steel has three levels of detail: the lattice itself (inside LOD_LATTICE), the furniture
 // round it (fences, huts, dishes, guys: inside LOD_NEAR), and beyond the lattice's range a few
 // solid boxes of the same outline, because a 24 cm steel angle 150 m away is half a pixel and
