@@ -108,13 +108,14 @@ GLSL in `terrain.js` (`GROUND2_*_GLSL`), the twin in `src/gpu/terrain.js`, `src/
 | Sunset ground broken into black specks | A bump never faces the sun less than `shade` (half, at sunset) of what the land under it does; bumps 40% lower at a low sun, and flat past 55 m, where the normal photos are not read. |
 | Steep banks stretched the photo | Where the land's normal y is under about 0.78 the needles photo is laid on from the side (one of two directions, the seam broken by noise): bare bank with roots. Texture only: `land.js` untouched. |
 | Sidewinder granite blue and blurred | The tread's own stones in a warm buff grey, needles in drifts, no lawn. |
-| Burn one flat grey, green fringe on its tread | Black charred needles, ash drifts, rust-brown scorch; no grass layer there; soot on the tread's sides. |
+| Burn one flat grey, green fringe on its tread | Black charred needles, ash drifts, rust-brown scorch; no grass layer there; soot on the tread's sides; the edge wanders 65% less (`burnRag`: gold on black made a saw blade of it). |
 
 - The mushroom trip's rainbow keeps its clean edge (`OW_TRIP` in the GLSL, `trip` in the TSL).
 - The shore, the wet strip and the water are as they were (`docs/features/water.md`): gravel is exempt from all of it.
 - Cost: same number of textures, samplers and draw calls; `meadow_*` is about 100 KB more than the `grass_*` it is loaded instead
   of. More arithmetic a pixel, two layers read on the tread's sides, two more reads on banks only, none of the normals past 55 m.
-  In software (classic, 844 x 390, four views, two runs each) the ground takes 10 to 15% longer, a whole frame about 4%. Not measured on a phone.
+  In software (classic, 844 x 390, four views, two noisy runs: single views from -10% to +26%) the ground
+  averaged about 12% longer, a whole frame about 4%. Not measured on a phone.
 
 ## Must not break (moved from CLAUDE.md)
 

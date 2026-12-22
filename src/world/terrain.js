@@ -195,6 +195,7 @@ export const GROUND2 = {
   lush: [1.4, 1.32, 1.02], // the sward's two colours, over meadow_col: green hollows ...
   dry: [1.95, 1.7, 1.18], // ... and straw-dry rises
   bank: [0.88, 0.68], // the ground's own normal y: turf above the first, bare bank below the second
+  burnRag: 0.65, // how much less it wanders in a burn, where gold on black made a saw blade of it
   matt: LOW_SUN ? [0.5, 0.2, 0.7] : [0.75, 0.4, 0.7], // how much of three's sheen the sward, the litter and a burn's char lose: against the sun it greyed the whole meadow
   relief: LOW_SUN ? 0.6 : 0.9, // of the photos' bumps (a low sun makes much of the smallest)
   flat: [6, 55], // m from the camera over which those bumps go flat: past the second the normal photos are not read at all
@@ -365,7 +366,7 @@ ${LOOK2 ? '    vec3 owDx = dFdx(vWPos), owDy = dFdy(vWPos);\n' : ''}    vec4 nzL
     float owLong = uFar * smoothstep(300.0, 450.0, owFar);
     owVista = max(owVista, owLong);
     if (owVista > 0.0) edge += owVista * (0.9 * smoothstep(150.0, 450.0, owFar) + uFar * min(2.2, 0.0026 * max(owFar - 400.0, 0.0)));
-${LOOK2 ? `#ifndef OW_TRIP\n    edge += (nzS.r - 0.5) * ${f3(GROUND2.rag[0])} + (nzM.g - 0.5) * ${f3(GROUND2.rag[1])};\n#endif\n` : ''}    float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
+${LOOK2 ? `#ifndef OW_TRIP\n    edge += ((nzS.r - 0.5) * ${f3(GROUND2.rag[0])} + (nzM.g - 0.5) * ${f3(GROUND2.rag[1])}) * (1.0 - ${f3(GROUND2.burnRag)} * vBerm.z);\n#endif\n` : ''}    float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
     // a berm (x: 0..1 up its wall, 1..2 down its back; y: its height here) is packed dirt
     // like the tread, a shade darker, with a pale worn lip along its crest
     float wall = smoothstep(0.03, 0.13, vBerm.y + (nzS.r - 0.5) * 0.04);

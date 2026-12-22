@@ -77,7 +77,8 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
 
     // --- where each layer belongs
     const td = mix(land.w.abs(), land.x.abs(), land.x.abs().smoothstep(4.5, 6.5)).toVar();
-    const edge = nzS.r.sub(0.5).mul(0.26 + (LOOK2 && !trip ? GROUND2.rag[0] : 0)).add(nzM.g.sub(0.5).mul(0.2 + (LOOK2 && !trip ? GROUND2.rag[1] : 0))).add(TRAIL_HALF_WIDTH).toVar();
+    const edge = nzS.r.sub(0.5).mul(0.26).add(nzM.g.sub(0.5).mul(0.2)).add(TRAIL_HALF_WIDTH).toVar();
+    if (LOOK2 && !trip) edge.addAssign(nzS.r.sub(0.5).mul(GROUND2.rag[0]).add(nzM.g.sub(0.5).mul(GROUND2.rag[1])).mul(berm.z.mul(-GROUND2.burnRag).add(1)));
     const far = positionWorld.distance(cameraPosition).toVar();
     const long = uFar.mul(far.smoothstep(300, 450)).toVar();
     const vista = berm.w.max(long).toVar();
