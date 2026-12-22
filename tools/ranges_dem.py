@@ -20,7 +20,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 ap = argparse.ArgumentParser()
 ap.add_argument('--cache', default='/tmp/ranges-dem')
 ap.add_argument('--out', default='public/assets/ranges2.webp')
-ap.add_argument('--width', type=int, default=6144)
+ap.add_argument('--width', type=int, default=4096)  # (4096: the widest texture every WebGL 2 phone surely takes, and as sharp as the picture)
 ap.add_argument('--quality', type=int, default=82)
 A = ap.parse_args()
 
@@ -30,7 +30,7 @@ VE, UP = 1.85, 330.0  # times as tall; the eye over the valley floor, m
 EMIN, EMAX = -0.09, 0.215
 NORTH = math.radians(215)  # compass bearing of the game's az 0
 SUN_AZ, SUN_EL = math.radians(55), math.radians(30)  # the light on the slopes: a little to the side of the game's sun (az 25 to 28), so it rakes them
-SS = 2  # supersampling, each way
+SS = 3  # supersampling, each way
 W = A.width
 H = round(W / (2 * math.pi) * (EMAX - EMIN))
 rng = np.random.default_rng(47)

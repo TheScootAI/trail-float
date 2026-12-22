@@ -99,7 +99,7 @@ grey. The snow was coloured from the clouds' own two colours, the hills were thr
 Tweaks could not fix the shapes, so the horizon is rebuilt; `?look=0` keeps Codex's strip and crags as they were. What is kept
 of it: an alpine wall under snow all the way round, one strip sampled by bearing, one download for day and sunset.
 
-- **Real ground.** `tools/ranges_dem.py` renders `public/assets/ranges2.webp` (6144 x 298, RGBA) from USGS elevation (public domain,
+- **Real ground.** `tools/ranges_dem.py` renders `public/assets/ranges2.webp` (4096 x 199, RGBA) from USGS elevation (public domain,
   Terrain Tiles on AWS): a full turn from the Sawtooth Valley, Idaho, 1.85 times as tall. It adds what the survey is too smooth
   for or does not hold: gullies running down the steep high faces, snow where it stays (high, in the gullies, not on the
   steepest rock), forest under the tree line with single conifers on the near ridges, slides and meadows, low wooded ridges on the flat valley floor, and banks of mist.
@@ -114,5 +114,5 @@ of it: an alpine wall under snow all the way round, one strip sampled by bearing
   (`tests/lookranges.test.mjs` checks it). The slopes are lit from 27 degrees to the side of the real sun, so they are raked and not flat; toward the sun
   the shader takes up to 55% of that light away (backlit).
 - **Cost**: one texture read (as before) and about 30 fewer ALU operations' worth of sines: the two crag layers (12 `sin` a sky pixel) are gone. No draw call.
-  Download 310 KB instead of 179; texture memory 9.8 MB with mips instead of 4.
+  Download 145 KB instead of 179; texture memory 4.3 MB with mips, as before (no wider than 4096: every phone's GPU takes it).
 - Until the strip is in, or if it fails, there is open haze and sky.
