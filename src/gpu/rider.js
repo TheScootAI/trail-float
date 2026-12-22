@@ -1,4 +1,5 @@
 // The riders' own light: src/rider/skin.js riderSkyLight in TSL. docs/features/webgpu-port.md.
+import { smoothBias } from './cover.js';
 import { Fn, vec3, diffuseColor, materialEmissive, normalWorld, normalView, positionViewDirection } from 'three/tsl';
 
 const SKY = vec3(0.36, 0.52, 0.82);
@@ -16,7 +17,10 @@ const skyLight = Fn(() => {
   return materialEmissive.add(fill.mul(diffuseColor.rgb.mul(0.55).add(0.012))).add(sheen);
 })();
 
+const bias = smoothBias(); // (or a sleeve's folds and the inside of a cuff look the shadow up off the cloth)
+
 /** `mat`: a character's own MeshStandardMaterial, from its file; patched in place (three's conversion keeps a node set on it). */
 export function riderSkyLight(mat) {
   mat.emissiveNode = skyLight;
+  mat.receivedShadowPositionNode = bias;
 }

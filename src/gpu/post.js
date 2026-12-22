@@ -365,6 +365,9 @@ export class Post {
   render(dt, speedFactor, speedBlur = 0) {
     const u = this.u;
     const cam = this.camera;
+    // a frame of three's own for every picture: it poses the skinned riders, draws the shadow map and takes a light's colour
+    // once a frame, and by itself counts display frames, so a second picture in one (the tools' t.run, t.view) kept the first's
+    this.renderer.updateFrame();
     this.renderer.setRenderTarget(this.sceneRT);
     this.renderer.render(this.scene, cam);
     if (this.fans) {

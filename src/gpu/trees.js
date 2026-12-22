@@ -6,6 +6,7 @@ import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { bool, vec3, vec4, dot, sin, cos, mix, step, float, positionGeometry, positionWorld, cameraPosition, materialReference, instanceIndex, varying } from 'three/tsl';
 import { live, perMaterial, ownMap } from './atmosphere.js';
 import { LeafMaterial, place, origin, owSway, owPushLocal, owKeep, unpremultiply } from './foliage.js';
+import { smoothBias } from './cover.js';
 import { shared } from '../world/env.js';
 import { TIME } from '../timeofday.js';
 
@@ -59,6 +60,7 @@ export function barkMaterial(src, uniforms) {
   mat.userData.burnFrom = { value: 1e9 }; // the first charred tree in the instance buffer (forest.js)
   mat.ow = { ...uniforms, uBurnFrom: mat.userData.burnFrom };
   place(mat, bark, casting(bark, 1));
+  mat.receivedShadowPositionNode = smoothBias();
   mat.maskNode = owKeep(fade, fadeIn);
   mat.maskShadowNode = bool(true);
   const above = positionWorld.y.sub(varying(origin.y));
