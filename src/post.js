@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
-import { TIME, ART } from './timeofday.js';
+import { TIME, ART, BLOOM_FROM } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -118,7 +118,7 @@ const fanGlsl = (n) => /* glsl */ `
 const BLOOM_FACTORS = [1.0, 0.8, 0.6, 0.4, 0.2]; // UnrealBloomPass's
 const BLOOM_KERNELS = [6, 10, 14, 18, 22]; // ditto (r187: linear-sampled pairs)
 const BLOOM_RADIUS = 0.7;
-const BLOOM_THRESHOLD = 0.92;
+const BLOOM_THRESHOLD = BLOOM_FROM; // (0.92; higher by day with LOOK2)
 // 1: the finest level (half the scene each way) is dropped and its weight given to the next. Its bright
 // pass, blur and composite at half size were about 5 full screens of texture reads a frame for 15% of
 // the bloom's light; at a quarter it is the same picture (tools/imgdiff.mjs: within the shots' own noise,

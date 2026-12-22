@@ -13,7 +13,7 @@ import { setTripDebug, tripZone, tripAt, trailTrips, tripState } from './world/t
 import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
 import { loadSection, layOwnerHill } from './sectionload.js';
-import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
+import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, BEAM, AUTORIDE_KEY, autoRide } from './timeofday.js';
 import { STYLE_NAME, DEFAULT_STYLE, KIT, CLEAR_LIGHT, LOOK2 } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
 // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
@@ -45,7 +45,7 @@ import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, VARIAL_SAFE_V, airPace, airStretch, AIR_STRETCH, PRELOAD_HOP } from './rider/physics.js';
 import { DrawView } from './rider/drawview.js';
-import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
+import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight, installBeam } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle, UNLOCK_KEY, parseUnlocks, serialiseUnlocks, ALL_UNLOCKED, isUnlocked } from './boardstyle.js';
 import { Stoke, Odometer, SWITCH_MULT, SIDE_TRAIL_MULT as SIDE_MULT, distText, pointsText, readFrame, newFrame } from './stoke.js';
 import { findAt, findsOn, hintFor } from './world/finds.js';
@@ -227,6 +227,7 @@ async function boot() {
   const gpu = await openGpu(canvas, params, quality, (plan) => gpuLost(plan)); // the WebGPU renderer (docs/features/webgpu-port.md); null with ?backend=classic: the WebGL one, below
   // Shader patches must be installed before any material compiles.
   if (!gpu) installShaderPatches(quality, { headlight: HEADLIGHT });
+  if (!gpu && HEADLIGHT && BEAM) installBeam(THREE.ShaderChunk, BEAM);
 
   const renderer = gpu || new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   renderer.info.autoReset = false; // reset once per frame in frame()
@@ -573,7 +574,7 @@ async function boot() {
   // the board's resting angle on its tail (the Workshop's: workshop.js), for a rider stepping off at a stop (stepoff.js)
   const REST = restAngle(board).angle;
   const REST_NOSE = restAngle(board, 1).angle; // (... and on its nose: a quick stop riding switch rests on the trailing end, stepoff.js `end`)
-  const headlight = HEADLIGHT ? addHeadlight(board, TIME.headlight) : null; // (the player's board only)
+  const headlight = HEADLIGHT ? addHeadlight(board, { ...TIME.headlight, ...BEAM }) : null; // (the player's board only)
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   sim.clock = SCALE; // (the windows a rider times by hand keep their wall-clock length: physics.js BoardSim.clock)

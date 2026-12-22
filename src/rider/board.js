@@ -889,6 +889,38 @@ export function poseBoard(board, sim, rest = 0) {
 }
 
 /**
+ * The beam's look in the WebGL renderer (timeofday.js BEAM), put in three's spot loop just before the material takes the light, after
+ * env.js installShaderPatches (its twin on WebGPU: gpu/lights.js). `decay < 1` is the headlight: the Workshop's lamp has 2.
+ * A surface with neither `owRim` nor `owGround` (env.js, a low sun's) is foliage, which takes a light from the side too.
+ */
+export const beamGLSL = (beam) => /* glsl */ `if ( directLight.visible && spotLight.decay < 1.0 ) {
+			directLight.color *= getSpotAttenuation( spotLight.coneCos, spotLight.penumbraCos, dot( directLight.direction, spotLight.direction ) );
+			directLight.color *= smoothstep( ${beam.near[0].toFixed(2)}, ${beam.near[1].toFixed(2)}, distance( spotLight.position, geometryPosition ) );
+			float owFace = dot( geometryNormal, directLight.direction );
+			owFace = saturate( mix( owFace * 0.75 + 0.25, owFace, max( owRim, owGround ) ) );
+			vec3 owIn = directLight.color * owFace;
+			float owK = max( owIn.r, max( owIn.g, owIn.b ) ) / ${beam.most.toFixed(2)};
+			owK = inversesqrt( 1.0 + owK * owK );
+			vec3 owOut = diffuseColor.rgb * owIn * ( owK * RECIPROCAL_PI / mix( ${beam.cap.toFixed(3)}, ${beam.ground.toFixed(3)}, owGround ) );
+			float owTop = max( owOut.r, max( owOut.g, owOut.b ) );
+			directLight.color *= owK * inversesqrt( 1.0 + owTop * owTop );
+		}
+		`;
+
+/** Put it in the chunk (`chunks`: THREE.ShaderChunk). Says whether it went in. */
+export function installBeam(chunks, beam) {
+  const src = chunks.lights_fragment_begin;
+  const at = src.indexOf('getSpotLightInfo( spotLight,');
+  const call = at < 0 ? -1 : src.indexOf('if ( directLight.visible ) RE_Direct(', at);
+  if (call < 0) {
+    console.warn('headlight beam patch did not apply (three.js chunk changed?)');
+    return false;
+  }
+  chunks.lights_fragment_begin = src.slice(0, call) + beamGLSL(beam) + src.slice(call);
+  return true;
+}
+
+/**
  * The player's headlight at a sunset (docs/features/headlight.md): one SpotLight, no shadows, in the
  * deck's frame (`tilt`), so it pitches, rolls, flies and falls with the board. Only main.js makes it, and
  * only when timeofday.js headlightWanted says so at boot (a light is baked into every program).
@@ -898,6 +930,7 @@ export function addHeadlight(board, spec) {
   const { tilt } = board.userData;
   const light = new THREE.SpotLight(new THREE.Color(...spec.color), 0, spec.distance, (spec.angle * Math.PI) / 180, spec.penumbra, spec.decay);
   light.name = 'headlight';
+  light.isOwBeam = true; // (gpu/lights.js: this spot light, not the Workshop's)
   light.castShadow = false;
   tilt.add(light, light.target);
   const h = { light, spec, sign: 0 };

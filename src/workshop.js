@@ -33,6 +33,8 @@ const PITCH_MIN = 0.06;
 const PITCH_MAX = 0.8;
 const DIST = 1.4;
 const ZOOM_MIN = 0.4; // pinch or scroll in to 40% of the distance (about 0.56 m: the wheel fills the view)
+const FIT_FAR = 4.2; // m: never farther back than this (a narrow or low free space)
+const LOW_TUNE = 0.7; // the tuning box starts above this share of the screen's height: a phone on its side, where it lies over the board
 const TAIL_DOWN = -1; // which end rests on the bench: the tail (board -Z)
 
 // ---------------------------------------------------------------------------------- textures
@@ -415,6 +417,70 @@ function buildShop(renderer) {
 }
 
 /**
+ * The board's outline as a few points: its farthest vertex in each of `DIRS` directions, in world space (the board stands
+ * still on the bench). Any view of these spans what a view of all its vertices does, to within a few millimetres.
+ */
+function outline(board) {
+  const dirs = [];
+  for (let i = 0; i < 96; i++) {
+    const y = 1 - (2 * (i + 0.5)) / 96; // (a sphere evenly dotted: the golden spiral)
+    const r = Math.sqrt(1 - y * y);
+    dirs.push([Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r]);
+  }
+  const best = dirs.map(() => -Infinity);
+  const at = dirs.map(() => new THREE.Vector3());
+  const v = new THREE.Vector3();
+  board.traverse((m) => {
+    if (!m.isMesh) return;
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      for (let d = 0; d < dirs.length; d++) {
+        const s = v.x * dirs[d][0] + v.y * dirs[d][1] + v.z * dirs[d][2];
+        if (s > best[d]) {
+          best[d] = s;
+          at[d].copy(v);
+        }
+      }
+    }
+  });
+  return at;
+}
+
+/**
+ * Where to stand so the board fills a w x h px space, and where in the picture it then is. The camera looks at TARGET from
+ * (yaw, pitch); `zoom` 1 stands back just far enough. H: the picture's height in px, tanV: half its field of view.
+ * @returns { d, x, y } the distance (m), and the board's middle in px right of and above the picture's
+ */
+export function fitBoard(points, yaw, pitch, w, h, H, tanV, zoom = 1) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // each point right of, above and toward the camera from TARGET
+  const q = points.map((p) => {
+    const x = p.x - TARGET.x, y = p.y - TARGET.y, z = p.z - TARGET.z;
+    const out = x * sy + z * cy;
+    return [x * cy - z * sy, y * cp - out * sp, y * sp + out * cp];
+  });
+  const px = H / 2 / tanV;
+  const span = (d) => {
+    let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity;
+    for (const [x, y, z] of q) {
+      const k = px / Math.max(0.05, d - z);
+      l = Math.min(l, x * k); r = Math.max(r, x * k); b = Math.min(b, y * k); t = Math.max(t, y * k);
+    }
+    return { w: r - l, h: t - b, x: (l + r) / 2, y: (b + t) / 2 };
+  };
+  let d = DIST;
+  for (let i = 0; i < 8; i++) {
+    const s = span(d);
+    d = Math.max(0.8, Math.min(FIT_FAR, d * Math.max(s.w / w, s.h / h)));
+  }
+  // zoomed in, what the camera looks at (the wheel) comes to the middle, and no closer than the zoom ever went
+  const s = span(d);
+  const in01 = (1 - zoom) / (1 - ZOOM_MIN);
+  return { d: Math.max(DIST * ZOOM_MIN, d * zoom), x: s.x * (1 - in01), y: s.y * (1 - in01) };
+}
+
+/**
  * The angle (rad, about the axle) at which the board's frame first touches the ground when tipped
  * toward `sign` (-1 the tail, +1 the nose): its resting position. Also says which part touches.
  */
@@ -717,6 +783,7 @@ export class Workshop {
       this.board.rotation.y = Math.PI / 2 + 0.12; // nose toward +x, a little toward the viewer
       this.board.updateMatrixWorld(true);
       this.scene.add(this.board);
+      this.outline = outline(this.board);
       if (this.style) setBoardColors(this.board, railColor(this.style, this.rider), bumperColor(this.style));
       this.buildMs.rest = Math.round(performance.now() - t0);
     }
@@ -858,14 +925,26 @@ export class Workshop {
     const cw = innerWidth || W;
     const ch = innerHeight || H;
     const scale = W / cw;
-    if (p.width > 0 && p.top > ch * 0.3) cam.setViewOffset(W, H, 0, (p.height * scale) / 2 + 6, W, H);
-    else if (p.width > 0) cam.setViewOffset(W, H, ((cw - p.left + 12) * scale) / 2, 0, W, H);
-    else cam.clearViewOffset();
-    // a narrow free area: stand back so the whole board (and a little bench) fits across it
-    const side = p.width > 0 && p.top <= ch * 0.3;
-    const free = side ? Math.max(0.25, (p.left - 12) / cw) : 1;
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-    const d = this.zoom * Math.min(4.2, Math.max(DIST, 0.6 / (tanV * cam.aspect * free), 0.4 / tanV));
+    const side = p.width > 0 && p.top <= ch * 0.3;
+    const tune = this.tuneBox.getBoundingClientRect();
+    let d;
+    if (p.width > 0 && p.left > 60 && tune.width > 0 && tune.top < ch * LOW_TUNE && this.tuneBox.parentElement === this.el) {
+      // a phone on its side: the tuning box fills the corner under the board, so what is free is left of the panel and above
+      // the box. The whole board fits in that, whichever way it is turned, and its middle is that space's.
+      const w = p.left - 44;
+      const h = tune.top - 30;
+      const f = fitBoard(this.outline, this.yaw, this.pitch, w * scale, h * scale, H, tanV, this.zoom);
+      d = f.d;
+      cam.setViewOffset(W, H, W / 2 + f.x - (22 + w / 2) * scale, H / 2 - f.y - (16 + h / 2) * scale, W, H);
+    } else {
+      if (p.width > 0 && p.top > ch * 0.3) cam.setViewOffset(W, H, 0, (p.height * scale) / 2 + 6, W, H);
+      else if (p.width > 0) cam.setViewOffset(W, H, ((cw - p.left + 12) * scale) / 2, 0, W, H);
+      else cam.clearViewOffset();
+      // a narrow free area: stand back so the whole board (and a little bench) fits across it
+      const free = side ? Math.max(0.25, (p.left - 12) / cw) : 1;
+      d = this.zoom * Math.min(4.2, Math.max(DIST, 0.6 / (tanV * cam.aspect * free), 0.4 / tanV));
+    }
     const cp = Math.cos(this.pitch);
     cam.position.set(TARGET.x + d * Math.sin(this.yaw) * cp, TARGET.y + d * Math.sin(this.pitch), TARGET.z + d * Math.cos(this.yaw) * cp);
     cam.lookAt(TARGET);

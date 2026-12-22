@@ -15,7 +15,7 @@ import { NodeMaterial, QuadMesh } from 'three/webgpu';
 import { Fn, If, Loop, float, ivec2, vec2, vec3, vec4, mat3, mix, step, dot, texture, textureSize, uniform, uniformArray, uv, screenCoordinate, screenSize, renderOutput } from 'three/tsl';
 import { SUN, FOG_SUN, rgb, live, owHash, owNoise } from './atmosphere.js';
 import { sunDir, shared, FAN_BAND } from '../world/env.js';
-import { TIME } from '../timeofday.js';
+import { TIME, BLOOM_FROM } from '../timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from '../speedblur.js';
 
 const RAYS_DIV = 2; // the shafts' buffer is this many times smaller than the scene each way
@@ -115,7 +115,7 @@ function fanLight(u, clipZ) {
 const BLOOM_FACTORS = [1.0, 0.8, 0.6, 0.4, 0.2];
 const BLOOM_KERNELS = [6, 10, 14, 18, 22];
 const BLOOM_RADIUS = 0.7;
-const BLOOM_THRESHOLD = 0.92;
+const BLOOM_THRESHOLD = BLOOM_FROM;
 const BLOOM_SKIP = 1;
 
 /** One level's gaussian, one way (`direction`), neighbouring taps merged into bilinear pairs as UnrealBloomPass has them. */

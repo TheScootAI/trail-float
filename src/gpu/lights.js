@@ -8,11 +8,11 @@
 //   owGround    0..1: ground, which takes more of a grazing sun (sunset)
 //   owOneTap    true: one shadow-map tap instead of five (leaves and grass: nobody can tell)
 //   owRim       0..1: how much back-light edge it gets at a low sun (default 1)
-import { DirectionalLight, HemisphereLight } from 'three';
-import { DirectionalLightNode, HemisphereLightNode, IrradianceNode, MeshLambertNodeMaterial, MeshPhongNodeMaterial } from 'three/webgpu';
+import { DirectionalLight, HemisphereLight, SpotLight } from 'three';
+import { DirectionalLightNode, HemisphereLightNode, IrradianceNode, SpotLightNode, MeshLambertNodeMaterial, MeshPhongNodeMaterial } from 'three/webgpu';
 import { Fn, If, float, mix, texture, uniform, renderGroup, positionWorld, positionViewDirection, cameraPosition, normalView, normalWorld, diffuseColor, pmremTexture, materialEnvIntensity } from 'three/tsl';
 import { owCanopyShade } from './atmosphere.js';
-import { TIME } from '../timeofday.js';
+import { TIME, BEAM } from '../timeofday.js';
 
 const fade = { from: uniform(1).setGroup(renderGroup), to: uniform(2).setGroup(renderGroup) }; // m from the camera: real shadows hand over to the dapple (env.js shadowPlan)
 
@@ -62,6 +62,32 @@ class SunLightNode extends DirectionalLightNode {
   }
 }
 
+/** The board's headlight (docs/features/headlight.md "Friends keep their colour"): rider/board.js beamGLSL in TSL. A soft cone and
+ * two ceilings (timeofday.js BEAM). The Workshop's lamp is left as three has it. */
+class BeamLightNode extends SpotLightNode {
+  static get type() {
+    return 'OwBeamLightNode';
+  }
+  getSpotAttenuation(builder, angleCosine) {
+    const cone = super.getSpotAttenuation(builder, angleCosine);
+    return this.light.isOwBeam ? cone.mul(cone) : cone;
+  }
+  setupDirect(builder) {
+    const data = super.setupDirect(builder);
+    if (!this.light.isOwBeam) return data;
+    const face = normalView.dot(data.lightDirection);
+    const facing = (builder.material.owRim === 0 && !builder.material.owGround ? face.mul(0.75).add(0.25) : face).saturate(); // (foliage takes light from the side too)
+    const near = this.getLightVector(builder).length().smoothstep(BEAM.near[0], BEAM.near[1]);
+    const light = data.lightColor.mul(near).toVar();
+    const into = light.mul(facing).toVar();
+    const top = (c) => c.r.max(c.g).max(c.b);
+    const ease = (x) => x.mul(x).add(1).inverseSqrt();
+    const k = ease(top(into).div(BEAM.most).toVar()).toVar();
+    const out = diffuseColor.rgb.mul(into).mul(k.mul(1 / Math.PI / (builder.material.owGround ? BEAM.ground : BEAM.cap))).toVar();
+    return { ...data, lightColor: light.mul(k).mul(ease(top(out).toVar())).toVar() };
+  }
+}
+
 /** Fill light from above and below, as diffuse only: r188's own node also reflects it as a gloss (docs/threejs.md). */
 class SkyLightNode extends HemisphereLightNode {
   static get type() {
@@ -90,4 +116,5 @@ export function installLights(plan) {
   fade.to.value = plan.fade[1];
   DirectionalLight.registerNode(SunLightNode);
   HemisphereLight.registerNode(SkyLightNode);
+  if (BEAM) SpotLight.registerNode(BeamLightNode);
 }
