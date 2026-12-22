@@ -1,12 +1,12 @@
 // The sky dome (src/world/env.js skyFrag, Original's branches), in TSL: haze to zenith, clouds, Clear Light's baked far
-// range with two lines of crags before it, the sun.
+// range with two lines of crags before it (LOOK2: one strip of real terrain), the sun.
 import { BackSide } from 'three';
 import { NodeMaterial } from 'three/webgpu';
 import { Fn, If, Loop, float, vec2, vec3, vec4, mix, smoothstep, texture, attribute, varying, atan, sin, dot, dFdx, dFdy, mat3, cameraViewMatrix, cameraProjectionMatrix } from 'three/tsl';
 import { SUN, FOG_SUN, rgb, owNoise, owSunScatter, live } from './atmosphere.js';
-import { shared, SKY_RISE } from '../world/env.js';
+import { shared, SKY_RISE, HORIZON } from '../world/env.js';
 import { TIME } from '../timeofday.js';
-import { CLEAR_LIGHT } from '../styles.js';
+import { CLEAR_LIGHT, LOOK2 } from '../styles.js';
 
 export const fbm = /*@__PURE__*/ Fn(([p0]) => {
   const p = p0.toVar();
@@ -59,7 +59,15 @@ export function skyMaterial(ranges) {
     const glow = sun.mul(sd.pow(180).mul(T.disc[1]).add(sd.pow(24).mul(T.disc[2])));
     if (T.discBehindHills) col.addAssign(disc);
     const hills = rgb(T.ranges);
-    if (CLEAR_LIGHT) {
+    if (LOOK2) {
+      const H = HORIZON;
+      const uv = vec2(az.mul(0.15915494).add(0.5), d.y.sub(H.rows[0]).div(H.rows[1] - H.rows[0])).toVar();
+      const da = vec2(d.z, d.x.negate()).mul(0.15915494).div(dot(d.xz, d.xz).max(0.001)).toVar();
+      const land = tRanges.sample(uv).grad(vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y))).toVar();
+      const lie = mix(mix(mix(rgb(H.forest), rgb(H.grass), land.g.smoothstep(0, 0.4)), rgb(H.rock), land.g.smoothstep(0.4, 0.62)), rgb(H.snow), land.g.smoothstep(0.62, 1));
+      const light = rgb(H.dark).mul(land.r.mul(0.9).add(0.5)).add(rgb(H.lit).mul(land.r.mul(sd.pow(4).mul(-0.55).add(1))));
+      col.assign(mix(col, mix(lie.mul(light), haze, land.b), land.a.mul(d.y.smoothstep(H.rows[0] + 0.002, 0.03))));
+    } else if (CLEAR_LIGHT) {
       // (gradients from the view direction, not from atan across its wrap: no seam)
       const uv = vec2(az.mul(0.15915494).add(0.146), h.div(0.255)).toVar();
       const da = vec2(d.z, d.x.negate()).mul(0.15915494).div(dot(d.xz, d.xz).max(0.001)).toVar();
@@ -69,7 +77,7 @@ export function skyMaterial(ranges) {
       const clearAir = h.smoothstep(0, 0.17).mul(rock.b.mul(-0.32).add(0.85));
       col.assign(mix(col, mix(haze, mix(shale, snow, rock.g), clearAir), rock.a.mul(rise)));
     }
-    for (let i = CLEAR_LIGHT ? 1 : 0; i < 3; i++) {
+    for (let i = LOOK2 ? 3 : CLEAR_LIGHT ? 1 : 0; i < 3; i++) {
       const wave = sin(az.mul(3 + i).add(1.3 + i * 2.1)).mul(0.5).add(sin(az.mul(7 + i * 2).add(4 + i)).mul(0.3)).add(sin(az.mul(13 + i * 5).add(0.7 * i)).mul(0.2));
       const line = wave.mul(0.042 - i * 0.009).add(0.125 - i * 0.036).toVar();
       if (CLEAR_LIGHT) {

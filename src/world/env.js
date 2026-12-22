@@ -10,7 +10,7 @@ import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
 import { TIME, ART, PAPER_STYLE, TIME_PRESETS, TIME_NAME, styled } from '../timeofday.js';
 import { LOWPOLY } from './paper.js';
-import { KIT, CLEAR_LIGHT } from '../styles.js';
+import { KIT, CLEAR_LIGHT, LOOK2 } from '../styles.js';
 import { kit } from '../gpu/kit.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
@@ -371,7 +371,7 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
   float az = atan(d.x, d.z);
   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
-${T.discBehindHills ? SUN_DISC + '\n' : ''}${alpine ? CLEAR_RELIEF(C(T.ranges), C(T.clouds[0]), C(T.clouds[1]), C(T.sun)) : ''}  for (int i = ${alpine ? 1 : 0}; i < 3; i++) {
+${T.discBehindHills ? SUN_DISC + '\n' : ''}${alpine && LOOK2 ? LOOK_RANGES(HORIZON) : `${alpine ? CLEAR_RELIEF(C(T.ranges), C(T.clouds[0]), C(T.clouds[1]), C(T.sun)) : ''}  for (int i = ${alpine ? 1 : 0}; i < 3; i++) {
     float fi = float(i);
 ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
     float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
@@ -380,7 +380,7 @@ ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each
     col = mix(col, mix(haze, ${C(T.ranges)} * (0.82 + 0.36 * side), (0.3 + fi * 0.2) * rise), under);` : `    float line = ${kit === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${kit === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
 ${alpine ? CLEAR_CRAGS(C(T.ranges)) : `    float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
     col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}`}
-  }
+  }`}
   ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -408,6 +408,28 @@ const CLEAR_CRAGS = (ranges) => /* glsl */ `    line *= 1.26 - 0.12 * fi;
     float under = 1.0 - smoothstep(line - 0.0015, line + 0.0015, d.y);
     float ridge = smoothstep(-0.01, line, d.y);
     col = mix(col, mix(haze, ${ranges}, (0.32 + fi * 0.19) * (0.27 + 0.73 * ridge)), under * rise);`;
+/**
+ * The second look pass's horizon (LOOK2; docs/features/clear-light.md "Second look pass: the horizon"), in place of the strip and
+ * the crags above: one strip baked from real terrain, foothills and valley floor and all (tools/ranges_dem.py,
+ * public/assets/ranges2.webp: R light, G what lies there: 0 forest, 0.4 grass and scree, 0.62 rock, 1 snow, B the share of haze
+ * before it, A the skyline). `rows`: d.y at the strip's foot and top. The colours are of the things themselves (`forest` ... `snow`),
+ * under the sun (`lit`) and in shade (`dark`, the sky's blue). src/gpu/sky.js draws the same.
+ */
+export const HORIZON = {
+  rows: [-0.09, 0.215],
+  ...{
+    day: { forest: [0.036, 0.064, 0.045], grass: [0.17, 0.18, 0.085], rock: [0.135, 0.13, 0.135], snow: [0.9, 0.92, 0.96], lit: [1.55, 1.35, 1.08], dark: [0.16, 0.27, 0.46] },
+    sunset: { forest: [0.03, 0.045, 0.035], grass: [0.15, 0.12, 0.07], rock: [0.13, 0.115, 0.125], snow: [0.8, 0.78, 0.85], lit: [1.7, 0.62, 0.3], dark: [0.07, 0.07, 0.2] },
+  }[TIME_NAME],
+};
+const LOOK_RANGES = (H) => /* glsl */ `  vec2 da = vec2(d.z, -d.x) * 0.15915494 / max(0.001, dot(d.xz, d.xz));
+  vec2 uv = vec2(az * 0.15915494 + 0.5, (d.y - (${H.rows[0]})) / ${(H.rows[1] - H.rows[0]).toFixed(3)});
+  vec4 land = textureGrad(tRanges, uv, vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y)));
+  vec3 lie = mix(mix(mix(${glcs(H.forest)}, ${glcs(H.grass)}, smoothstep(0.0, 0.4, land.g)), ${glcs(H.rock)}, smoothstep(0.4, 0.62, land.g)), ${glcs(H.snow)}, smoothstep(0.62, 1.0, land.g));
+  float sd2 = sd * sd;
+  lie *= ${glcs(H.dark)} * (0.5 + 0.9 * land.r) + ${glcs(H.lit)} * (land.r * (1.0 - 0.55 * sd2 * sd2)); // (toward the sun a slope shows its shaded side)
+  col = mix(col, mix(lie, haze, land.b), land.a * smoothstep(${H.rows[0]} + 0.002, 0.03, d.y)); // (all haze at the strip's foot, as the far ground is, and clearing upward)
+`;
 /** A 1 x 1 fully clear texture: the far range's stand-in until ranges.webp is in (and for good if it fails). */
 const clearTexel = () => {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1);

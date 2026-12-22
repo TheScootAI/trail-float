@@ -545,10 +545,14 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 | `node tools/bake_valley_cards.mjs` | The meadow flower card atlas |
 | `blender -b --factory-startup --python tools/lupine.py` | The lupine clump, `public/assets/props/lupine.json` (Codex) |
 | `blender -b --factory-startup --python tools/ranges.py` | The far ranges strip, `public/assets/ranges.webp` (Codex) |
+| `python3 tools/ranges_dem.py` | The horizon from real terrain, `public/assets/ranges2.webp` (numpy, scipy, pillow; about 4 minutes and 3 GB of memory, 70 MB of tiles downloaded once) |
 | `node tools/voices.mjs <dir> <id> ...` | Voice sprites and `public/assets/voices/voices.json` from recorded takes |
 | `npm run build:artifact` | A build for hosts that wrap the page and serve only some file types |
 
 ## Credits
+
+The horizon's shape is real ground, the Sawtooth Range in Idaho: elevation from the U.S. Geological Survey (3DEP, public domain),
+through [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen), reshaped by `tools/ranges_dem.py`.
 
 The ground materials and the undergrowth (ferns, grass clumps, mossy rocks, stumps, dead trunk,
 branches) are photoscans from [Poly Haven](https://polyhaven.com) (CC0), prepared by
