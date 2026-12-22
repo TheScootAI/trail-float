@@ -38,8 +38,53 @@ function shoreCode(x, z, h) {
   return -Math.min(Math.max(1 - over, 0), 6) * (sd > 6 ? (10 - sd) / 4 : 1);
 }
 
+/**
+ * `signed`: how far each vertex of a G x G grid (`cell` m apart) is from the tread, signed across it where that is the plain trail's own
+ * (`own`), 0 or more by a split's two paths and by a side trail, `trail` the same unsigned. Where the two kinds meet, the ground between
+ * a trail's minus side and a side trail went through zero, and a zigzag of dirt a cell wide was drawn where no path is. So: a sign
+ * changes across a tread's own middle and nowhere else (the two ends of an edge over it are no further from it together than
+ * from each other). Settled along the edges nearest the dirt first, so where no signs fit (one ribbon becoming two) what is left
+ * lies furthest out, where the shader reads `trail`; if any is left in a near tile it takes `trail` whole, which finds the
+ * tread as well at that spacing. Looks only: the physics asks groundHeight itself.
+ */
+export function settleSigns(signed, own, trail, G, cell) {
+  const flip = (a, b) => signed[a] * signed[b] < 0 && own[a] && own[b] && trail[a] + trail[b] <= cell * 1.3;
+  const eachEdge = (see) => {
+    for (let a = 0; a < G * G; a++) {
+      if (a % G < G - 1 && see(a, a + 1)) return true;
+      if (a + G < G * G && see(a, a + G)) return true;
+    }
+    return false;
+  };
+  if (!eachEdge((a, b) => signed[a] * signed[b] < 0 && !flip(a, b))) return; // (nearly every tile)
+  const edges = [];
+  eachEdge((a, b) => void edges.push([trail[a] + trail[b], a, b]));
+  edges.sort((p, q) => p[0] - q[0]);
+  const up = new Int16Array(G * G).map((_, i) => i);
+  const odd = new Uint8Array(G * G); // this vertex's sign against its parent's
+  const root = (i) => {
+    let o = 0;
+    while (up[i] !== i) {
+      o ^= odd[i];
+      i = up[i];
+    }
+    return [i, o];
+  };
+  let left = false;
+  for (const [far, a, b] of edges) {
+    const [ra, oa] = root(a);
+    const [rb, ob] = root(b);
+    const f = flip(a, b) ? 1 : 0;
+    if (ra !== rb) {
+      up[ra] = rb;
+      odd[ra] = oa ^ ob ^ f;
+    } else if ((oa ^ ob) !== f && far < 11) left = true;
+  }
+  for (let i = 0; i < G * G; i++) signed[i] = left && cell <= 1 ? trail[i] : root(i)[1] ? -trail[i] : trail[i];
+}
+
 /** `trip`: the tile lies by a mushroom field (tripplan.js tripZone): it also carries aTrip, how coloured the ground is (fieldGround). */
-function buildTileGeometry(x0, z0, size, trip = false) {
+export function buildTileGeometry(x0, z0, size, trip = false) {
   // (the low-poly style: tiles of 64 m and more, beyond 70 m, have half the grid: a quarter of the triangles, bigger folds)
   const N = PAPER_STYLE && size >= 64 ? N_FULL / 2 : N_FULL;
   const cell = size / N;
@@ -47,6 +92,7 @@ function buildTileGeometry(x0, z0, size, trip = false) {
   const heights = new Float32Array(G * G);
   const trail = new Float32Array(G * G);
   const signed = new Float32Array(G * G); // the same, signed across the trail where it is the trail's own (below)
+  const own = new Uint8Array(G * G);
   const bermQ = new Float32Array(G * G); // where across a berm (land.js groundHeight: out.q, out.b)
   const bermH = new Float32Array(G * G);
   for (let j = 0; j < G; j++) {
@@ -57,11 +103,13 @@ function buildTileGeometry(x0, z0, size, trip = false) {
       // Signed where |d| is the distance from the tread (the plain trail: not a split's paths or a circuit's), so a far tile's
       // vertices 4 or 8 m apart either side of the tread interpolate through zero on it and the ribbon survives (unsigned, two
       // vertices 4 m either side read 4 m from it all the way across: the trail was gone past about 100 m). docs/features/vista.md
-      signed[j * G + i] = Math.abs(Math.abs(_sample.d) - _sample.t) < 1e-4 ? _sample.d : _sample.t;
+      own[j * G + i] = Math.abs(Math.abs(_sample.d) - _sample.t) < 1e-4 ? 1 : 0;
+      signed[j * G + i] = own[j * G + i] ? _sample.d : _sample.t;
       bermQ[j * G + i] = _sample.q;
       bermH[j * G + i] = _sample.b;
     }
   }
+  settleSigns(signed, own, trail, G, cell);
   // Vertex grid: (N+1)^2 real vertices + a skirt ring => (N+3)^2
   const V = N + 3;
   const pos = new Float32Array(V * V * 3);
