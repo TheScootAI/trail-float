@@ -5,6 +5,7 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { Fn, If, float, int, vec2, vec3, vec4, mix, smoothstep, step, dot, sin, cos, texture, attribute, array, property, dFdx, dFdy, cameraPosition, cameraViewMatrix, mat3, positionWorld } from 'three/tsl';
 import { live, SUN } from './atmosphere.js';
+import { smoothBias } from './cover.js';
 import { shared, sunDir, LOW_SUN } from '../world/env.js';
 import { GROUND_LAYERS, TRIP_PALETTE, RAINBOW } from '../world/terrain.js';
 import { TRAIL_HALF_WIDTH } from '../world/land.js';
@@ -172,6 +173,7 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
   })();
   mat.roughnessNode = groundRough;
   mat.normalNode = mat3(cameraViewMatrix).mul(groundN).normalize();
+  mat.receivedShadowPositionNode = smoothBias(); // (along the photo's normals every stone looked the shadow up elsewhere: grain along its edge)
   mat.owNoCanopy = noCanopy;
   mat.owOpen = attribute('aLand', 'vec4').y;
   if (LOW_SUN) {

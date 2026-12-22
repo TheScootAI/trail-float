@@ -58,7 +58,7 @@ const packedNormal = () => {
   return n;
 };
 /** The shadow map is looked up a bias along the surface's own normal, as WebGLRenderer does; three's node goes along the normal map's. */
-const smoothBias = () => positionWorld.add(normalWorldGeometry.sub(normalWorld).mul(TIME.shadowNormalBias));
+export const smoothBias = () => positionWorld.add(normalWorldGeometry.sub(normalWorld).mul(TIME.shadowNormalBias));
 
 /** The roots across the tread, in the oaks' bark; shrinks at the end of its range (not ranked). */
 export function rootMaterial(bark, uRange) {
