@@ -3076,13 +3076,14 @@ async function boot() {
     }
     padFrame(dt);
     const c1 = prof ? performance.now() : 0;
+    // (before the draw: a resolution step resizes the canvas, which would clear a picture already drawn - one black frame)
+    if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     if (gl.down) {
       // (a lost context, or one not refilled yet: restoreGraphics draws nothing until it is)
     } else if (state === 'workshop') workshop.render();
     else render(dt);
     if (prof) hud.cpuMeter.frame(time, worldMs, c1 - c0 - worldMs, performance.now() - c1);
-    if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
     if (!maxFrames && state === 'riding') {
       // still slow with nothing left to shed: say so once (adapt.js LowFps; ?lowfps=1 shows it at once)
       const hurt = sim.crashed || rider.fall.active || respawning || cardOpen;
