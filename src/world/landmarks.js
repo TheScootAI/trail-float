@@ -88,9 +88,9 @@ const shade = (rgb, k) => [rgb[0] * k, rgb[1] * k, rgb[2] * k];
  * LOOK2: how high in the view (height over distance) tall steel is lost in the haze, and from where it is clear of it. By height alone
  * (4 to 42 m over the eye, below) a mast 600 m off came out of the haze lower than the tops of trees 300 m off, which the haze
  * hides but which still stand in front: they cut it off in the open sky in the shape of a treetop. And what is lost goes to the sky
- * that is behind it there, not to the haze's own colour. `thin`: 1 / the haze's reach, in shares of `far`, squared not to the fourth: red pales with distance.
+ * that is behind it there, not to the haze's own colour. `thin`: the haze up there, times `far`, cubed and not to the fourth: red pales with distance, and is gone by the end of the range.
  */
-export const RISE = { from: 0.075, to: 0.2, thin: 1 };
+export const RISE = { from: 0.075, to: 0.2, thin: 1.08 };
 /** The far fog (see the top of the file). `far` is the density of the haze high above the camera. */
 const farFog = (far) => LOOK2 ? /* glsl */ `
 #ifdef USE_FOG
@@ -98,7 +98,7 @@ const farFog = (far) => LOOK2 ? /* glsl */ `
     vec3 owTo = normalize(vWPos - cameraPosition);
     float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth${FOG_HAZE_GLSL});
     float owFar = vFogDepth * ${(far * RISE.thin).toFixed(6)};
-    owFog = mix(owFog, min(owFog, 1.0 - exp(-owFar * owFar)), smoothstep(${RISE.from.toFixed(3)}, ${RISE.to.toFixed(3)}, owTo.y));
+    owFog = mix(owFog, min(owFog, 1.0 - exp(-owFar * owFar * owFar)), smoothstep(${RISE.from.toFixed(3)}, ${RISE.to.toFixed(3)}, owTo.y));
     vec3 owHaze = mix(fogColor, OW_FOG_SUN, owSunScatter(owTo)); // (low down the far range's hazed foot is behind it, not the sky)
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(owHaze, owSkyAir(owTo, fogColor), smoothstep(0.03, 0.1, owTo.y)), owFog);
   }

@@ -18,7 +18,7 @@ export function farFog(mat, far, rise) {
     if (LOOK2) {
       // (landmarks.js RISE: clear of the haze only where it stands higher in the view than the hazed treetops before it)
       const to = positionWorld.sub(cameraPosition).normalize().toVar();
-      const reach = depth.mul(+(far * rise.thin).toFixed(6)).pow(2).negate().exp().oneMinus();
+      const reach = depth.mul(+(far * rise.thin).toFixed(6)).pow(3).negate().exp().oneMinus();
       const share = near.amount.toVar();
       return vec4(mix(output.rgb, mix(near.colour, skyAir(to, colour), to.y.smoothstep(0.03, 0.1)), mix(share, share.min(reach), to.y.smoothstep(rise.from, rise.to))), output.a);
     }

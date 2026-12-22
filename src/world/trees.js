@@ -78,9 +78,9 @@ export const BUSH_GLOW = 0.5;
  * `tint` turns it to a dark blue green, `glow` is how much of the light through a leaf a needle lets by, `cut` the alpha a small
  * card is drawn solid from the half of (0.5: exactly what the needles cover; three's own cut and a gain that grew with distance
  * drew a third more, so a tree also changed shape as you came near), `spray` how wide and long a twig's card is to the photo's
- * square one (the same cards; the trees' size, colliders and shadows are the grown tree's as before).
+ * square one (`sapling`: a small tree's, which has few; the same cards; the trees' size, colliders and shadows are the grown tree's as before).
  */
-export const CONIFER = { tint: [0.68, 0.74, 1.6], glow: 0.45, cut: 0.46, spray: [0.7, 1.12] };
+export const CONIFER = { tint: [0.68, 0.74, 1.6], glow: 0.45, cut: 0.46, spray: [0.7, 1.12], sapling: [0.95, 1.12] };
 /** ez-tree's leaf photos are this many texels wide and high (cutLeaf). */
 export const LEAF_TEXELS = 1024;
 /** LOOK2, the far trees' billboards: their atlas holds true coverage, IMP_FULL of it is drawn solid; below IMP_CUT [a target without samples, with] nothing is. */
@@ -715,7 +715,7 @@ function buildPrototype(def) {
   // with this (and the mid-LOD trunk). It was a quarter at 1.9 until casters were picked by
   // where their shadow falls (CLAUDE.md "Pop-in"): at a low sun that is many more trees.
   const lShadow = F ? thinFoliage(F.thin[2][0], F.thin[2][1]) : thinFoliage(6, 2.35);
-  if (LOOK2 && def.kind === 'conifer') slimCards(lp, CONIFER.spray);
+  if (LOOK2 && def.kind === 'conifer') slimCards(lp, def.height < 10 ? CONIFER.sapling : CONIFER.spray);
   const lLow = F ? thinFoliage(F.thin[1][0], F.thin[1][1]) : thinFoliage(2, 1.38); // mid LOD
   const lFull = F ? thinFoliage(F.thin[0][0], F.thin[0][1]) : lGeo;
 
