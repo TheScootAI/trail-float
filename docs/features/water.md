@@ -57,10 +57,10 @@ pixel chose between two rows. No softening of the reads helps when the data itse
 
 ## Cost
 
-Texture reads a pixel: noise 1, ripples 2, `gap` 1, picture 4, mountains 1 (only low in the sky), sparks 1 (only toward the sun):
-8 to 10, as before (7 to 10). No render pass. CPU: 1.1 to 2.1 ms a frame at the pond and the great lake (best of 400 on the
-container, a loaded shared machine; the version before 0.7 to 1.2 in the same minutes: about 1.7 times), 0 away from water. 160 KB uploaded a frame
-(98 before). At load: the atlas read back a tile at a time. Phone frame rate: not measured.
+Texture reads a pixel: noise 1, ripples 2, `gap` 1, picture 4, mountains 1 (only low in the sky), sparks 1 (only toward the
+sun): 8 to 10, as before (7 to 10). No render pass. CPU: 1.1 to 2.1 ms a frame at the pond and the great lake (best of 400 on
+the container, a loaded shared machine; the version before 0.7 to 1.2 in the same minutes: about 1.7 times), 0 away from water.
+160 KB uploaded a frame (98 before). At load: the atlas read back a tile at a time. Phone frame rate: not measured.
 
 ## Not mirrored
 
