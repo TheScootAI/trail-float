@@ -13,10 +13,8 @@ import { fbm } from './sky.js';
 import { shared } from '../world/env.js';
 import { TIME } from '../timeofday.js';
 
-// true: main.js tripKit builds the paper kit before a trip. Everything below is ported and was compared with it true; it waits
-// for warmPrograms and tripKit in main.js, which read WebGLRenderer's info.programs (a list there, nothing here): true with
-// today's main.js, no ride within 1.5 km of a trip starts.
-export const trip = false;
+// true: main.js tripKit builds the paper kit before a trip
+export const trip = true;
 
 /** Lambert in vertex colours, a facet a tone if `flat`; `name` is also its program's key. */
 function paint(name, flat) {

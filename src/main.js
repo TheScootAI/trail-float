@@ -2419,6 +2419,16 @@ async function boot() {
   let warmRT = null;
   /** Compile `objects` (and every caster's depth material among them) as they will be drawn: a promise, or done now if `sync`. */
   function warmPrograms(objects, sync) {
+    if (gpu) {
+      if (sync) return Promise.resolve(); // (compile is compileAsync on this renderer: the frame that shows them, behind the loading screen or the fade, builds them)
+      // compileAsync reads the target, the lights and the fog itself, but looks only at what is visible when it is called;
+      // the shadow pass takes its nodes from the material seen: no depth material to swap in
+      const shut = objects.filter((o) => !o.visible);
+      for (const o of shut) o.visible = true;
+      const jobs = objects.map((o) => renderer.compileAsync(o, camera, scene));
+      for (const o of shut) o.visible = false;
+      return Promise.all(jobs);
+    }
     const prev = renderer.getRenderTarget();
     const jobs = [];
     const compile = (o, target) => (sync ? renderer.compile(o, camera, target) : jobs.push(renderer.compileAsync(o, camera, target)));
@@ -2477,12 +2487,13 @@ async function boot() {
       else if (!trip.build.next().done) return;
       trip.build = null;
     }
-    const before = renderer.info.programs.length;
+    const programs = () => (gpu ? renderer.info.memory.programs : renderer.info.programs.length);
+    const before = programs();
     const t0 = performance.now();
     const warm = tripWarmables();
     const done = () => {
       trip.warmMs = performance.now() - t0;
-      trip.programs = renderer.info.programs.length - before;
+      trip.programs = programs() - before;
       trip.warming = false;
       warm.done();
       forest.showAlt();
