@@ -92,6 +92,31 @@ On top of Clear Light, Original only, both renderers (`src/world/groundcover.js`
 - Cost: download +73 KB (fern 40 to 54 KB, grass 88 to 144 KB), no new texture, draw call or triangle; the cut-out materials
   discard, and four `groundHeight` calls (about 2 us each) per scattered rock when its cell is made.
 
+## Second look pass: the ground (`LOOK2`)
+
+The brief: "I want this to be at the level of quality where someone who does this for a living would be impressed. Start by
+studying references of the real thing..." Measured against Poly Haven's dark_autumn_forest singletrack. Original with Clear Light
+only; `?look=0` is the ground before, and its shader text is unchanged. Numbers: `terrain.js` `GROUND2`, `groundcover.js` `CARD2`;
+GLSL in `terrain.js` (`GROUND2_*_GLSL`), the twin in `src/gpu/terrain.js`, `src/gpu/cover.js`. Change both.
+
+| Was | Now |
+| --- | --- |
+| The tread a flat gold ribbon with a ruler edge | Its middle is packed: the trail photo's stones (greyer and paler than its dirt) are trodden into the dirt's colour, bumps 60% flatter. Its sides are duller loose grit with litter lying on them. The edge wanders about 15 cm and is cut over a 1 m band by the photos' own heights, so blades and leaves reach in; `tread` is then where the dirt shows (`b.w`), so char, damp and granite stop at the same edge. |
+| Bald brown lawn between yellow tufts | The `grass` layer is a baked sward, `meadow_col` / `meadow_nrm.webp` (`tools/meadow_ground.py`: Blender, 1 K, `lite/` 512), green in hollows and straw on rises. No grass was added (it was halved on purpose). `meadowTone(x, z)` gives a grass card its ground's colour (the same `rng` draws). Cards have a ragged, darker foot. |
+| The meadow and forest floor greyed over toward the sun | It was three's own sheen (a rough surface still reflects the sky at a grazing view): the sward, litter and char lose most of it (`matt`, less at sunset, whose pools of light it makes). |
+| Black tufts | Two of the Valley cards' dull leaves (red fescue above all: 22% of it nearly black), found by hiding layers. What is leaf in the atlas takes the grass's green (`CARD_LEAF`); petals and seed heads untouched. |
+| Sunset ground broken into black specks | A bump never faces the sun less than `shade` (half, at sunset) of what the land under it does; bumps 40% lower at a low sun, and flat past 55 m, where the normal photos are not read. |
+| Steep banks stretched the photo | Where the land's normal y is under about 0.78 the needles photo is laid on from the side (one of two directions, the seam broken by noise): bare bank with roots. Texture only: `land.js` untouched. |
+| Sidewinder granite blue and blurred | The tread's own stones in a warm buff grey, needles in drifts, no lawn. |
+| Burn one flat grey, green fringe on its tread | Black charred needles, ash drifts, rust-brown scorch; no grass layer there; soot on the tread's sides; the edge wanders 65% less (`burnRag`: gold on black made a saw blade of it). |
+
+- The mushroom trip's rainbow keeps its clean edge (`OW_TRIP` in the GLSL, `trip` in the TSL).
+- The shore, the wet strip and the water are as they were (`docs/features/water.md`): gravel is exempt from all of it.
+- Cost: same number of textures, samplers and draw calls; `meadow_*` is about 100 KB more than the `grass_*` it is loaded instead
+  of. More arithmetic a pixel, two layers read on the tread's sides, two more reads on banks only, none of the normals past 55 m.
+  In software (classic, 844 x 390, four views, two noisy runs: single views from -10% to +26%) the ground
+  averaged about 12% longer, a whole frame about 4%. Not measured on a phone.
+
 ## Must not break (moved from CLAUDE.md)
 
 Must not break: `?clearlight=0` is the old look; Original's shader hash and placement unchanged; other styles never see it.

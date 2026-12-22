@@ -22,6 +22,7 @@ import { shared, shadowPlan, glcs } from './env.js';
 import { ART } from '../timeofday.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
+import { meadowTone } from './terrain.js';
 import { KIT, CLEAR_LIGHT, LOOK2 } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex, PAPER } from './paper.js';
@@ -285,6 +286,17 @@ const PETAL_KNEE = /* glsl */ `
   { float owM = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b);
     if (owM > 0.42) diffuseColor.rgb *= (0.42 + (owM - 0.42) * 0.33) / owM; }`;
 
+// LOOK2 (docs/features/clear-light.md "Second look pass: the ground"): a card stood on the ground on a ruler-straight foot; it now starts at
+// ragged heights in the sward, darker where the blades crowd. And the Valley plants' stalks and leaves, baked dull and grey,
+// stood in the meadow as black weeds: whatever in their photo is leaf (as green as anything else in it, and not pale) takes the grass's own green.
+export const CARD2 = { root: [0.3, 0.55], full: 0.5, /* (how dark at the root: a tuft, a flower card, whose leaves are all low) */ foot: 0.085, leaf: [1.75, 2.1, 0.62] };
+const CARD_FOOT = `
+  if (vOwH < ${CARD2.foot} * (0.55 + 0.3 * sin(vOwU * 43.0) + 0.3 * sin(vOwU * 101.0 + 1.0))) discard;`;
+const CARD_LEAF = `
+  { float owG = max(diffuseColor.r, diffuseColor.b);
+    float owLeaf = smoothstep(0.86, 1.0, diffuseColor.g / (owG + 0.001)) * (1.0 - smoothstep(0.16, 0.3, max(owG, diffuseColor.g)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${CARD2.leaf.map((n) => n.toFixed(2)).join(', ')}) * (0.032 + min(diffuseColor.g, 0.1)), owLeaf); }`;
+
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   const ported = kit.on && kit.cardMaterial(map, { alphaTest, sway, range, tiles });
@@ -295,7 +307,7 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     if (tiles) shader.uniforms.uTiles = tiles;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;${tiles ? `\nattribute float aTile;\nuniform vec4 uTiles[${MAX_TILES}];` : ''}`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;${LOOK2 ? '\nvarying float vOwU;' : ''}${tiles ? `\nattribute float aTile;\nuniform vec4 uTiles[${MAX_TILES}];` : ''}`)
       // an atlas card (the Valley meadow plants, meadowcards.js): the instance's tile, the plant's bounds in it
       .replace('#include <uv_vertex>', tiles ? '#include <uv_vertex>\n  { vec4 owT = uTiles[int(aTile + 0.5)]; vMapUv = mix(owT.xy, owT.zw, uv); }' : '#include <uv_vertex>')
       .replace(
@@ -307,18 +319,18 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
     transformed *= owShrink(o);
     transformed.xz += owGroundWind(o, uv.y * uv.y * ${sway.toFixed(2)});
     transformed += owPushLocal(transformed, uv.y * uv.y); // grass and flowers lie down under the board
-    vOwH = uv.y;
+    vOwH = uv.y;${LOOK2 ? '\n    vOwU = uv.x + 0.37 * float(gl_VertexID / 4);' : ''}
   }
 `,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vOwH;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));${tiles && CLEAR_LIGHT ? PETAL_KNEE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying float vOwH;${LOOK2 ? '\nvarying float vOwU;' : ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${LOOK2 ? CARD_FOOT + (tiles ? CARD_LEAF : '') : ''}\n  diffuseColor.rgb *= ${LOOK2 ? `mix(${CARD2.root[tiles ? 1 : 0].toFixed(2)}, 1.0, smoothstep(0.0, ${CARD2.full.toFixed(2)}, vOwH))` : 'mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH))'};${tiles && CLEAR_LIGHT ? PETAL_KNEE : ''}`)
       .replace('#include <color_fragment>', vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
     patchLeafLighting(shader);
   };
   mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
-  mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '') + (tiles && CLEAR_LIGHT ? '-knee' : '');
+  mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '') + (tiles && CLEAR_LIGHT ? '-knee' : '') + (LOOK2 ? '-look2' : '');
   return mat;
 }
 
@@ -983,6 +995,11 @@ export class GroundCover {
     const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
     const grassTint = () => {
       const dry = rng();
+      if (LOOK2) {
+        // the colour of the ground it stands on (terrain.js meadowTone), give or take a blade; the same two draws
+        const k = clamp(meadowTone(v.x, v.z) + (dry - 0.5) * 0.5, 0, 1);
+        return col.setRGB(0.35 + k * 0.25, 0.5 + k * 0.1, 0.09 + k * 0.07).multiplyScalar(0.92 + rng() * 0.34);
+      }
       return col.setRGB(0.3 + dry * 0.3, 0.46 + dry * 0.16, 0.1 + dry * 0.07).multiplyScalar(0.85 + rng() * 0.5);
     };
 

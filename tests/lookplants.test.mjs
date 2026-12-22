@@ -27,7 +27,8 @@ const me = Object.assign(Object.create(GroundCover.prototype), {
   q: { coverDensity: 0.2 }, keep: 0.25, variants: { fern: 4, grass3d: 5, rock: 6, stump: 2, log: 1, branch: 3 },
   rockSize: rocks, rockSpan: rocks.map((s) => Math.max(s[0], s[2])), logLength: size.log_a[0], logRadius: size.log_a[1] / 2, stumpH: [size.stump_a[1], size.stump_b[1]],
 });
-const out = { LOOK2, solids: [], tops: [], rocks: [] };
+const { GROUND_LAYERS } = await import('./src/world/terrain.js');
+const out = { LOOK2, ground: GROUND_LAYERS.map((l) => l.name), solids: [], tops: [], rocks: [] };
 for (const z of [0, 240, 1120, 2150, 3600]) for (let i = -3; i <= 3; i++) for (let j = 0; j < 6; j++) {
   const c = me._genCell(Math.floor(trailX(z) / 12) + i, Math.floor(z / 12) + j);
   out.solids.push(...c.solids);
@@ -46,6 +47,7 @@ test('rocks bedded deeper: every collider and every top the physics holds a body
   const off = run('');
   const on = run('1');
   assert.deepEqual([off.LOOK2, on.LOOK2], [false, true]);
+  assert.deepEqual([off.ground[2], on.ground[2]], ['grass', 'meadow'], 'the sward takes the old lawn\'s place, in its slot');
   assert.ok(off.solids.length > 300 && off.tops.length === off.solids.length / 3, `${off.solids.length / 3} colliders`);
   assert.deepEqual(on.solids, off.solids);
   assert.deepEqual(on.tops, off.tops);
@@ -85,5 +87,20 @@ test('the cut-out files: a real cut-out, the leaf colour all round it, small eno
     assert.ok(air / n > 0.6 && leaf / n > 0.05, `${name}: air ${(air / n).toFixed(2)}, leaf ${(leaf / n).toFixed(2)}`);
     assert.ok(black / n < 0.001, `${name}: no black under the cut-out for a mip to mix in (${black})`);
     assert.equal((await sharp(`${ROOT}public/assets/props/${files.col}`).metadata()).hasAlpha, false, `${files.col} (?look=0, Cartoon) is untouched`);
+  }
+});
+
+test('the baked sward (tools/meadow_ground.py): both sizes there, green, with heights the ground can blend by', async () => {
+  for (const [dir, size, most] of [['', 1024, 1300e3], ['lite/', 512, 400e3]]) {
+    const at = `${ROOT}public/assets/ground/${dir}meadow_`;
+    const col = readFileSync(at + 'col.webp');
+    const nrm = readFileSync(at + 'nrm.webp');
+    assert.ok(col.length < most && nrm.length < most, `${dir}meadow ${col.length} ${nrm.length}`);
+    assert.equal((await sharp(nrm).metadata()).width, size);
+    const { channels } = await sharp(col).stats();
+    assert.equal((await sharp(col).metadata()).width, size);
+    const [red, green, blue, height] = channels;
+    assert.ok(green.mean > red.mean && red.mean > blue.mean * 1.3, `${red.mean} ${green.mean} ${blue.mean}`);
+    assert.ok(height.stdev > 30, `heights ${height.stdev}`);
   }
 });

@@ -407,7 +407,7 @@ Tool lines moved from the CLAUDE.md Layout tree (2026-12-05, verbatim, to make r
   make-artifact.mjs sw-manifest.mjs make_icons.mjs
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
   voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs voice_levels.mjs  voices
-  pack_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packs
+  pack_ground.py meadow_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packs
 ```
 
 More tool lines moved from the CLAUDE.md Layout tree (2026-12-05, verbatim, to make room for the Taunt entry's "all out" quote):

@@ -540,6 +540,7 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 | --- | --- |
 | `python3 -I tools/pack_ground.py <downloads> public/assets/ground` | Ground layers: albedo + height, normal + roughness |
 | `node tools/pack_structures.mjs <downloads> public/assets/structures` | Timber texture for bridges and cabins |
+| `blender -b --factory-startup -P tools/meadow_ground.py -- <dir>`, then `python3 tools/meadow_ground.py pack <dir> public/assets/ground` | The meadow's sward of grass blades, seen from above: the same two files a layer |
 | `node tools/build_props.mjs <models> public/assets/props` | Scanned props simplified to a triangle budget, as quantised JSON + textures |
 | `node tools/build_riders.mjs <glbs> public/assets/rider` | Rider characters with animations stripped and textures capped |
 | `node tools/bake_valley_cards.mjs` | The meadow flower card atlas |
