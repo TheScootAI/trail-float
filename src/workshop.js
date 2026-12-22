@@ -15,6 +15,7 @@
 // bumper. restAngle() finds that angle from the board's own geometry (tipping about the axle, which
 // keeps the round tyre on the bench) so it rests ON the bench, neither floating nor sunk.
 
+import { kit } from './gpu/kit.js';
 import { PAPER_STYLE } from './timeofday.js';
 import { papercraft } from './world/lowpoly.js';
 import * as THREE from 'three';
@@ -397,7 +398,7 @@ function buildShop(renderer) {
   scene.add(rim);
 
   // soft reflections for the board's metal and plastic (a room made in code, no file)
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = new (kit.PMREMGenerator || THREE.PMREMGenerator)(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.22;
   pmrem.dispose();
@@ -839,7 +840,7 @@ export class Workshop {
   /** After a lost WebGL context: the room's reflections (a PMREM render target three cannot refill) made again. */
   restore() {
     if (!this.scene) return;
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const pmrem = new (kit.PMREMGenerator || THREE.PMREMGenerator)(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; // (the old one died with the old context)
     pmrem.dispose();
   }

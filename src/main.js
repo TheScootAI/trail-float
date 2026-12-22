@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
+import { kit } from './gpu/kit.js';
+import { openGpu } from './gpu/index.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD, surfaceHeight, trailLength } from './world/land.js';
 import { setTripDebug, tripZone, tripAt, trailTrips, tripState } from './world/tripplan.js';
@@ -216,18 +218,19 @@ const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id w
 const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie']; // who comes along unless the player says otherwise (the owner: "friends should default to Howlau and Gent")
 
 async function boot() {
-  // Shader patches must be installed before any material compiles.
-  installShaderPatches(quality, { headlight: HEADLIGHT });
-
   const canvas = document.getElementById('view');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  const gpu = await openGpu(canvas, params, quality); // the WebGPU renderer (docs/features/webgpu-port.md); null with ?backend=classic: the WebGL one, below
+  // Shader patches must be installed before any material compiles.
+  if (!gpu) installShaderPatches(quality, { headlight: HEADLIGHT });
+
+  const renderer = gpu || new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   renderer.info.autoReset = false; // reset once per frame in frame()
   // A lost WebGL context (a phone or an iPad short of memory, a backgrounded tab). three's own listeners (added first, so
   // they run first) stop drawing and, on a restore, make a new context that re-uploads from the CPU copies; what was freed
   // after its upload (memwins, terrain.js) or lives only on the GPU (render targets) is refilled by restoreGraphics,
   // below. Lost while loading: the page loads again. ?memwins=0: no handler (the build as it was).
   const gl = { down: false, restoring: false, again: false, restore: null }; // down: lost, or restored and not refilled yet (no frame is drawn)
-  if (memwins.on) {
+  if (memwins.on && !gpu) {
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       memwins.lost++;
@@ -247,6 +250,7 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 1600);
   const env = new Environment(scene, renderer, quality);
+  if (gpu) kit.scene(scene, env);
 
   // Downloads are ordered so the title screen appears as early as possible: tree and
   // ground textures first (the scene cannot be drawn without them), then the rider
@@ -972,7 +976,7 @@ async function boot() {
   // The first gesture anywhere (a chip on the title screen counts) builds and wakes the audio context, so a
   // ride started by a controller button (not a gesture to a browser) finds sound already running.
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => (sound.ctx ? sound.unlock() : sound.start()), true);
-  const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality, env);
+  const post = params.has('nopost') || (gpu && !kit.Post) ? null : new (gpu ? kit.Post : Post)(renderer, scene, camera, quality, env);
 
   const auto = { on: params.has('auto') };
   const tailOn = params.get('tail') !== '0' && params.get('tail') !== 'off'; // the tail drag (physics.js "Tail drag")
@@ -2375,7 +2379,7 @@ async function boot() {
   }
 
   /** Bring the streamed world and the HUD up to date with the camera. */
-  const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls${friends.active.length ? '  friends ' + friends.active.length : ''}`; // (friends: how many ride along, for the group-ride trial)
+  const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.drawCalls ?? renderer.info.render.calls} calls${gpu ? ' ' + kit.backend : ''}${friends.active.length ? '  friends ' + friends.active.length : ''}`; // (friends: how many ride along, for the group-ride trial)
   // A mushroom trip's kit (docs/features/mushroom-trip.md "The look"): the paper trees and giants (forest.js buildAlt),
   // the paper mushrooms, rocks, stumps and logs (groundcover.js buildTripTwins) and the paper sky (env.js tripSky) are
   // built from TRIP_LEAD m of trail before a trip in idle slices (one a frame), their programs compiled off the frame
@@ -2452,7 +2456,7 @@ async function boot() {
     return { list, done: () => ground.geometry.dispose() };
   }
   function tripKit(z, sync) {
-    if (TUTORIAL) return;
+    if (TUTORIAL || (gpu && !kit.trip)) return; // (the trip's paper world is not ported yet: src/gpu/trip.js)
     const want = tripZone(z, TRIP_LEAD);
     if (!want) {
       if (!tripZone(z, TRIP_DROP) && (forest.alt || forest.altReady || trip.build)) {
@@ -2969,6 +2973,8 @@ async function boot() {
   window.__tf = {
     stoke, odometer: () => odometer, findMeshes, unlocks: () => unlocks, // (stoke.js, world/finds.js: points, odometer, finds)
     section, ownerHill, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, destinations, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
+    /** what is drawing: 'webgpu', 'fallback' (its WebGL 2 backend) or 'classic' (the WebGL renderer) */
+    backend: gpu ? kit.backend : 'classic',
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,
     /** the mushroom trip's kit (tripKit): built, warming, buildMs, warmMs, programs compiled by its warm-up */

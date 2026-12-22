@@ -11,6 +11,7 @@ import { damp, smoothstep } from '../util.js';
 import { TIME, ART, PAPER_STYLE, TIME_PRESETS, TIME_NAME, styled } from '../timeofday.js';
 import { LOWPOLY } from './paper.js';
 import { KIT, CLEAR_LIGHT } from '../styles.js';
+import { kit } from '../gpu/kit.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
@@ -561,7 +562,7 @@ export class Environment {
 
     this.sky = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 16),
-      new THREE.ShaderMaterial({
+      kit.on ? kit.skyMaterial(clearTexel()) : new THREE.ShaderMaterial({
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
         uniforms: { uTime: shared.uTime, ...(CLEAR_LIGHT ? { tRanges: { value: clearTexel() } } : {}) }, // (Clear Light: main.js loads ranges.webp into it)
@@ -682,7 +683,7 @@ export class Environment {
 
   /** The sky's light as an environment map (PMREM: a render target, so baked again after a lost WebGL context). */
   bakeEnvironment(renderer) {
-    const pmrem = new THREE.PMREMGenerator(renderer);
+    const pmrem = new (kit.PMREMGenerator || THREE.PMREMGenerator)(renderer);
     const envScene = new THREE.Scene();
     envScene.add(new THREE.Mesh(this.sky.geometry, this.sky.material));
     this.scene.environment = pmrem.fromScene(envScene, 0.04, 0.1, 10).texture; // (a restore: the old one died with the old context)

@@ -11,6 +11,7 @@ import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
+import { kit } from '../gpu/kit.js';
 import { tripZone, fieldGround, GROUND_LEAD, RAINBOW_PERIOD, RAINBOW_PHASE, RAINBOW_ACROSS } from './tripplan.js';
 
 const N_FULL = 32; // segments per tile side
@@ -164,6 +165,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
     nrm.colorSpace = THREE.NoColorSpace;
   }
   const noiseTex = makeNoiseTexture(256);
+  if (kit.on) return kit.terrainMaterial(textures, noiseTex, quality);
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   const G = ART && ART.ground; // the cartoon look (timeofday.js): the photos read from a coarser mip (smooth, and cheaper), flatter bumps, clean colours
@@ -434,6 +436,7 @@ function paperTerrainMaterial() {
  * steep's ruts with it, darkening the grooves.
  */
 export function terrainVariant(base, key) {
+  if (kit.on) return kit.terrainVariant(base);
   const m = PAPER_STYLE || base.isMeshLambertMaterial ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); // (Lambert: the low-poly's ground)
   m.onBeforeCompile = base.onBeforeCompile;
   m.defines = { ...base.defines };
@@ -455,6 +458,7 @@ const RAINBOW_LIGHT = [0.4, 1.2, 0.55, 0.9];
 const RAINBOW_WHITE = 0.1;
 const RAINBOW_RIM = 0.8;
 const RAINBOW_WALL = 0.5;
+export const RAINBOW = { light: RAINBOW_LIGHT, white: RAINBOW_WHITE, rim: RAINBOW_RIM, wall: RAINBOW_WALL }; // (src/gpu/terrain.js)
 export const TRIP_PALETTE = [[0.62, 0.03, 0.38], [0.3, 0.06, 0.62], [0.02, 0.3, 0.3], [0.75, 0.22, 0.02]]; // linear
 const TRIP_GLSL = /* glsl */ `
     float owTripG = smoothstep(0.2, 0.7, vTrip);
@@ -486,6 +490,7 @@ const TRIP_GLSL = /* glsl */ `
 
 /** `base` (makeTerrainMaterial's, classic or paper) with the trip's colour patched in before the ground's colour is applied. */
 export function tripTerrainVariant(base) {
+  if (kit.on) return kit.tripTerrain(base);
   const m = base.clone();
   m.onBeforeCompile = (shader, renderer) => {
     base.onBeforeCompile(shader, renderer);

@@ -1,0 +1,189 @@
+// The ground (src/world/terrain.js makeTerrainMaterial, tripTerrainVariant; Original's branches), in TSL: four scanned
+// layers chosen by biome, openness and distance to the trail, blended by their heights, parallax near the camera, the
+// tread, berms, granite, burnt ground, vistas, Clear Light and the mushroom field's colours. Names and order follow the
+// GLSL, whose comments say why.
+import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { Fn, If, float, int, vec2, vec3, vec4, mix, smoothstep, step, dot, sin, cos, texture, attribute, array, property, dFdx, dFdy, cameraPosition, cameraViewMatrix, mat3, positionWorld } from 'three/tsl';
+import { live, SUN } from './atmosphere.js';
+import { shared, sunDir, LOW_SUN } from '../world/env.js';
+import { GROUND_LAYERS, TRIP_PALETTE, RAINBOW } from '../world/terrain.js';
+import { TRAIL_HALF_WIDTH } from '../world/land.js';
+import { RAINBOW_PERIOD, RAINBOW_PHASE, RAINBOW_ACROSS } from '../world/tripplan.js';
+import { CLEAR_LIGHT } from '../styles.js';
+
+/** height blend: the layer that stands proud wins, softened over a small depth */
+const heightBlend = Fn(([w, h]) => {
+  const hw = mix(vec4(-8), h.add(w.mul(1.7)), step(0.004, w)).toVar();
+  const top = hw.x.max(hw.y).max(hw.z.max(hw.w)).sub(0.22);
+  const b = hw.sub(top).max(0).toVar();
+  return b.div(b.x.add(b.y).add(b.z).add(b.w));
+}, { w: 'vec4', h: 'vec4', return: 'vec4' });
+
+/** The mushroom field's floor in big soft patches and its tread a rainbow (terrain.js TRIP_GLSL). */
+function tripColour(col, { tread, ribbon, wall, edge, td, land }) {
+  const g = attribute('aTrip', 'float').smoothstep(0.2, 0.7).toVar();
+  const off = g.mul(tread.oneMinus()).toVar();
+  const LUM = vec3(0.2126, 0.7152, 0.0722);
+  If(off.greaterThan(0), () => {
+    const q = positionWorld.xz;
+    const p = sin(q.x.mul(0.061).add(sin(q.y.mul(0.043)).mul(1.7)))
+      .add(sin(q.y.mul(0.057).add(sin(q.x.mul(0.039).add(1.3)).mul(1.9))))
+      .add(sin(q.x.add(q.y).mul(0.13).add(sin(q.x.mul(0.021)).mul(2))).mul(0.6))
+      .add(sin(q.x.mul(0.37).add(sin(q.y.mul(0.23)).mul(2.1))).mul(sin(q.y.mul(0.33).add(sin(q.x.mul(0.29)).mul(1.7)))).mul(0.3));
+    const u = p.mul(0.25).add(0.5).fract().mul(4).toVar();
+    const i = int(u).toVar();
+    const pal = array(TRIP_PALETTE.map((c) => vec3(...c)));
+    const c = mix(pal.element(i), pal.element(i.add(1).mod(4)), u.fract().smoothstep(0.3, 0.7));
+    col.assign(mix(col, c.mul(dot(col, LUM).mul(3.4).add(0.25).clamp(0.4, 1.35)), off));
+  });
+  If(g.greaterThan(0), () => {
+    const across = land.w.div(edge).clamp(-1, 1);
+    const rb = cos(positionWorld.z.div(RAINBOW_PERIOD).add(across.mul(RAINBOW_ACROSS)).sub(vec3(...RAINBOW_PHASE)).mul(6.2831853)).mul(0.5).add(0.5).toVar();
+    rb.assign(mix(rb, vec3(1), RAINBOW.white));
+    rb.mulAssign(wall.mul(ribbon.oneMinus()).mul(-RAINBOW.wall).add(1));
+    const [a, b, lo, hi] = RAINBOW.light;
+    col.assign(mix(col, rb.mul(dot(col, LUM).mul(b).add(a).clamp(lo, hi)), g.mul(tread)));
+    const rim = ribbon.oneMinus().mul(smoothstep(edge.add(0.4), edge.add(0.95), td).oneMinus());
+    col.mulAssign(rim.mul(g).mul(-RAINBOW.rim).add(1));
+  });
+}
+
+function build(spec, { vertexColors = false, trip = false } = {}) {
+  const { textures, noise, quality } = spec;
+  const mat = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0, vertexColors });
+  mat.name = 'ow-terrain' + (trip ? '-trip' : vertexColors ? '-ruts' : '');
+  mat.owSpec = spec;
+  const cols = GROUND_LAYERS.map((l) => texture(textures[l.name].col));
+  const nrms = GROUND_LAYERS.map((l) => texture(textures[l.name].nrm));
+  const tNoise = texture(noise);
+  const uFar = live(shared.uFar);
+  // what the ground's colour works out and the normal, the roughness and the sun (lights.js) then read
+  const groundN = property('vec3', 'owGroundN');
+  const groundRough = property('float', 'owGroundRough');
+  const noCanopy = property('float', 'owNoCanopyV');
+
+  mat.colorNode = Fn(() => {
+    const land = attribute('aLand', 'vec4'); // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
+    const berm = attribute('aBerm', 'vec4'); // x, y: a berm; z: how burnt the land is; w: a vista's open valley
+    const wxz = positionWorld.xz.toVar();
+    const dx = dFdx(wxz).toVar();
+    const dy = dFdy(wxz).toVar();
+    const nzL = tNoise.sample(wxz.mul(0.012)).toVar();
+    const nzM = tNoise.sample(wxz.mul(0.09)).toVar();
+    const nzS = tNoise.sample(wxz.mul(0.73)).toVar();
+
+    // --- where each layer belongs
+    const td = mix(land.w.abs(), land.x.abs(), land.x.abs().smoothstep(4.5, 6.5)).toVar();
+    const edge = nzS.r.sub(0.5).mul(0.26).add(nzM.g.sub(0.5).mul(0.2)).add(TRAIL_HALF_WIDTH).toVar();
+    const far = positionWorld.distance(cameraPosition).toVar();
+    const long = uFar.mul(far.smoothstep(300, 450)).toVar();
+    const vista = berm.w.max(long).toVar();
+    If(vista.greaterThan(0), () => {
+      edge.addAssign(vista.mul(far.smoothstep(150, 450).mul(0.9).add(uFar.mul(far.sub(400).max(0).mul(0.0026).min(2.2)))));
+    });
+    const tread = smoothstep(edge.sub(0.16), edge.add(0.2), td).oneMinus().toVar();
+    const wall = berm.y.add(nzS.r.sub(0.5).mul(0.04)).smoothstep(0.03, 0.13).toVar();
+    const lip = wall.mul(berm.x.sub(1).abs().smoothstep(0.04, 0.2).oneMinus()).toVar();
+    const ribbon = tread.toVar();
+    tread.assign(tread.max(wall));
+    const verge = td.smoothstep(1, 4).oneMinus().mul(0.22);
+    const grassy = nzM.g.mul(0.55).add(nzL.r.mul(0.35)).add(nzS.g.mul(0.25)).add(land.y.mul(0.55)).sub(0.08).add(verge).smoothstep(0.42, 0.62).max(long).toVar();
+    const leafy = land.z.add(nzM.b.sub(0.5).mul(0.5)).smoothstep(0.05, 0.4).toVar();
+    const w = vec4(vec3(leafy.oneMinus().mul(grassy.oneMinus()), leafy.mul(grassy.oneMinus()), grassy).mul(tread.oneMinus()), tread).toVar();
+
+    // --- the photos: only the layers that show here are read
+    const par = vec2(0).toVar();
+    const c = [0, 1, 2, 3].map(() => vec4(0).toVar());
+    const n = [0, 1, 2, 3].map(() => vec4(0.5, 0.5, 1, 1).toVar());
+    const read = (maps, into) => GROUND_LAYERS.forEach((l, i) => {
+      const k = 1 / l.tile;
+      If(w.element(i).greaterThan(0.004), () => {
+        into[i].assign(maps[i].sample(wxz.add(par).mul(k)).grad(dx.mul(k), dy.mul(k)));
+      });
+    });
+    const heights = () => vec4(c[0].a, c[1].a, c[2].a, c[3].a);
+    read(cols, c);
+    const b = heightBlend(w, heights()).toVar();
+    if (quality.parallax) {
+      // one refinement step near the camera: slide the lookup along the view ray by the height
+      If(far.lessThan(16), () => {
+        const v = cameraPosition.sub(positionWorld).normalize().toVar();
+        par.assign(v.xz.div(v.y.max(0.3)).mul(dot(b, heights()).sub(0.55)).mul(0.055).mul(far.smoothstep(9, 16).oneMinus()));
+        read(cols, c);
+        b.assign(heightBlend(w, heights()));
+      });
+    }
+    w.assign(b);
+    read(nrms, n);
+
+    // --- colour
+    const col = c[0].rgb.mul(b.x).add(c[1].rgb.mul(b.y)).add(c[2].rgb.mul(b.z)).add(c[3].rgb.mul(b.w).mul(vec3(1.82, 1.69, 1.48))).toVar();
+    const offTread = tread.oneMinus().toVar();
+    col.mulAssign(mix(nzL.g.mul(0.5).add(0.78), nzL.g.mul(0.12).add(0.96), b.w));
+    col.assign(mix(col, col.mul(vec3(0.72, 0.7, 0.66)), nzM.r.smoothstep(0.55, 0.8).mul(offTread).mul(0.6)));
+    const shoulder = smoothstep(edge.sub(0.1), edge.add(0.25), td).mul(smoothstep(edge.add(0.5), edge.add(1.7), td).oneMinus()).mul(wall.oneMinus()).toVar();
+    col.mulAssign(shoulder.mul(-0.22).add(1));
+    col.mulAssign(mix(vec3(1), vec3(0.7, 0.66, 0.62), wall.mul(ribbon.oneMinus()).mul(lip.oneMinus())).mul(lip.mul(0.3).add(1)));
+    const worn = ribbon.mul(td.smoothstep(0, 0.5).oneMinus()).toVar();
+    col.mulAssign(worn.mul(0.12).add(1));
+    const core = float(0).toVar();
+    if (CLEAR_LIGHT) {
+      core.assign(ribbon.mul(td.add(nzM.b.sub(0.5).mul(0.22)).add(nzS.g.sub(0.5).mul(0.12)).smoothstep(0.2, 0.75).oneMinus()));
+      col.mulAssign(mix(vec3(1), mix(vec3(1.08, 0.97, 0.82), vec3(1.18, 1.04, 0.84), core), b.w));
+      col.mulAssign(mix(vec3(1), mix(vec3(0.76, 0.84, 0.78), vec3(0.78, 1.04, 0.68), b.z), b.w.oneMinus().mul(wall.oneMinus())));
+      col.mulAssign(shoulder.mul(nzS.b.mul(0.7).add(nzM.r.mul(0.5)).smoothstep(0.2, 0.55)).mul(-0.24).add(1));
+      // the board's weight on the dirt
+      const gap = positionWorld.sub(live(shared.uRider).xyz).toVar();
+      If(dot(gap.xz, gap.xz).lessThan(1.6), () => {
+        const dir = live(shared.uRiderDir);
+        const q = vec2(dot(gap.xz, dir.xz), dot(gap.xz, vec2(dir.z.negate(), dir.x))).div(vec2(0.62, 0.24)).toVar();
+        col.mulAssign(dot(q, q).mul(-2.2).exp().mul(gap.y.abs().smoothstep(0.08, 0.5).oneMinus()).mul(-0.38).add(1));
+      });
+    }
+    const granite = land.z.negate().smoothstep(1.3, 2.6).toVar();
+    col.assign(mix(col, vec3(dot(col, vec3(0.3333))).mul(vec3(1.02, 1, 0.95)).add(0.02), granite.mul(0.66).mul(offTread)));
+    col.mulAssign(granite.mul(tread).mul(0.2).add(1));
+    const burn = berm.z.mul(1.4).sub(0.25).add(nzM.g.sub(0.5).mul(0.5)).smoothstep(0, 1).mul(offTread).toVar();
+    If(burn.greaterThan(0), () => {
+      const g = dot(col, vec3(0.3333)).toVar();
+      const ash = nzM.b.mul(0.65).add(nzS.r.mul(0.45)).add(nzL.g.mul(0.2)).smoothstep(0.66, 0.9);
+      const char = vec3(g).mul(vec3(0.17, 0.16, 0.15)).add(0.002);
+      col.assign(mix(col, mix(char, vec3(g).mul(vec3(0.62, 0.6, 0.58)).add(0.015), ash.mul(0.45)), burn));
+    });
+    col.mulAssign(berm.z.mul(tread).mul(0.12).add(1));
+    noCanopy.assign(vista);
+    const up = attribute('normal', 'vec3').normalize().toVar();
+    If(vista.greaterThan(0), () => {
+      const sward = vista.mul(b.z).mul(offTread);
+      col.assign(mix(col, col.mul(vec3(0.8, 1.05, 0.62)).mul(nzL.g.mul(-0.24).add(1.06)), sward.mul(0.85)));
+      col.mulAssign(vista.mul(tread).mul(0.14).add(1));
+      If(uFar.greaterThan(0), () => {
+        const lean = dot(up, SUN).sub(sunDir.y).clamp(-0.15, 0.15);
+        col.mulAssign(uFar.mul(vista).mul(lean.mul(2.2).mul(offTread).add(tread.mul(0.3).mul(far.smoothstep(200, 600)))).add(1));
+      });
+    });
+    if (trip) tripColour(col, { tread, ribbon, wall, edge, td, land });
+
+    const nb = n[0].xyz.mul(b.x).add(n[1].xyz.mul(b.y)).add(n[2].xyz.mul(b.z)).add(n[3].xyz.mul(b.w)).toVar();
+    const nxy = nb.xy.mul(2).sub(1).mul(1.25).mul(core.mul(-0.3).add(1));
+    // texture u runs along world +x and v along world +z
+    groundN.assign(up.add(vec3(nxy.x, 0, nxy.y)).normalize());
+    groundRough.assign(nb.z.mul(worn.mul(-0.12).add(1)).clamp(0.35, 1));
+    return vec4(col, 1);
+  })();
+  mat.roughnessNode = groundRough;
+  mat.normalNode = mat3(cameraViewMatrix).mul(groundN).normalize();
+  mat.owNoCanopy = noCanopy;
+  mat.owOpen = attribute('aLand', 'vec4').y;
+  if (LOW_SUN) {
+    mat.owGround = float(1);
+    mat.owRim = 0;
+  }
+  return mat;
+}
+
+export const terrainMaterial = (textures, noise, quality) => build({ textures, noise, quality });
+/** The ruts' strip: the same ground with vertex colours multiplied in. */
+export const terrainVariant = (base) => build(base.owSpec, { vertexColors: true });
+/** The tiles by a mushroom field. */
+export const tripTerrain = (base) => build(base.owSpec, { trip: true });
