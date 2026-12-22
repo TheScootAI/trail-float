@@ -12,7 +12,7 @@
 //   change of the sample count makes that shader again.
 import { RenderTarget, DepthTexture, HalfFloatType, NoToneMapping, ColorManagement, WebGLCoordinateSystem, Vector2, Vector3, Vector4, Matrix4 } from 'three';
 import { NodeMaterial, QuadMesh } from 'three/webgpu';
-import { Fn, If, Loop, float, ivec2, vec2, vec3, vec4, mat3, mix, step, smoothstep, dot, texture, textureSize, uniform, uniformArray, uv, screenCoordinate, screenSize, renderOutput } from 'three/tsl';
+import { Fn, If, Loop, float, ivec2, vec2, vec3, vec4, mat3, mix, step, dot, texture, textureSize, uniform, uniformArray, uv, screenCoordinate, screenSize, renderOutput } from 'three/tsl';
 import { SUN, FOG_SUN, rgb, live, owHash, owNoise } from './atmosphere.js';
 import { sunDir, shared, FAN_BAND } from '../world/env.js';
 import { TIME } from '../timeofday.js';
