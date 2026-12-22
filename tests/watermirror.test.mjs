@@ -2,6 +2,7 @@
 // what a flat sheet of water shows. Ridden with made-up lists: no forest, no renderer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { WaterMirror, shapeOf, slopeRow, rowSlope, waterDepth, rippleTexture, MW, MH, GAP_ROWS, MIRROR_SPAN, SW, SH, STRIDE, RIPPLE_N, RIPPLE_RANGE } from '../src/world/watermirror.js';
 
 const EYE = 3; // m over the water
@@ -125,4 +126,16 @@ test('ripples: a slope with no lean of its own, its spread 1', () => {
   let v = 0;
   for (let i = 0; i < d.length; i += 4) v += (((d[i] - 127.5) / 127.5) * RIPPLE_RANGE) ** 2 + (((d[i + 1] - 127.5) / 127.5) * RIPPLE_RANGE) ** 2;
   assert.ok(Math.abs(v / (2 * RIPPLE_N * RIPPLE_N) - 1) < 0.1, `spread ${v / (2 * RIPPLE_N * RIPPLE_N)}`);
+});
+
+test('the classic water declares every uniform its shader is given (one missing: no water at all there)', () => {
+  // (in its own process: LOOK2 is off in Node unless asked for before the first import)
+  const src = `const { makeWaterMaterial } = await import('./src/world/water.js');
+    for (const big of [false, true]) {
+      const { uniforms, fragmentShader: f, vertexShader: v } = makeWaterMaterial(big);
+      if (!uniforms.tMirror) throw new Error('not the mirror water');
+      for (const k of Object.keys(uniforms)) if (/^[tu][A-Z]/.test(k) && !new RegExp('uniform \\\\w+ ' + k + ';').test(v + f)) throw new Error(k + ' is not declared');
+    }`;
+  const { status, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', src], { cwd: new URL('..', import.meta.url), env: { ...process.env, CLEARLIGHT: '1', LOOK2: '1' }, encoding: 'utf8' });
+  assert.equal(status, 0, stderr);
 });

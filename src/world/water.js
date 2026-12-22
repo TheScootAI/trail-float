@@ -156,6 +156,7 @@ function makeMirrorWater(big) {
       uniform sampler2D tNoise;
       uniform sampler2D tRipple;
       uniform sampler2D tMirror;
+      uniform sampler2D tFar;
       uniform vec4 uMirror;
       uniform float uTime;
       varying float vDepth;
