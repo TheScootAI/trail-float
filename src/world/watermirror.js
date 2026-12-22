@@ -296,13 +296,15 @@ export class WaterMirror {
     const own = burnt ? this.ashLight : this.bankLight;
     const lum = Math.max(Math.abs(list[i + 5]), 0.22);
     const rho = this.fog.density ** 2;
+    const seed = Math.abs(Math.floor(list[i] * 37 + list[i + 1] * 91 + list[i + 2] * 13)) & 255; // (its own patches, fixed in the world)
     const mid = dx * tx + dz * tz; // m along the line from the point nearest the camera to its middle
     for (let k = from; k <= to; k++) {
       const inv = (this.sin[k] * tz - this.cos[k] * tx) / across;
       if (!(inv > 1 / REACH && inv < 1 / NEAR)) continue;
       const d = 1 / inv;
       // its ends sink into the next length of it, or into the water
-      const t = Math.abs(((this.sin[k] * tx + this.cos[k] * tz) * d - mid) / hl);
+      const along = (this.sin[k] * tx + this.cos[k] * tz) * d - mid;
+      const t = Math.abs(along / hl);
       const high = h * clamp01((1 - t) * 3.2);
       const s0 = c * inv;
       const r0 = slopeRow(s0);
@@ -323,9 +325,10 @@ export class WaterMirror {
         if (left < 4) continue;
         if (c0 < 0) {
           const air = Math.exp(-rho * thick[k] * d * d);
-          c0 = root(own[0] * lum * air + haze[k * 3] * (1 - air));
-          c1 = root(own[1] * lum * air + haze[k * 3 + 1] * (1 - air));
-          c2 = root(own[2] * lum * air + haze[k * 3 + 2] * (1 - air));
+          const lit = lum * air * (0.45 + 0.75 * patch(along * 0.7 + seed) + 0.35 * patch(along * 2.1 + seed * 2));
+          c0 = root(own[0] * lit + haze[k * 3] * (1 - air));
+          c1 = root(own[1] * lit + haze[k * 3 + 1] * (1 - air));
+          c2 = root(own[2] * lit + haze[k * 3 + 2] * (1 - air));
         }
         const cover = (r1 > r + 1 ? 1 : r1 - r) * left; // (down to the texel's foot: no light between a bank and the water)
         data[o] += c0 * cover;
@@ -626,6 +629,14 @@ export class WaterMirror {
   }
 }
 const DIM = 0.5; // (measured against the trees on a far shore: a wood shades itself more than one billboard does)
+// a bank's light and dark patches (tufts, bare earth) along it, 0 .. 1: one flat colour gave a ripple nothing to break up
+const PATCH = Float32Array.from({ length: 256 }, (_, i) => (Math.abs(Math.sin(i * 127.1 + 3.7) * 43758.5453) % 1));
+const patch = (u) => {
+  const i = Math.floor(u);
+  const f = u - i;
+  const a = PATCH[i & 255];
+  return a + (PATCH[(i + 1) & 255] - a) * f * f * (3 - 2 * f);
+};
 const REFS = 1 << 16; // (more things than there can be)
 const COVER = 1.6 / 255; // (a billboard draws solid what its tile covers by IMP_FULL: trees.js)
 const ONE = 1 / (255 * 255);
