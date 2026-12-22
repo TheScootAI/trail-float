@@ -92,7 +92,10 @@ They are frozen while packages run: a package that needs a change says so in its
    the shader is then built once. Without that each material is its own build (about the cost of a hitch when first seen).
 9. An arrow in `If(cond, () => x.assign(y))` returns a node and three warns: use braces.
 10. `texture.onUpdate` fires, `attribute.onUpload` never does (package "device").
-11. three's own source is the documentation: `node_modules/three/src/nodes`, `src/materials/nodes`, `src/renderers/common`.
+11. three leaves a thing out of the picture, and says nothing, while its pipeline is being built ahead (`compileAsync`, `drawUnseen`).
+    `memwins.js` `neverSkip`: a frame of the game builds it there and then, as WebGLRenderer does (the mushroom field stood without its
+    ground after Start at). A whole frame's warm-up (`warmPrograms(..., true)`) builds in line for the same reason.
+12. three's own source is the documentation: `node_modules/three/src/nodes`, `src/materials/nodes`, `src/renderers/common`.
 
 ## Looking at it
 
