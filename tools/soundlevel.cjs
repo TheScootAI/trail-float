@@ -4,18 +4,21 @@
 //   over2kHz_dBFS  the part a phone speaker carries well, where the tyre's grit lives
 //   peak           must stay under 1 (clipping)
 //   crest_dB       peak over RMS: about 12 is a steady hiss, 17 and up crackles
-// Usage: node tools/soundlevel.cjs [url]
+// Usage: node tools/soundlevel.cjs [url] [classic|fallback|webgpu]
 // It then plays each of the wildlife's sounds (Sound.animal) over the mix at 7 m/s, from 8 m
 // away, and prints the same numbers for the second in which it sounds: `animals` in the output.
 // Then the trail traffic's cues (Sound.passer: whoops, hellos, bells, the stand-ins for the shouts): `passers`.
 // Then a near miss's whoosh (Sound.whoosh) at 12, 18 and 25 mph: `whoosh`.
 // A cue should lift all_dBFS by a few dB at most and must not push the peak toward 1.
 const { chromium } = require('playwright');
+const { argsFor, BACKENDS } = require('./shotset.cjs');
+const BACKEND = process.argv[3] || 'classic'; // (what draws makes no sound: the lightest here)
+if (!BACKENDS.includes(BACKEND)) throw new Error(`${BACKEND}: one of ${BACKENDS.join(', ')}`);
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await chromium.launch({ args: [...argsFor(BACKEND), '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  await page.goto((process.argv[2] || 'http://localhost:5173/') + '?play&frames=3&q=low&friends=', { waitUntil: 'commit' });
+  await page.goto((process.argv[2] || 'http://localhost:5173/') + '?play&frames=3&q=low&friends=&backend=' + BACKEND, { waitUntil: 'commit' });
   await page.waitForFunction('window.__ready === true', null, { timeout: 180000 });
   const out = await page.evaluate(async () => {
     const s = window.__tf.sound; const ctx = s.ctx; await ctx.resume();
@@ -24,7 +27,7 @@ const { chromium } = require('playwright');
     const an2 = ctx.createAnalyser(); an2.fftSize = 16384; s.out.connect(hp).connect(an2);
     const buf = new Float32Array(16384);
     let peakAll = 0; const rms = (a) => { a.getFloatTimeDomainData(buf); let e = 0; for (const v of buf) { e += v * v; if (a === an) peakAll = Math.max(peakAll, Math.abs(v)); } return 20 * Math.log10(Math.sqrt(e / buf.length) + 1e-9); };
-    const res = { state: ctx.state };
+    const res = { backend: window.__tf.backend, state: ctx.state };
     for (const v of [0, 1, 3, 7, 11]) {
       const sim = { v, grounded: true, crashed: false, onTrail: 1, steer: 0, accel: v ? 0.6 : 0, thr: v ? 0.4 : 0 };
       peakAll = 0; const t0 = performance.now(); const all = []; const hi = [];

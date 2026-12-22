@@ -7,15 +7,19 @@
 // 10/255) are that category's change per metre ridden, on the pop meter's scale. Printed with the
 // distances its fades span, the fog there, and how many pixels a metre is there.
 //
-//   node tools/fademeter.cjs [q=high] [time=day] [z=380,660] [seconds=4] [step=1] [speed=7] [shots]
+//   node tools/fademeter.cjs [q=high] [time=day] [z=380,660] [seconds=4] [step=1] [speed=7] [shots] [backend=classic|fallback|webgpu]
 //
 // Needs the dev server (POPURL, default http://localhost:5173/). Samples every `step` seconds of
 // autopilot riding from each z and prints the mean over the samples.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { argsFor, BACKENDS } = require('./shotset.cjs');
+const { pageGrab } = require('./popmeter.cjs');
 
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => (a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a, '1'])));
+const BACKEND = arg.backend || 'classic';
+if (!BACKENDS.includes(BACKEND)) throw new Error(`backend=${BACKEND}: one of ${BACKENDS.join(', ')}`);
 const Q = arg.q || 'high';
 const TIME = arg.time || 'day';
 const ZS = String(arg.z || '380,660').split(',').map(Number);
@@ -28,30 +32,24 @@ const OUT = process.env.POPDIR || '/tmp';
 const BASE = process.env.POPURL || 'http://localhost:5173/';
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ args: argsFor(BACKEND) });
   const tot = {};
   const info = {};
   let samples = 0;
+  let drawn = '';
   for (const Z of ZS) {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
     page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-    await page.goto(`${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extra ? '&' + arg.extra : ''}`, { waitUntil: 'load' });
+    await page.goto(`${BASE}?play&frames=3&friends=&backend=${BACKEND}&q=${Q}&time=${TIME}&z=${Z}${arg.extra ? '&' + arg.extra : ''}`, { waitUntil: 'load' });
     await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
+    drawn = await page.evaluate('window.__tf.backend');
+    await page.evaluate(`(${pageGrab.toString()})()`);
     await page.evaluate(async () => {
       // (a build from before coverFadeBand: the bands as they were then, 0.8 / 0.72 to 0.98, RANK_NEAR 0.5)
       const gc = await import('/src/world/groundcover.js');
       const coverFadeBand = gc.coverFadeBand || ((R, rank) => (rank < 0 ? [R * 0.72, R * 0.98] : [R * (0.5 + 0.5 * rank) * 0.8, R * (0.5 + 0.5 * rank) * 0.98]));
       const t = window.__tf;
-      const gl = t.renderer.getContext();
-      const W = gl.drawingBufferWidth;
-      const H = gl.drawingBufferHeight;
-      const grab = () => {
-        t.draw(0);
-        t.renderer.setRenderTarget(null);
-        const px = new Uint8Array(W * H * 4);
-        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        return px;
-      };
+      const { grab, H } = window.__grab;
       const diff = (a, b) => {
         let n = 0;
         for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 10) n++;
@@ -70,7 +68,8 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
       for (const l of t.cover.layers) {
         const kind = l.key.replace(/\d+$/, '');
         if (kind === 'flowers') continue; // (one range object with the grass cards: the same row)
-        const u = t.renderer.properties.get(l.layer.mesh.material).uniforms;
+        const m = l.layer.mesh.material;
+        const u = m.ow || (t.renderer.properties ? t.renderer.properties.get(m).uniforms : null); // (`ow`: a ported material's own numbers, src/gpu/atmosphere.js perMaterial)
         if (!u || !u.uRange) continue;
         if (!coverCats.has(kind)) coverCats.set(kind, { reach: l.reach, ranked: l.layer.ranked, ranges: new Set() });
         coverCats.get(kind).ranges.add(u.uRange);
@@ -134,6 +133,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
         });
       }
       window.__fade = {
+        blind: imps.length ? '' : 'the far trees keep their sizes to themselves here (no uniforms.uSizes): LOD1>imp moves the near side of the fade only',
         cats: cats.map((c) => ({ name: c.name, from: +c.from.toFixed(1), to: +c.to.toFixed(1), fogFrom: +(100 * fog(c.from)).toFixed(1), fogTo: +(100 * fog(c.to)).toFixed(1), pxFrom: +pxPerM(c.from).toFixed(1), pxTo: +pxPerM(c.to).toFixed(1) })),
         step(dt, speed) {
           t.run(dt, { speed, render: false });
@@ -149,6 +149,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
         shot(name) {
           const c = name && cats.find((k) => k.name === name);
           if (c) c.on();
+          t.renderer.updateFrame?.();
           t.draw(0);
           const url = t.renderer.domElement.toDataURL('image/png');
           if (c) c.off();
@@ -160,6 +161,8 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
     });
     const meta = await page.evaluate(() => window.__fade.cats);
     for (const c of meta) info[c.name] = c;
+    const blind = await page.evaluate(() => window.__fade.blind);
+    if (blind) console.log('note: ' + blind);
     for (let s = 0; s < SECONDS; s += STEP) {
       const r = await page.evaluate(([dt, sp]) => window.__fade.step(dt, sp), [STEP, SPEED]);
       samples++;
@@ -176,7 +179,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
     }
     await page.close();
   }
-  console.log(`fademeter q=${Q} time=${TIME} z=${ZS.join(',')} (${samples} samples) ${W}x${H}`);
+  console.log(`fademeter [${drawn}] q=${Q} time=${TIME} z=${ZS.join(',')} (${samples} samples) ${W}x${H}`);
   console.log('  category           changed px / m  fade from..to m   fog % there   px per m there');
   const rows = Object.entries(tot).sort((a, b) => b[1] - a[1]);
   for (const [k, v] of rows) {

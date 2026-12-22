@@ -6,6 +6,7 @@
 // distance are the same in both pictures and do not count.
 //
 //   node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [step=0.2] [speed=7] [shots] [extra=speedfx=0]
+//                           [backend=classic|fallback|webgpu] (webgpu draws about nine 2 s frames a step here: keep it short)
 //
 // Needs the dev server (npx vite --port 5173). Prints, per stage, the pixels that changed
 // (any channel over 10/255) per metre ridden and their summed brightness change, and the
@@ -14,8 +15,11 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { argsFor, BACKENDS } = require('./shotset.cjs');
 
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => (a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a, '1'])));
+const BACKEND = arg.backend || 'classic';
+if (!BACKENDS.includes(BACKEND)) throw new Error(`backend=${BACKEND}: one of ${BACKENDS.join(', ')}`);
 const Q = arg.q || 'high';
 const TIME = arg.time || 'day';
 const Z = +(arg.z || 180);
@@ -26,15 +30,50 @@ const W = +(arg.w || 844);
 const H = +(arg.h || 390);
 const OUT = process.env.POPDIR || '/tmp';
 const BASE = process.env.POPURL || 'http://localhost:5173/';
-const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extra ? '&' + arg.extra : ''}`; // extra=speedfx=0 (say) adds to the query
+const URL = `${BASE}?play&frames=3&friends=&backend=${BACKEND}&q=${Q}&time=${TIME}&z=${Z}${arg.extra ? '&' + arg.extra : ''}`; // extra=speedfx=0 (say) adds to the query
 
-(async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+/**
+ * In the page: window.__grab = { W, H, topFirst, grab() }: draw a frame, return its pixels (RGBA bytes). WebGLRenderer's are
+ * read from the GL (rows from the bottom); the new renderer's off its canvas, in the same task (rows from the top).
+ * updateFrame: three draws a shadow map once a frame and only an animation frame ends one, so two draws in one task would
+ * share the first one's shadows.
+ */
+function pageGrab() {
+  const t = window.__tf;
+  const cv = t.renderer.domElement;
+  const [W, H] = [cv.width, cv.height];
+  const gl = t.renderer.isWebGLRenderer ? t.renderer.getContext() : null;
+  const g = gl ? null : Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true });
+  window.__grab = {
+    W,
+    H,
+    topFirst: !gl,
+    grab() {
+      t.renderer.updateFrame?.();
+      t.renderer.info.reset();
+      t.draw(0);
+      t.renderer.setRenderTarget(null);
+      if (g) {
+        g.drawImage(cv, 0, 0);
+        return g.getImageData(0, 0, W, H).data;
+      }
+      const px = new Uint8Array(W * H * 4);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px;
+    },
+  };
+}
+const GRAB = `(${pageGrab.toString()})()`;
+
+async function main() {
+  const browser = await chromium.launch({ args: argsFor(BACKEND) });
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   page.on('console', (m) => m.type() === 'error' && console.log('[console]', m.text().slice(0, 300)));
   await page.goto(URL, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
+  const drawn = await page.evaluate('window.__tf.backend');
+  await page.evaluate(GRAB);
   if (arg.fans) {
     // `fans` (time=sunset): the sun fans (env.js) are fixed distances from the camera, so riding moves
     // them through the scene, which the stages below cannot see (they hold the camera still). Here the
@@ -43,16 +82,10 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
     const r = await page.evaluate(async () => {
       const { sunDir } = await import('/src/world/env.js');
       const t = window.__tf;
-      const gl = t.renderer.getContext();
       const s = t.sim;
       const k = Math.hypot(sunDir.x, sunDir.z);
       t.view([s.x, s.y + 2.2, s.z], [s.x + (sunDir.x / k) * 30, s.y + 5.2, s.z + (sunDir.z / k) * 30]);
-      const grab = () => {
-        t.draw(0);
-        const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
-        gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        return px;
-      };
+      const { grab } = window.__grab;
       const post = !!(t.post && t.post.fans); // else ?nopost: the meshes
       const base = grab();
       return t.env.fanSheets.map((sh) => {
@@ -68,24 +101,14 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
         return `sheet ${sh.dist} m: ${n[0] * 4} px/m over 10, ${n[1] * 4} over 25${post ? '' : ' (meshes)'}`;
       });
     });
-    console.log(`popmeter fans q=${Q} time=${TIME} z=${Z}\n  ` + r.join('\n  '));
+    console.log(`popmeter fans [${drawn}] q=${Q} time=${TIME} z=${Z}\n  ` + r.join('\n  '));
     await browser.close();
     return;
   }
   await page.evaluate(() => {
     const t = window.__tf;
-    const gl = t.renderer.getContext();
-    const W = gl.drawingBufferWidth;
-    const H = gl.drawingBufferHeight;
+    const { grab, W, H, topFirst } = window.__grab;
     let prev = null;
-    const grab = () => {
-      t.renderer.info.reset();
-      t.draw(0);
-      t.renderer.setRenderTarget(null);
-      const px = new Uint8Array(W * H * 4);
-      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      return px;
-    };
     const diff = (a, b) => {
       let n = 0;
       let sum = 0;
@@ -174,7 +197,7 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
           if (out.d[name][0] > keep.n) Object.assign(keep, { before: img, after: b, stage: name, n: out.d[name][0] });
           img = b;
         }
-        out.calls = t.renderer.info.render.calls;
+        out.calls = t.renderer.info.render.drawCalls ?? t.renderer.info.render.calls; // (the new renderer's `calls` counts render() calls, and is never reset)
         out.tris = t.renderer.info.render.triangles;
         prev = keep;
         return out;
@@ -187,7 +210,7 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
           c.height = H;
           const g = c.getContext('2d');
           const im = g.createImageData(W, H);
-          for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+          for (let y = 0; y < H; y++) im.data.set(topFirst ? px.subarray(y * W * 4, (y + 1) * W * 4) : px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
           g.putImageData(im, 0, 0);
           return c.toDataURL('image/png');
         };
@@ -235,7 +258,7 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
   }
   const metres = dist || 1;
   const px = W * H;
-  console.log(`popmeter q=${Q} time=${TIME} z ${z0.toFixed(0)}..${z1.toFixed(0)} (${metres.toFixed(0)} m ridden, ${n} steps of ${STEP}s, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  console.log(`popmeter [${drawn}] q=${Q} time=${TIME} z ${z0.toFixed(0)}..${z1.toFixed(0)} (${metres.toFixed(0)} m ridden, ${n} steps of ${STEP}s, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   console.log(`  frame: ${(calls / n).toFixed(0)} draw calls, ${(tris / n / 1e6).toFixed(2)}M triangles (mean, shadow pass included)`);
   console.log('  stage          changed px / m   % of screen / m   brightness / m');
   let all = 0;
@@ -252,4 +275,7 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
   }
   if (arg.json) fs.writeFileSync(arg.json, JSON.stringify({ q: Q, time: TIME, metres, tot, events, calls: calls / n, tris: tris / n }));
   await browser.close();
-})();
+}
+
+module.exports = { pageGrab }; // (fademeter.cjs)
+if (require.main === module) main().catch((e) => (console.error(e), process.exit(1)));

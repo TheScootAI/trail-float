@@ -3,6 +3,7 @@
 // follow the paper) makes every edge slide over the screen while riding: a shower door. This counts it.
 //
 //   node tools/swim.cjs [styles=default,pixar] [z=120,496,1558] [time=day] [q=high] [extra=a=1&b=2] [out=DIR]
+//                       [backend=classic|fallback|webgpu]
 //
 // Needs the dev server (npx vite --port 5173; $SWIMURL for another). Per style and view, from the game's
 // own chase camera, with the speed blur off, it draws (all numbers are mean |difference| of 0..255, all
@@ -21,8 +22,11 @@ const { chromium } = require('playwright');
 const sharp = require('sharp');
 const fs = require('fs');
 const path = require('path');
+const { argsFor, BACKENDS } = require('./shotset.cjs');
 
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => (a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a, '1'])));
+const BACKEND = arg.backend || 'classic';
+if (!BACKENDS.includes(BACKEND)) throw new Error(`backend=${BACKEND}: one of ${BACKENDS.join(', ')}`);
 const STYLES = (arg.styles || 'default,pixar').split(',');
 const ZS = (arg.z || '120,496,1558').split(',').map(Number);
 const TIME = arg.time || 'day';
@@ -71,27 +75,29 @@ const raw = async (url) => sharp(Buffer.from(url.split(',')[1], 'base64')).remov
 const f = (p) => `${p[0].toFixed(2).padStart(6)} /${p[1].toFixed(2).padStart(6)}`;
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ args: argsFor(BACKEND) });
   if (arg.out) fs.mkdirSync(arg.out, { recursive: true });
   console.log(`mean |d| of 255 on edge / flat pixels; pan ${PAN} px, step ${STEP} m, ${W}x${H}, ${Q}, ${TIME}${arg.extra ? ', ' + arg.extra : ''}`);
   console.log('style        z     edges   noise           swim            shimmer         time            step');
   const total = {};
+  let drawn = '';
   for (const z of ZS) {
     for (const style of STYLES) {
       const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
       page.on('pageerror', (e) => console.log('[pageerror]', e.message));
       page.on('console', (m) => m.type() === 'error' && console.log('[console]', m.text().slice(0, 300)));
-      await page.goto(`${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${z}&style=${style}${arg.extra ? '&' + arg.extra : ''}`, { waitUntil: 'load' });
+      await page.goto(`${BASE}?play&frames=3&friends=&backend=${BACKEND}&q=${Q}&time=${TIME}&z=${z}&style=${style}${arg.extra ? '&' + arg.extra : ''}`, { waitUntil: 'load' });
       await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
+      drawn = await page.evaluate('window.__tf.backend');
       const shots = await page.evaluate(
         async ([pan, step]) => {
           const t = window.__tf;
           const cam = t.camera;
           const cv = t.renderer.domElement;
           t.blurDbg.force = 0;
-          const grab = () => (t.draw(0), cv.toDataURL('image/png'));
+          const grab = () => (t.renderer.updateFrame?.(), t.draw(0), cv.toDataURL('image/png')); // (updateFrame: popmeter.cjs pageGrab)
           const out = {};
-          t.draw(0);
+          grab();
           out.a = grab();
           out.a2 = grab();
           cam.setViewOffset(cv.width, cv.height, pan, 0, cv.width, cv.height);
@@ -147,5 +153,6 @@ const f = (p) => `${p[0].toFixed(2).padStart(6)} /${p[1].toFixed(2).padStart(6)}
     const avg = (k) => f(s[k].map((v) => v / s.n));
     console.log(`${style.padEnd(12)} mean          ${avg('noise')}  ${avg('swim')}  ${avg('shimmer')}  ${avg('time')}  ${avg('step')}`);
   }
+  console.log(`drawn by ${drawn}`);
   await browser.close();
 })();

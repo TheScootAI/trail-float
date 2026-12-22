@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MEMWINS, memwinsOn, memwins, releaseAfterUpload, imageBytes } from '../src/memwins.js';
+import { MEMWINS, memwinsOn, memwins, releaseAfterUpload, imageBytes, callUploads, dropWithGeometry, keepShaders, drawUnseen, lostPlan, LOST_GAP, packRide, unpackRide, RESUME_AGE } from '../src/memwins.js';
 import { Built, Picks } from '../src/riderload.js';
 
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -136,4 +136,135 @@ test('restoreGraphics refills each freed thing, and reloads rather than show a b
   for (const call of ['terrain.restore()', 'forest.restore(renderer)', 'signs.restore()', 'env.bakeEnvironment(renderer)', 'workshop.restore()', 'rehydrateSkin(skin, await riderFile(name).p)', 'b.drop(name)', 'memwins.lost !== lostAt', 'location.reload()', "hud.toast('Graphics restored'", 'pause()']) assert.ok(body.includes(call), call);
   assert.match(m, /if \(gl\.down\) \{\s*\/\/[^\n]*\n\s*requestAnimationFrame\(frame\);\s*return;/, 'no frame updated or drawn while down');
   assert.match(src('src/world/forest.js'), /restore\(renderer\) \{[\s\S]*?regrowTreeArrays[\s\S]*?_bakeImpostors/);
+});
+
+// --- three's new renderer (callUploads, dropWithGeometry, keepShaders): against three's own classes, with a backend that only counts
+const R3 = '../node_modules/three/src/renderers/common/';
+const { default: Attributes } = await import(R3 + 'Attributes.js');
+const { default: RenderObjects } = await import(R3 + 'RenderObjects.js');
+const { default: Info } = await import(R3 + 'Info.js');
+const THREE = await import('../node_modules/three/src/Three.js');
+
+test('callUploads: a freed attribute keeps its kind, count and counted size; an ordinary one keeps its array', () => {
+  const made = [];
+  const info = new Info();
+  const attributes = new Attributes({ createAttribute: (a) => made.push(a.array.length), createIndexAttribute: (a) => made.push(a.array.length), updateAttribute() {}, destroyAttribute() {} }, info);
+  callUploads({ _attributes: attributes });
+  const freed = new THREE.BufferAttribute(new Float32Array(300), 3);
+  freed.onUpload(function () {
+    this.array = null;
+  });
+  const kept = new THREE.BufferAttribute(new Uint16Array(6), 1);
+  attributes.update(freed, 1); // (AttributeType.VERTEX)
+  attributes.update(freed, 1);
+  attributes.update(kept, 2); // (INDEX)
+  assert.deepEqual(made, [300, 6], 'uploaded once, whole');
+  assert.ok(freed.array instanceof Float32Array && freed.array.length === 0);
+  assert.equal(freed.count, 100);
+  assert.equal(info.memory.attributesSize, 1200, 'counted before it went');
+  assert.equal(kept.array.length, 6);
+});
+
+test('dropWithGeometry: a disposed geometry takes its render objects, one whose mesh moved on keeps them', () => {
+  const gone = [];
+  const none = { delete() {}, deleteForRender: (o) => gone.push(o), deleteVertexState() {}, deleteNodeAttributes() {}, getCacheKey: () => 1, getCustomProgramCacheKey: () => 'k' };
+  const lights = new THREE.EventDispatcher();
+  const renderer = { _currentSourceMaterial: null, contextNode: { id: 1, version: 0 }, backend: {}, currentSamples: 0 };
+  const objects = (renderer._objects = new RenderObjects(renderer, none, none, none, none, null));
+  dropWithGeometry(renderer);
+  const material = new THREE.MeshBasicMaterial();
+  const cam = {};
+  const draw = (mesh, ctx) => objects.get(mesh, material, {}, cam, lights, ctx, null);
+  const [colour, shadow] = [{ buildKey: 1 }, { buildKey: 2 }];
+  const geo = () => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  const a = new THREE.Mesh(geo(), material);
+  const b = new THREE.Mesh(geo(), material);
+  for (const m of [a, b]) for (const c of [colour, shadow]) draw(m, c);
+  assert.equal(objects._renderObjects.size, 4);
+  a.geometry.dispose();
+  assert.equal(objects._renderObjects.size, 2, 'both passes of it');
+  assert.ok(gone.every((o) => o.object === a));
+  const old = b.geometry;
+  b.geometry = geo();
+  old.dispose();
+  assert.equal(objects._renderObjects.size, 2, 'b is drawn on, with its new geometry');
+  draw(b, colour);
+  b.geometry.dispose(); // (the shadow's has not seen the new one yet: it goes with the next)
+  assert.equal(objects._renderObjects.size, 1);
+  draw(a, colour); // (drawn again after all: made again)
+  assert.equal(objects._renderObjects.size, 2);
+});
+
+test('keepShaders: a shader state and a pipeline are used once more than their users', () => {
+  const made = [];
+  const renderer = { _nodes: { _createNodeBuilderState: () => ({ usedTimes: 0 }) }, backend: { createRenderPipeline: (o, p) => made.push([o, p]) } };
+  keepShaders(renderer);
+  assert.equal(renderer._nodes._createNodeBuilderState({}).usedTimes, 1);
+  const o = { pipeline: { usedTimes: 0, vertexProgram: { usedTimes: 2 }, fragmentProgram: { usedTimes: 0 } } };
+  renderer.backend.createRenderPipeline(o, null);
+  assert.deepEqual(o.pipeline, { usedTimes: 1, vertexProgram: { usedTimes: 3 }, fragmentProgram: { usedTimes: 1 } });
+  assert.deepEqual(made, [[o, null]]);
+  // three's own names for what is changed here
+  for (const [file, names] of [
+    ['Pipelines.js', ['this.backend.createRenderPipeline( renderObject, promises )', 'pipeline.usedTimes === 0', 'fragmentProgram.usedTimes']],
+    ['nodes/NodeManager.js', ['_createNodeBuilderState( nodeBuilder )', 'nodeBuilderState.usedTimes === 0']],
+    ['Renderer.js', ['this._attributes = new Attributes(', 'this._objects = new RenderObjects(', 'this._nodes = new NodeManager(']],
+  ]) for (const n of names) assert.ok(src('node_modules/three/src/renderers/common/' + file).includes(n), `${file}: ${n}`);
+});
+
+test('a lost device: once again, once on WebGL 2, then stop; a minute later it counts afresh', () => {
+  assert.deepEqual(lostPlan(null, 1e6), { n: 1, do: 'again' });
+  assert.deepEqual(lostPlan({ at: 1e6, n: 1 }, 1e6 + 5000), { n: 2, do: 'fallback' });
+  assert.deepEqual(lostPlan({ at: 1e6, n: 2 }, 1e6 + 5000), { n: 3, do: 'stop' });
+  assert.deepEqual(lostPlan({ at: 1e6, n: 2 }, 1e6 + LOST_GAP), { n: 1, do: 'again' });
+});
+
+test('the ride kept over a lost device: read back, not when old or not one', () => {
+  const t = packRide({ s: 812.5, distance: 700, health: 64 }, 1000);
+  const r = unpackRide(t, 2000);
+  assert.equal(r.s, 812.5);
+  assert.equal(r.health, 64);
+  assert.equal(unpackRide(t, 1000 + RESUME_AGE), null);
+  for (const bad of [null, '', '{', '3', '{"v":1,"at":1}', '{"v":2,"at":1,"s":3}']) assert.equal(unpackRide(bad, 2000), null, String(bad));
+});
+
+test('drawUnseen: only the groups and the lights are drawn, the pipelines asked for ahead, everything put back (also when the draw throws)', async () => {
+  const scene = new THREE.Scene();
+  const light = new THREE.DirectionalLight();
+  const [seen, hidden, inner] = [new THREE.Mesh(), new THREE.Group(), new THREE.Mesh()];
+  hidden.visible = false;
+  hidden.add(inner);
+  scene.add(light, seen, hidden);
+  const camera = new THREE.PerspectiveCamera();
+  let drawn = null;
+  let target = 'the screen';
+  const asked = [];
+  const pipelines = Object.create({ updateForRender: () => assert.fail('built in the frame'), getForRender: (o, jobs) => (asked.push(o), jobs.push(Promise.resolve())) });
+  const renderer = {
+    _pipelines: pipelines,
+    updateFrame() {},
+    getRenderTarget: () => target,
+    setRenderTarget: (t) => (target = t),
+    render(s, cam) {
+      drawn = [];
+      s.traverseVisible((o) => (o.isMesh || o.isLight) && o.layers.test(cam.layers) && drawn.push(o));
+      assert.equal(target, 'the game\'s');
+      pipelines.updateForRender(inner);
+      if (renderer.fails) throw new Error('lost');
+    },
+  };
+  const as = () => [light, seen, hidden, inner].map((o) => [o.visible, o.layers.mask, o.frustumCulled]);
+  const before = JSON.stringify(as());
+  await drawUnseen(renderer, scene, camera, [hidden], 'the game\'s');
+  assert.deepEqual(drawn, [light, inner]);
+  assert.deepEqual(asked, [inner]);
+  assert.equal(JSON.stringify(as()), before);
+  assert.equal(target, 'the screen');
+  assert.ok(!Object.hasOwn(pipelines, 'updateForRender'));
+  assert.equal(camera.layers.mask, 1);
+  renderer.fails = true;
+  assert.throws(() => drawUnseen(renderer, scene, camera, [hidden], 'the game\'s'), /lost/);
+  assert.equal(JSON.stringify(as()), before);
+  assert.ok(!Object.hasOwn(pipelines, 'updateForRender'));
+  for (const n of ['getForRender( renderObject, promises = null )', 'this.getForRender( renderObject )']) assert.ok(src('node_modules/three/src/renderers/common/Pipelines.js').includes(n), n);
 });
