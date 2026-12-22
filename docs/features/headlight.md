@@ -128,10 +128,13 @@ At a sunset a friend 8 to 11 m ahead was a white ghost (Gent's pink coat, HowLau
 went mint, and the beam lay on the trail as a pool with a sharp pointed tip. An upright face 10 m out got 28 of the lamp's light where the
 sunset's sun is 5.6. `TIME.headlight` keeps its reach, brightness and aim; `BEAM` (`timeofday.js`) is laid over it:
 
-- `most` 4: the most light on any surface, square on, eased into (`x / sqrt(1 + (x / most)^2)`). The lamp never outshines the sun.
-- `cap` 0.2: the most a surface may send back, by its colour's brightest channel, eased the same way, so all three channels go
+- `most` 4 near by, 30 far off: the most light on any surface, square on, eased into (`x / sqrt(1 + (x / most)^2)`). Where friends ride the
+  lamp never outshines the sun.
+- `cap` 0.2 near by, 0.6 far off: the most a surface may send back, by its colour's brightest channel, eased the same way, so all three channels go
   down together and the hue stays. A pale coat, a sign, a white rail or a leaf meets it; dark bark hardly does. The ground has its own,
   `ground` 0.6, so the beam still shows on the tread.
+- `far` 12 to 26 m: over these metres both ceilings open up. With one ceiling everywhere trunks and bushes down the trail lost a third or more of
+  the beam, and the owner asked it to "light the distance more".
 - `near` 0.8 to 4.5 m from the lamp: it comes up over these metres (the pointed tip was where the cone met the ground).
 - `angle` 22, `penumbra` 1, the cone's falloff squared: the same core as 18 degrees at 0.7 (within 8% of it out to 9 degrees off the axis) and
   a tail in place of an edge.
@@ -150,6 +153,10 @@ Measured (classic, High, 844 x 390, mean RGB; old beam / now / no headlight):
 | tread 3 to 5 m (z 3560, from above) | 217 168 103 | 193 136 81 | 155 93 55 |
 | tread 8 m | 185 128 81 | 179 123 76 | 155 95 58 |
 | tread past the friends | 166 107 61 | 166 107 60 | 163 104 58 |
+
+The beam's share of the picture, solo, mean luminance of three boxes (the same frame with the lamp at 45 cd less the lamp at 0; x 300 to 544; near
+y 275 to 390, mid 175 to 265, far 95 to 170): z 150 near 0 / mid 8.1 / far 7.0 before, 0 / 3.6 / 7.4 now; z 700 0 / 7.3 / 1.8 before, 0 / 5.7 /
+2.4 now. What mid lost is the pool behind the pointed tip and the bushes 5 to 15 m out that went mint.
 
 Cost: a few arithmetic steps on pixels inside the cone; no texture, draw call or program more. Tests: `headlight.test`.
 Not checked: a phone, a real GPU, the beam moving through a turn.

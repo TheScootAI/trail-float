@@ -180,5 +180,5 @@ of it: an alpine wall under snow all the way round, one strip sampled by bearing
 
 White daisies and a white rail guard close up had a neon halo by day. The bloom began at 0.92 and sunlit white is 1.3 to 1.7 in the scene's
 own light (read from `post.sceneRT` at z 1240: daisies 1.6, HowLau's rail 1.5, pale stones 1.4; clouds at most 1.2; the board's
-white light bar 2.7). By day it now begins at 2 (`timeofday.js` `BLOOM_FROM`, read by `post.js` and `gpu/post.js`), so the light bar, the sun and its
-glint on water still glow. The guard's colour is as it was. A sunset and `?look=0` keep 0.92. The beam's half of this pass: `headlight.md`.
+white light bar 2.7). By day it now begins at 2 (`timeofday.js` `BLOOM_FROM`, read by `post.js` and `gpu/post.js`), so the light bar and the sun
+still glow (seen in the bright pass, facing each; two views over the great lake had nothing over 2, so its water no longer glows by day). The guard's colour is as it was. A sunset and `?look=0` keep 0.92. The beam's half of this pass: `headlight.md`.

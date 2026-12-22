@@ -80,7 +80,7 @@ test('the look pass only: ?look=0 has the old beam and the old glow; by day whit
   const code = "const t = await import('./src/timeofday.js'); console.log(JSON.stringify([t.BEAM, t.BLOOM_FROM]))";
   assert.deepEqual(node(code), [null, 0.92]);
   const [beam, from] = node(code, LOOK);
-  assert.ok(beam.cap > 0 && beam.most > 0);
+  assert.ok(beam.cap[0] > 0 && beam.most[0] > 0);
   assert.ok(from > 1.8 && from < 2.7, 'over sunlit white (1.3 to 1.7), under the light bar (2.7)');
 });
 
@@ -109,14 +109,17 @@ test('a friend 10 m out keeps their colour, the far trail its light, and the gro
   const ease = (x) => 1 / Math.sqrt(1 + x * x);
   // what a surface sends back (its colour's brightest channel `c`), `face` square on, at d m and `a` off the axis: before, now
   const old = (c, d, a, face) => (s.intensity * cone(s, a) * reach(d) * face * c) / Math.PI;
-  const now = (c, d, a, face, cap) => {
+  const at = ([p, q], d) => p + (q - p) * smooth(...beam.far, d);
+  const now = (c, d, a, face, cap = at(beam.cap, d)) => {
     const e = s.intensity * cone(beam, a) ** 2 * smooth(...beam.near, d) * reach(d) * face;
-    const out = (c * e * ease(e / beam.most)) / Math.PI;
+    const out = (c * e * ease(e / at(beam.most, d))) / Math.PI;
     return out * ease(out / cap);
   };
-  const coat = [old(0.8, 10, 0, 1), now(0.8, 10, 0, 1, beam.cap)];
-  assert.ok(coat[0] > 3 && coat[1] <= beam.cap && coat[1] > beam.cap * 0.8, `a pale coat 10 m out: ${coat}`);
-  assert.ok(now(0.03, 10, 0, 1, beam.cap) < 0.05, 'black hair stays black');
+  const coat = [old(0.8, 10, 0, 1), now(0.8, 10, 0, 1)];
+  assert.ok(coat[0] > 3 && coat[1] <= beam.cap[0] && coat[1] > beam.cap[0] * 0.8, `a pale coat 10 m out: ${coat}`);
+  assert.ok(now(0.03, 10, 0, 1) < 0.05, 'black hair stays dark');
+  // ("light the distance more": a trunk, a bush down the trail keeps what the beam gave it)
+  for (const d of [26, 30, 40]) assert.ok(now(0.12, d, 0, 1) > 0.75 * old(0.12, d, 0, 1), `a trunk ${d} m out: ${old(0.12, d, 0, 1)} before, ${now(0.12, d, 0, 1)} now`);
   const dirt = (d) => [old, now].map((f) => f(0.35, Math.hypot(h, d), Math.atan(h / d) - Math.atan(h / s.aim), h / Math.hypot(h, d), beam.ground));
   for (const d of [12, 20, 30, 40]) assert.ok(dirt(d)[1] > 0.9 * dirt(d)[0], `the trail ${d} m out keeps its light: ${dirt(d)}`);
   // the brightest step between two spots half a metre apart: what drew the tip

@@ -77,13 +77,16 @@ class BeamLightNode extends SpotLightNode {
     if (!this.light.isOwBeam) return data;
     const face = normalView.dot(data.lightDirection);
     const facing = (builder.material.owRim === 0 && !builder.material.owGround ? face.mul(0.75).add(0.25) : face).saturate(); // (foliage takes light from the side too)
-    const near = this.getLightVector(builder).length().smoothstep(BEAM.near[0], BEAM.near[1]);
+    const dist = this.getLightVector(builder).length().toVar();
+    const near = dist.smoothstep(BEAM.near[0], BEAM.near[1]);
+    const away = dist.smoothstep(BEAM.far[0], BEAM.far[1]).toVar();
     const light = data.lightColor.mul(near).toVar();
     const into = light.mul(facing).toVar();
     const top = (c) => c.r.max(c.g).max(c.b);
     const ease = (x) => x.mul(x).add(1).inverseSqrt();
-    const k = ease(top(into).div(BEAM.most).toVar()).toVar();
-    const out = diffuseColor.rgb.mul(into).mul(k.mul(1 / Math.PI / (builder.material.owGround ? BEAM.ground : BEAM.cap))).toVar();
+    const k = ease(top(into).div(mix(...BEAM.most, away)).toVar()).toVar();
+    const cap = builder.material.owGround ? float(BEAM.ground) : mix(...BEAM.cap, away);
+    const out = diffuseColor.rgb.mul(into).mul(k.div(cap.mul(Math.PI))).toVar();
     return { ...data, lightColor: light.mul(k).mul(ease(top(out).toVar())).toVar() };
   }
 }

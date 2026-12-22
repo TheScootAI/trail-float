@@ -895,13 +895,15 @@ export function poseBoard(board, sim, rest = 0) {
  */
 export const beamGLSL = (beam) => /* glsl */ `if ( directLight.visible && spotLight.decay < 1.0 ) {
 			directLight.color *= getSpotAttenuation( spotLight.coneCos, spotLight.penumbraCos, dot( directLight.direction, spotLight.direction ) );
-			directLight.color *= smoothstep( ${beam.near[0].toFixed(2)}, ${beam.near[1].toFixed(2)}, distance( spotLight.position, geometryPosition ) );
+			float owDist = distance( spotLight.position, geometryPosition );
+			directLight.color *= smoothstep( ${beam.near[0].toFixed(2)}, ${beam.near[1].toFixed(2)}, owDist );
+			float owAway = smoothstep( ${beam.far[0].toFixed(2)}, ${beam.far[1].toFixed(2)}, owDist );
 			float owFace = dot( geometryNormal, directLight.direction );
 			owFace = saturate( mix( owFace * 0.75 + 0.25, owFace, max( owRim, owGround ) ) );
 			vec3 owIn = directLight.color * owFace;
-			float owK = max( owIn.r, max( owIn.g, owIn.b ) ) / ${beam.most.toFixed(2)};
+			float owK = max( owIn.r, max( owIn.g, owIn.b ) ) / mix( ${beam.most[0].toFixed(2)}, ${beam.most[1].toFixed(2)}, owAway );
 			owK = inversesqrt( 1.0 + owK * owK );
-			vec3 owOut = diffuseColor.rgb * owIn * ( owK * RECIPROCAL_PI / mix( ${beam.cap.toFixed(3)}, ${beam.ground.toFixed(3)}, owGround ) );
+			vec3 owOut = diffuseColor.rgb * owIn * ( owK * RECIPROCAL_PI / mix( mix( ${beam.cap[0].toFixed(3)}, ${beam.cap[1].toFixed(3)}, owAway ), ${beam.ground.toFixed(3)}, owGround ) );
 			float owTop = max( owOut.r, max( owOut.g, owOut.b ) );
 			directLight.color *= owK * inversesqrt( 1.0 + owTop * owTop );
 		}
