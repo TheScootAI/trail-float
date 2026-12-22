@@ -68,3 +68,26 @@ the sun at sunset above the far range, the meadow with both optional downloads m
 and lupines close up: before / after / Forest Light. Not verifiable here: frame rate, a real phone
 GPU, controller, motion in a real ride (shimmer was judged on stills only). The `phone-ride` autopilot ends in one of two
 positions from run to run with the flag on or off alike (frame timing), so it is not evidence either way.
+
+## Second look pass: plants, stones, HUD (`LOOK2`)
+
+On top of Clear Light, Original only, both renderers (`src/world/groundcover.js` and its TSL twin `src/gpu/cover.js`).
+`?look=0` is the look before; `?look=0` and the other art styles load the old files and build the old shader text.
+
+- **Ferns and grass clumps are cut out.** Poly Haven ships a plant's cut-out as a separate **Alpha** map that its glTF download
+  leaves out, so ferns were solid slabs and the grass's seed heads black cards. `tools/build_props.mjs` (`CUTS`; `--cuts` for
+  only these) writes `<id>_cut.webp`: the photo with that map as alpha and the leaf's colour bled outward under it (the grass
+  photo fades to black with its alpha, which is undone first). `props.json` names it as `cut`; `loadProps` takes it INSTEAD of
+  `_col.webp`, which is untouched. Cut at `PLANT_CUT` 0.45. In the smaller mips the alpha is raised by `1 + CUT_GROW x mip^2`
+  (fitted on the parts of the photos the meshes use: the share kept at mip 4 was 60% of mip 0's for the grass, the fern needs
+  nothing); with MSAA the edge is alpha to coverage, moved out half a pixel so a frond keeps its width.
+- The grass clump's albedo x1.8 (`ALBEDO_LIFT`): 2.5 times darker than the grass cards it stands among, it read as dark weeds.
+- **Ferns and grass cast no shadow** (`PROP_KINDS`: no `shadow`), so there is no shadow pass to cut out.
+- **Scattered rocks are bedded**: turned to the slope, 22% of their height deeper (`ROCK_BED`; more on a hump). One with a collider
+  is stretched by what it sank, so it still reaches the `tops` the physics uses: `solids` and `tops` are bit for bit the same
+  (`tests/lookplants.test.mjs`). Rocks on the tread, berm and garden boulders and slabs are fitted to the physics: untouched.
+- **Rocks, stumps and logs cast from their sunny side** (`shadowSide`): three's default draws the far side, which lies on the
+  ground, and the shadow bias (about 13 cm) lit a strip along the foot, so a stone stood clear of its own shadow.
+- **HUD**: `.meta` and "MPH" are solid, a little heavier, with a dark edge and halo (`index.html` `html[data-look]`, set by `main.js`); no layout change.
+- Cost: download +70 KB (fern 40 to 54 KB, grass 88 to 144 KB), no new texture, draw call or triangle; the cut-out materials
+  discard, and four `groundHeight` calls (about 2 us each) per scattered rock when its cell is made.

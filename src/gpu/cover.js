@@ -2,10 +2,11 @@
 // function that returns null: the game uses the material beside the call, which three converts without its patches.
 import { DoubleSide, NormalRGPacking } from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { vec3, vec4, float, mix, int, uv, texture, attribute, varying, uniformArray, normalMap, materialReference, positionGeometry, positionWorld, normalWorld, normalWorldGeometry } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, dot, fwidth, mix, int, uv, texture, attribute, varying, uniformArray, normalMap, materialReference, positionGeometry, positionWorld, normalWorld, normalWorldGeometry } from 'three/tsl';
 import { perMaterial, ownMap } from './atmosphere.js';
 import { LeafMaterial, place, origin, owShrink, owGroundWind, owPushLocal } from './foliage.js';
 import { CLEAR_LIGHT } from '../styles.js';
+import { PLANT_CUT } from '../world/groundcover.js';
 import { TIME } from '../timeofday.js';
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. `tiles`: an atlas ({ value: [Vector4] }), aTile picks. */
@@ -69,18 +70,34 @@ export function rootMaterial(bark, uRange) {
   return place(mat, shrunk(false), unshrunk);
 }
 
+/** The cut-out of a scanned plant (LOOK2, groundcover.js CUT_GLSL): its photo's alpha, raised in the smaller mips so thin leaves stay. */
+const cutOut = () => {
+  const photo = ownMap().toVar();
+  const size = vec2(1024); // (every prop photo is: tools/build_props.mjs)
+  const a = uv().dFdx().mul(size).toVar();
+  const b = uv().dFdy().mul(size).toVar();
+  const p = dot(a, a).toVar();
+  const q = dot(b, b).toVar();
+  const mip = p.min(q).max(p.max(q).div(16)).max(1).log2().mul(0.5).toVar();
+  const alpha = photo.a.mul(perMaterial('uCutGrow', 'float').mul(mip).mul(mip).add(1)).toVar();
+  // (read when built: groundcover.js turns alphaToCoverage on after the material is made)
+  return { photo, alpha: Fn((builder) => (builder.material.alphaToCoverage ? alpha.add(fwidth(alpha).mul(0.5)) : alpha))() };
+};
+
 /**
  * A scanned prop: `plant` ferns and grass (sway, leaf light, ranked, darker at the root), else rocks, logs, stumps.
+ * `cut` ({ value }): the photo has the plant's cut-out in its alpha (LOOK2), else alpha is 1.
  * The caller sets `color` afterwards (ALBEDO_LIFT): everything that differs between props is read from the drawn material.
  */
-export function propMaterial({ col, nrm }, uRange, plant) {
-  const maps = { map: col, normalMap: nrm };
+export function propMaterial({ col, nrm, cut = null }, uRange, plant) {
+  const maps = { map: col, normalMap: nrm, ...(cut ? { alphaTest: PLANT_CUT } : {}) };
   const mat = plant ? new LeafMaterial({ ...maps, side: DoubleSide }) : new MeshStandardNodeMaterial({ ...maps, roughness: 1, metalness: 0 });
-  mat.name = plant ? 'ow-prop-plant' : 'ow-prop-solid';
-  mat.ow = { uRange };
+  mat.name = plant ? 'ow-prop-plant' + (cut ? '-cut' : '') : 'ow-prop-solid';
+  mat.ow = { uRange, uCutGrow: cut };
   mat.normalNode = packedNormal(); // (a plant's too: with a normal map the GLSL's fronds do turn their normals on back faces)
   mat.receivedShadowPositionNode = smoothBias();
-  let photo = ownMap().rgb.mul(materialReference('color', 'color'));
+  const leaf = cut ? cutOut() : null;
+  let photo = (leaf ? leaf.photo : ownMap()).rgb.mul(materialReference('color', 'color'));
   if (plant) {
     place(mat, plantShape(0.5));
     // Clear Light: darker where the fronds crowd at the root, so it sits in the ground
@@ -89,7 +106,7 @@ export function propMaterial({ col, nrm }, uRange, plant) {
     place(mat, shrunk(false), unshrunk);
     mat.roughnessNode = ownMap('normalMap').b;
   }
-  mat.colorNode = vec4(photo, 1);
+  mat.colorNode = vec4(photo, leaf ? leaf.alpha : 1);
   mat.customProgramCacheKey = () => mat.name;
   return mat;
 }

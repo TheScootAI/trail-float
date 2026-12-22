@@ -22,7 +22,7 @@ import { shared, shadowPlan, glcs } from './env.js';
 import { ART } from '../timeofday.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
-import { KIT, CLEAR_LIGHT } from '../styles.js';
+import { KIT, CLEAR_LIGHT, LOOK2 } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex, PAPER } from './paper.js';
 import { kit } from '../gpu/kit.js';
@@ -322,14 +322,32 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   return mat;
 }
 
+// The scanned plants' cut-out (LOOK2; the <id>_cut.webp files, docs/features/clear-light.md "Second look pass"): alpha under PLANT_CUT is air.
+// `grow`: thin leaves average away in the smaller mips, so a photo's alpha is raised by 1 + grow x mip^2, fitted to hold the
+// share of the leaf that is kept (the fern's broad fronds hold it by themselves; the grass's seed heads lose 40% by mip 4).
+export const PLANT_CUT = 0.45;
+const CUT_GROW = { fern_02: 0, grass_medium_01: 0.035 };
+const PLANT_ANISO = 4; // (loadProps: the mip an anisotropic read lands in is finer by up to this)
+const CUT_GLSL = /* glsl */ `
+  { vec2 owA = dFdx(vMapUv) * vec2(textureSize(map, 0));
+    vec2 owB = dFdy(vMapUv) * vec2(textureSize(map, 0));
+    float owP = dot(owA, owA), owQ = dot(owB, owB);
+    float owMip = 0.5 * log2(max(max(min(owP, owQ), max(owP, owQ) / ${(PLANT_ANISO * PLANT_ANISO).toFixed(1)}), 1.0));
+    diffuseColor.a *= 1.0 + uCutGrow * owMip * owMip;
+    #ifdef ALPHA_TO_COVERAGE
+      diffuseColor.a += 0.5 * fwidth(diffuseColor.a); // (three's own ramp starts at the cut: half a pixel out, so a frond keeps its width)
+    #endif
+  }`;
+
 /**
  * Material for a scanned prop. `plant` props (ferns, grass) are real leaf geometry: they
  * sway, glow when backlit and are tinted per instance; the rest are plain PBR solids.
  */
-function propMaterial({ col, nrm }, range, plant) {
-  const ported = kit.on && kit.propMaterial({ col, nrm }, range, plant);
+function propMaterial({ col, nrm, cut = null }, range, plant) {
+  const ported = kit.on && kit.propMaterial({ col, nrm, cut }, range, plant);
   if (ported) return ported;
   const params = { map: col, normalMap: nrm, side: plant ? THREE.DoubleSide : THREE.FrontSide };
+  if (cut) params.alphaTest = PLANT_CUT;
   const mat = plant ? new THREE.MeshLambertMaterial(params) : new THREE.MeshStandardMaterial({ ...params, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
@@ -369,12 +387,18 @@ function propMaterial({ col, nrm }, range, plant) {
 `,
       );
     }
+    if (cut) {
+      shader.uniforms.uCutGrow = cut;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uCutGrow;')
+        .replace('#include <map_fragment>', `#include <map_fragment>${CUT_GLSL}`);
+    }
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
   if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
   else if (COVER) mat.normalScale.setScalar(COVER.rock.normal);
-  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' + (CLEAR_LIGHT ? '-root' : '') : 'ow-prop-solid');
+  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' + (CLEAR_LIGHT ? '-root' : '') + (cut ? '-cut' : '') : 'ow-prop-solid');
   return mat;
 }
 
@@ -569,7 +593,7 @@ const b64 = (text, Type) => {
 
 /**
  * Download the scanned props: quantised geometry in props.json plus two textures per
- * material (albedo, and normal xy + roughness). Returns { meshes, materials }.
+ * material (albedo, and normal xy + roughness). LOOK2 takes a plant's cut-out photo instead of its plain one. Returns { meshes, materials }.
  */
 export async function loadProps(base, loader) {
   const manifest = await fetch(base + 'props.json').then((r) => r.json());
@@ -580,11 +604,11 @@ export async function loadProps(base, loader) {
   const materials = {};
   await Promise.all(
     Object.entries(manifest.materials).filter(([name]) => usedMats.has(name)).map(async ([name, files]) => {
-      const [col, nrm] = await Promise.all([loader.loadAsync(base + files.col), loader.loadAsync(base + files.nrm)]);
+      const [col, nrm] = await Promise.all([loader.loadAsync(base + (LOOK2 && files.cut ? files.cut : files.col)), loader.loadAsync(base + files.nrm)]);
       col.colorSpace = THREE.SRGBColorSpace;
       nrm.colorSpace = THREE.NoColorSpace;
-      col.anisotropy = nrm.anisotropy = 4;
-      materials[name] = { col, nrm };
+      col.anisotropy = nrm.anisotropy = PLANT_ANISO;
+      materials[name] = { col, nrm, cut: LOOK2 && files.cut ? { value: CUT_GROW[name] } : null };
     }),
   );
   const meshes = {};
@@ -616,7 +640,10 @@ const PROP_KINDS = {
 // A scan photographed in deep shade is too dark for this light: the dead trunk samples 3.5%
 // linear albedo (stumps and rocks 8%), and across the pale tread at a drop's lip it read as a
 // black line. Lifted towards the stumps.
-const ALBEDO_LIFT = { dead_tree_trunk: 1.9 };
+// (LOOK2: the grass clump's photo is a green one under a green tint, 2.5 times darker than the grass cards it stands among: dark weeds)
+const ALBEDO_LIFT = { dead_tree_trunk: 1.9, ...(LOOK2 ? { grass_medium_01: 1.8 } : {}) };
+// LOOK2: how much deeper a scattered rock is bedded, as a share of its height (on top of the 0.08 of its width it always was).
+const ROCK_BED = 0.22;
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
 // The mushroom trip's field (tripplan.js, mushrooms.js): how far its mushrooms are drawn (a multiple of the cover range,
@@ -807,7 +834,11 @@ export class GroundCover {
           const mat = PAPER_STYLE ? paperCoverMaterial(range, { plant: !!spec.plant, mode: kind === 'grass3d' ? 'blade' : 'solid' }) // (the low-poly style's paper, src/world/lowpoly.js: no materials of its own)
             : materials[m.material].toon ? toonCoverMaterial(spec.plant ? 'plant' : 'solid', range, 0.5) // (toon: the Pixar style's, src/toon/props.js)
             : propMaterial(materials[m.material], range, !!spec.plant);
+          // LOOK2: a rock, stump or log casts from the side the sun is on, not (three's default) from its far side, which lies on the
+          // ground: the shadow's own bias (about 13 cm) then lit a strip along its foot, and it stood clear of its shadow
+          if (LOOK2 && spec.shadow) mat.shadowSide = THREE.FrontSide;
           mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);
+          if (mat.alphaTest > 0 && this.q.msaa > 0) mat.alphaToCoverage = true; // (LOOK2's cut-out plants: a smooth edge, as main.js gives the trees' leaves)
           built.set(key, mat);
         }
         const cap = Math.round((spec.cap * (spec.plant ? this.q.coverDensity : 1)) / spec.meshes.length) + 8;
@@ -857,6 +888,7 @@ export class GroundCover {
     const e = new THREE.Euler();
     const v = new THREE.Vector3();
     const s = new THREE.Vector3();
+    const s2 = new THREE.Vector3();
     const col = new THREE.Color();
     const parts = {};
     const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [], tiles: null });
@@ -1124,10 +1156,25 @@ export class GroundCover {
         v.y -= size * 0.08;
         q.setFromEuler(e.set((rng() - 0.5) * 0.3, rng() * 6.283, (rng() - 0.5) * 0.3));
         s.setScalar(size / this.rockSpan[k]);
+        const tall = (this.rockSize[k][1] * size) / this.rockSpan[k];
+        const top = v.y + tall; // (what the physics is told: the same with and without LOOK2)
+        if (LOOK2) {
+          // bedded in the ground: turned to the slope, and ROCK_BED of its height deeper, so its undercut foot and the edge
+          // its lean lifts are in the soil (it stood on one corner over its own shadow). A solid one is that much taller
+          // instead of lower: what shows of it still reaches the top the physics holds a body against.
+          const r = size * 0.35;
+          const y = top - tall + size * 0.08; // (the ground at its middle)
+          const [xa, xb, za, zb] = [groundHeight(v.x - r, v.z), groundHeight(v.x + r, v.z), groundHeight(v.x, v.z - r), groundHeight(v.x, v.z + r)];
+          q.premultiply(q2.setFromUnitVectors(UP, s2.set((xa - xb) / (2 * r), 1, (za - zb) / (2 * r)).normalize()));
+          const hump = clamp(y - Math.min((xa + xb) / 2, (za + zb) / 2), 0, 0.3 * tall); // (on a hump the ground falls away from under its rim)
+          const deep = ROCK_BED * tall + hump;
+          if (size > 0.5) s.y *= 1 + deep / tall;
+          v.y -= deep;
+        }
         put(`rock${k}`);
         if (size > 0.5) {
           solids.push(v.x, v.z, size * 0.4);
-          tops.push(v.y + (this.rockSize[k][1] * size) / this.rockSpan[k]);
+          tops.push(top);
         }
       }
 

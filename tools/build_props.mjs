@@ -8,6 +8,11 @@
 //   props.json            quantised geometry, base64 (int16 positions, int8 normals, uint16 uvs)
 //   <material>_col.webp   albedo
 //   <material>_nrm.webp   normal x,y (OpenGL) in R,G and roughness in B
+//   <material>_cut.webp   a plant's albedo with its cut-out as alpha (CUTS below; loaded instead of _col under
+//                         styles.js LOOK2: _col stays as it is for ?look=0 and the other art styles)
+// The cut-out is NOT in Poly Haven's glTF download: it is a map of its own, the "Alpha" one, fetched by hand to
+// <dir>/<id>/textures/<id>_alpha_1k.png from https://dl.polyhaven.org/file/ph-assets/Models/png/1k/<id>/<id>_alpha_1k.png
+//   node tools/build_props.mjs <dir> public/assets/props --cuts     writes only the _cut files (+ <id>_diff_1k.jpg)
 // The format is JSON + images on purpose: every static host serves those.
 
 import fs from 'node:fs';
@@ -18,7 +23,7 @@ import { weld, simplify, dedup } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
-const [src, out] = process.argv.slice(2);
+const [src, out, only] = process.argv.slice(2);
 if (!src || !out) throw new Error('usage: node tools/build_props.mjs <models dir> <out dir>');
 
 // asset -> texture size, and per node: output name, triangle budget
@@ -40,7 +45,83 @@ const PROPS = {
   pine_roots: { tex: 1024, nodes: { pine_roots_a: ['roots_a', 2600] } },
 };
 
+// Plants whose photo is cut out by a separate Alpha map. `premultiplied`: that photo fades to black with its alpha
+// (grass_medium_01: its seed heads came out black), which is undone first.
+const CUTS = { fern_02: { premultiplied: false }, grass_medium_01: { premultiplied: true } };
+
+/**
+ * <id>_cut.webp: the photo with its Alpha map (16 bit: divided by 257, not cut to its low byte) as alpha. The colour under
+ * and around the cut-out is the nearest leaf's, bled outward through a pyramid, so no mip and no edge mixes in what lay
+ * behind the leaf (black, or red scan streaks), whatever the browser does to colour under zero alpha at the very edge.
+ */
+async function buildCut(id, size) {
+  const file = (s) => path.join(src, id, 'textures', `${id}_${s}`);
+  const rgb = await sharp(file('diff_1k.jpg')).resize(size, size).removeAlpha().raw().toBuffer();
+  const a16 = await sharp(file('alpha_1k.png')).resize(size, size).toColourspace('grey16').raw({ depth: 'ushort' }).toBuffer();
+  const A = new Uint16Array(a16.buffer, a16.byteOffset, a16.length / 2);
+  if (A.length !== size * size) throw new Error(`${id}: the alpha map is not one channel`);
+  // level 0: colour x weight, weight (1 where the leaf is solid); each next level sums four of the one before
+  const levels = [{ n: size, d: new Float32Array(size * size * 4) }];
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i] / 65535;
+    const t = Math.max(0, Math.min(1, (a - 0.3) / 0.6));
+    const w = t * t * (3 - 2 * t);
+    for (let k = 0; k < 3; k++) levels[0].d[i * 4 + k] = Math.min(255, rgb[i * 3 + k] / (CUTS[id].premultiplied ? Math.max(a, 0.3) : 1)) * w;
+    levels[0].d[i * 4 + 3] = w;
+  }
+  while (levels.at(-1).n > 1) {
+    const { n, d } = levels.at(-1);
+    const h = n / 2;
+    const e = new Float32Array(h * h * 4);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let k = 0; k < 4; k++) e[((y >> 1) * h + (x >> 1)) * 4 + k] += d[(y * n + x) * 4 + k];
+    levels.push({ n: h, d: e });
+  }
+  // and back up: where a texel has no weight of its own it takes the coarser level's colour (smoothly between its texels)
+  let up = null;
+  for (let l = levels.length - 1; l >= 0; l--) {
+    const { n, d } = levels[l];
+    const c = new Float32Array(n * n * 3);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const i = y * n + x;
+        const w = Math.min(1, d[i * 4 + 3]);
+        for (let k = 0; k < 3; k++) {
+          let from = 0;
+          if (up) {
+            const h = n / 2;
+            const fx = Math.max(0, Math.min(h - 1, x / 2 - 0.25));
+            const fy = Math.max(0, Math.min(h - 1, y / 2 - 0.25));
+            const x0 = Math.floor(fx);
+            const y0 = Math.floor(fy);
+            const x1 = Math.min(h - 1, x0 + 1);
+            const y1 = Math.min(h - 1, y0 + 1);
+            const at = (px, py) => up[(py * h + px) * 3 + k];
+            from = (at(x0, y0) * (1 - fx + x0) + at(x1, y0) * (fx - x0)) * (1 - fy + y0) + (at(x0, y1) * (1 - fx + x0) + at(x1, y1) * (fx - x0)) * (fy - y0);
+          }
+          c[i * 3 + k] = w > 0 ? (d[i * 4 + k] / d[i * 4 + 3]) * w + from * (1 - w) : from;
+        }
+      }
+    }
+    up = c;
+  }
+  const px = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < A.length; i++) {
+    for (let k = 0; k < 3; k++) px[i * 4 + k] = Math.round(up[i * 3 + k]);
+    px[i * 4 + 3] = Math.round(A[i] / 257);
+  }
+  // (alphaQuality 70 is half the file of 90: the edge is cut at a threshold, 40-odd levels are plenty)
+  // exact: the colour under zero alpha is kept (libwebp drops it otherwise, and the mips would mix that in)
+  await sharp(px, { raw: { width: size, height: size, channels: 4 } }).webp({ quality: 84, alphaQuality: 70, effort: 6, exact: true }).toFile(path.join(out, `${id}_cut.webp`));
+}
+
 const b64 = (typed) => Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength).toString('base64');
+if (only === '--cuts') {
+  for (const id of Object.keys(CUTS)) {
+    await buildCut(id, PROPS[id].tex);
+    console.log(`${id}_cut.webp`, (fs.statSync(path.join(out, `${id}_cut.webp`)).size / 1024).toFixed(0), 'KB');
+  }
+  process.exit(0);
+}
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 await MeshoptSimplifier.ready;
 fs.mkdirSync(out, { recursive: true });
@@ -120,6 +201,10 @@ for (const [id, spec] of Object.entries(PROPS)) {
       }
       await sharp(packed, { raw: { width: size, height: size, channels: 3 } }).webp({ quality: 88 }).toFile(path.join(out, `${material}_nrm.webp`));
       manifest.materials[material] = { col: `${material}_col.webp`, nrm: `${material}_nrm.webp` };
+      if (CUTS[material]) {
+        await buildCut(material, size);
+        manifest.materials[material].cut = `${material}_cut.webp`;
+      }
     }
   }
 }

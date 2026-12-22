@@ -15,6 +15,7 @@ outputs; change the script's table and re-run it, so the asset set stays reprodu
   resolution). Textures also follow
   `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/<1k|2k>/<id>/<id>_<map>_<res>.jpg`
   with maps `diff`, `nor_gl`, `arm`, `disp`.
+- A plant's cut-out is a separate `Alpha` map (16-bit PNG) that Poly Haven's glTF download leaves out: without it the plant is a solid slab. `tools/build_props.mjs` `CUTS` joins it.
 - The "pine_forest" and "verdant_trail" collections match this game's look.
 - **Use `curl`** (Node's `fetch` ignores the session proxy). Hosts must be on the cloud
   environment's allowlist; a `403` on CONNECT means it is not. Put downloads in the

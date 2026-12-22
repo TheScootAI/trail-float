@@ -98,6 +98,13 @@
         .hp.hpHit { transform: translateY(var(--hp-dy, 0px)) scale(2); transition: transform 0.12s ease-out; filter: none; }
         .hp.hpHit .hpbar i { transition: width 0.3s ease-out; }
       }
+      /* Readable on a bright sky (LOOK2: main.js sets data-look; ?look=0 without): the rows top left and "MPH" were pale and see-through
+         with no edge of their own, and at a sunset over white haze they were gone. Solid, slightly heavier letters, a tight dark edge and a soft dark
+         halo; the battery and health drawings get theirs by a filter. No layout change. docs/features/clear-light.md */
+      html[data-look] .meta, html[data-look] .speed #unit { color: #f6f3ea; font-weight: 560; text-shadow: 0 0 2px rgba(8, 12, 8, 0.95), 0 0 2px rgba(8, 12, 8, 0.7), 0 1px 5px rgba(8, 12, 8, 0.7), 0 0 16px rgba(8, 12, 8, 0.45); }
+      html[data-look] .meta .batt, html[data-look] .meta .hpbar, html[data-look] .meta .hp svg { filter: drop-shadow(0 0 1px rgba(8, 12, 8, 0.85)) drop-shadow(0 1px 4px rgba(8, 12, 8, 0.55)); }
+      html[data-look] .meta .batt { border-color: #f6f3ea; }
+      html[data-look] .meta .batt::after { background: #f6f3ea; }
       .meta .brk { display: none; }
       /* this ride's points (stoke.js; docs/features/stoke.md), right under the speed (the owner: "The points should be up under the mph so you know they are happening."): a pop when they rise, a red dip when a fall takes some; the change beside them (#ptsAdd, hud.pointsDelta) */
       .speed .ptsrow { position: relative; height: calc(17px * var(--hud-scale)); margin-top: calc(1px * var(--hud-scale)); line-height: calc(17px * var(--hud-scale)); }

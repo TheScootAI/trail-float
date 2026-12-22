@@ -14,11 +14,12 @@ import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
 import { loadSection, layOwnerHill } from './sectionload.js';
 import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
-import { STYLE_NAME, DEFAULT_STYLE, KIT, CLEAR_LIGHT } from './styles.js';
+import { STYLE_NAME, DEFAULT_STYLE, KIT, CLEAR_LIGHT, LOOK2 } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
 // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
 if (STYLE_NAME !== DEFAULT_STYLE) document.documentElement.dataset.style = STYLE_NAME;
 else delete document.documentElement.dataset.style;
+if (LOOK2) document.documentElement.dataset.look = '2'; // (index.html: the HUD's edge against a bright sky)
 // (the Pixar style's own objects, docs/features/style-pixar.md. Imported statically: a dynamic import makes a second
 // chunk that asks for app.js without the entry's ?v= query, and the browser then runs the whole game twice.)
 import { toonTrees } from './toon/trees.js';
