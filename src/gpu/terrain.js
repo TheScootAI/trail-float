@@ -3,7 +3,7 @@
 // tread, berms, granite, burnt ground, vistas, Clear Light and the mushroom field's colours. Names and order follow the
 // GLSL, whose comments say why.
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { Fn, If, float, int, vec2, vec3, vec4, mix, smoothstep, step, dot, sin, cos, texture, attribute, array, property, dFdx, dFdy, fwidth, cameraPosition, cameraViewMatrix, mat3, positionWorld } from 'three/tsl';
+import { Fn, If, float, int, vec2, vec3, vec4, mix, smoothstep, step, dot, sin, cos, texture, attribute, array, property, dFdx, dFdy, fwidth, cameraPosition, cameraViewMatrix, specularColor, specularColorBlended, specularF90, mat3, positionWorld } from 'three/tsl';
 import { live, SUN } from './atmosphere.js';
 import { smoothBias } from './cover.js';
 import { shared, sunDir, LOW_SUN } from '../world/env.js';
@@ -60,6 +60,7 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
   // what the ground's colour works out and the normal, the roughness and the sun (lights.js) then read
   const groundN = property('vec3', 'owGroundN');
   const groundRough = property('float', 'owGroundRough');
+  const gloss = property('float', 'owGloss');
   const noCanopy = property('float', 'owNoCanopyV');
 
   mat.colorNode = Fn(() => {
@@ -76,7 +77,7 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
 
     // --- where each layer belongs
     const td = mix(land.w.abs(), land.x.abs(), land.x.abs().smoothstep(4.5, 6.5)).toVar();
-    const edge = nzS.r.sub(0.5).mul(0.26 + (LOOK2 ? GROUND2.rag[0] : 0)).add(nzM.g.sub(0.5).mul(0.2 + (LOOK2 ? GROUND2.rag[1] : 0))).add(TRAIL_HALF_WIDTH).toVar();
+    const edge = nzS.r.sub(0.5).mul(0.26 + (LOOK2 && !trip ? GROUND2.rag[0] : 0)).add(nzM.g.sub(0.5).mul(0.2 + (LOOK2 && !trip ? GROUND2.rag[1] : 0))).add(TRAIL_HALF_WIDTH).toVar();
     const far = positionWorld.distance(cameraPosition).toVar();
     const long = uFar.mul(far.smoothstep(300, 450)).toVar();
     const vista = berm.w.max(long).toVar();
@@ -140,7 +141,8 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
       });
     }
     w.assign(b);
-    read(nrms, n);
+    if (LOOK2) If(far.lessThan(GROUND2.flat[1]), () => read(nrms, n));
+    else read(nrms, n);
 
     // LOOK2: the tread is where its dirt shows, packed down its middle, and steep ground is bare bank laid on from the side
     const up = attribute('normal', 'vec3').normalize().toVar();
@@ -149,12 +151,12 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
     const bankC = vec3(0).toVar();
     const bankN = vec3(0).toVar();
     if (LOOK2) {
-      tread.assign(mix(b.w, tread, gravel.max(grit)));
+      if (!trip) tread.assign(mix(b.w, tread, gravel.max(grit)));
       pack.assign(ribbon.mul(td.add(nzM.b.sub(0.5).mul(0.34)).add(nzS.g.sub(0.5).mul(0.24)).smoothstep(...GROUND2.pack).oneMinus()));
       const stone = float(0.62).sub(c[3].r.sub(c[3].b).div(c[3].r.add(0.001))).mul(8).clamp(0, 1).mul(dot(c[3].rgb, vec3(0.3333)).sub(0.05).mul(20).clamp(0, 1));
       c[3].assign(vec4(mix(c[3].rgb, vec3(...GROUND2.dirt).mul(nzS.a.mul(0.5).add(0.35).add(dot(c[3].rgb, vec3(0.3333)).mul(4.2))), stone.mul(pack).mul(0.88)), c[3].a));
       bank.assign(up.y.add(nzS.r.sub(0.5).mul(0.22)).add(nzM.b.sub(0.5).mul(0.2)).smoothstep(GROUND2.bank[1], GROUND2.bank[0]).oneMinus().mul(wall.oneMinus()).mul(gravel.oneMinus()).mul(tread.oneMinus()));
-      If(bank.greaterThan(0), () => {
+      If(bank.greaterThan(0.1), () => {
         const side = up.x.abs().add(nzS.b.sub(0.5).mul(0.3)).greaterThan(up.z.abs()).toVar();
         const face = (v) => side.select(v.zy, v.xy).mul(0.45).toVar();
         const [q, qx, qy] = [positionWorld, d3x, d3y].map(face);
@@ -163,6 +165,8 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
         bank.assign(bank.add(c0.a.sub(0.5).mul(0.9)).smoothstep(0.32, 0.62));
         bankC.assign(c0.rgb.mul(c0.a.mul(0.9).add(0.45)));
         bankN.assign(side.select(vec3(0, n0.y, n0.x), vec3(n0.x, n0.y, 0)));
+      }).Else(() => {
+        bank.assign(0);
       });
     }
 
@@ -211,8 +215,8 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
       if (LOOK2) {
         // black char, grey ash in drifts, scorched brown needles
         const k = g.div(0.075).clamp(0, 3).pow(1.5).toVar();
-        const burnt = mix(vec3(0.017, 0.016, 0.0155).mul(k).add(vec3(0.006, 0.0058, 0.0058)), vec3(0.08, 0.036, 0.016).mul(k.mul(0.75).add(0.25)), nzM.a.mul(0.6).add(nzS.g.mul(0.4)).smoothstep(0.5, 0.66).mul(0.75));
-        col.assign(mix(col, mix(burnt, vec3(0.075, 0.072, 0.069).mul(k.mul(0.6).add(0.4)), nzM.b.mul(0.6).add(nzS.r.mul(0.4)).smoothstep(0.54, 0.74).mul(0.7)), burn));
+        const burnt = mix(vec3(0.025, 0.024, 0.023).mul(k).add(vec3(0.008, 0.0078, 0.0078)), vec3(0.08, 0.036, 0.016).mul(k.mul(0.75).add(0.25)), nzM.a.mul(0.6).add(nzS.g.mul(0.4)).smoothstep(0.5, 0.66).mul(0.75));
+        col.assign(mix(col, mix(burnt, vec3(0.12, 0.116, 0.111).mul(k.mul(0.6).add(0.4)), nzM.b.mul(0.6).add(nzS.r.mul(0.4)).smoothstep(0.54, 0.74).mul(0.7)), burn));
         return;
       }
       const ash = nzM.b.mul(0.65).add(nzS.r.mul(0.45)).add(nzL.g.mul(0.2)).smoothstep(0.66, 0.9);
@@ -246,15 +250,26 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
 
     const nb = n[0].xyz.mul(b.x).add(n[1].xyz.mul(b.y)).add(n[2].xyz.mul(b.z)).add(n[3].xyz.mul(b.w)).toVar();
     const nxy = nb.xy.mul(2).sub(1).mul(1.25).mul(core.mul(-0.3).add(1)).toVar();
-    if (LOOK2) nxy.mulAssign(pack.mul(-0.6).add(1).mul(far.smoothstep(5, 45).mul(-0.7).add(1)).mul(bank.oneMinus()).mul(GROUND2.relief));
+    const near = LOOK2 ? far.smoothstep(...GROUND2.flat).oneMinus().toVar() : null;
+    if (LOOK2) nb.z.assign(mix(0.94, nb.z, near));
+    if (LOOK2) nxy.mulAssign(pack.mul(-0.6).add(1).mul(near).mul(bank.oneMinus()).mul(GROUND2.relief));
     // texture u runs along world +x and v along world +z
     groundN.assign(up.add(vec3(nxy.x, 0, nxy.y)).add(LOOK2 ? bankN.mul(bank) : vec3(0)).normalize());
     // LOOK2: a grazing sun: a stone's far side stays lit by this much, or the whole floor breaks into black specks
     if (LOOK2) groundN.assign(groundN.add(SUN.mul(dot(up, SUN).mul(GROUND2.shade).sub(dot(groundN, SUN)).max(0))).normalize());
     groundRough.assign(nb.z.mul(worn.mul(-0.12).add(1)).clamp(0.35, 1));
     if (LOOK2) groundRough.assign(mix(groundRough, over.greaterThan(-0.01).select(float(0.66), float(0.95)), wet.mul(0.75)));
+    if (LOOK2) gloss.assign(b.z.mul(-GROUND2.matt[0]).sub(b.x.add(b.y).mul(GROUND2.matt[1])).add(1).mul(burn.mul(-GROUND2.matt[2]).add(1)));
     return vec4(col, 1);
   })();
+  if (LOOK2) {
+    // a sward, litter and char have less sheen (GROUND2.matt)
+    mat.setupSpecular = () => {
+      specularColor.assign(gloss.mul(0.04));
+      specularColorBlended.assign(gloss.mul(0.04));
+      specularF90.assign(gloss);
+    };
+  }
   mat.roughnessNode = groundRough;
   mat.normalNode = mat3(cameraViewMatrix).mul(groundN).normalize();
   mat.receivedShadowPositionNode = smoothBias(); // (along the photo's normals every stone looked the shadow up elsewhere: grain along its edge)

@@ -998,7 +998,7 @@ export class GroundCover {
       if (LOOK2) {
         // the colour of the ground it stands on (terrain.js meadowTone), give or take a blade; the same two draws
         const k = clamp(meadowTone(v.x, v.z) + (dry - 0.5) * 0.5, 0, 1);
-        return col.setRGB(0.35 + k * 0.25, 0.5 + k * 0.1, 0.11 + k * 0.07).multiplyScalar(0.92 + rng() * 0.34);
+        return col.setRGB(0.35 + k * 0.25, 0.5 + k * 0.1, 0.09 + k * 0.07).multiplyScalar(0.92 + rng() * 0.34);
       }
       return col.setRGB(0.3 + dry * 0.3, 0.46 + dry * 0.16, 0.1 + dry * 0.07).multiplyScalar(0.85 + rng() * 0.5);
     };

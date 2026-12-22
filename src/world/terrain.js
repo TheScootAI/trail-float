@@ -192,10 +192,12 @@ export const GROUND2 = {
   litter: 0.44, // how much of it lies on the outer tread
   pack: [0.14, 0.6], // m from the middle: packed dirt within the first, loose stones past the second
   dirt: [0.112, 0.074, 0.037], // the packed dirt between the trail photo's stones (linear)
-  lush: [1.12, 1.2, 0.8], // the sward's two colours, over meadow_col: green hollows ...
-  dry: [1.62, 1.42, 0.98], // ... and straw-dry rises
+  lush: [1.4, 1.32, 1.02], // the sward's two colours, over meadow_col: green hollows ...
+  dry: [1.95, 1.7, 1.18], // ... and straw-dry rises
   bank: [0.88, 0.68], // the ground's own normal y: turf above the first, bare bank below the second
+  matt: LOW_SUN ? [0.5, 0.2, 0.7] : [0.75, 0.4, 0.7], // how much of three's sheen the sward, the litter and a burn's char lose: against the sun it greyed the whole meadow
   relief: LOW_SUN ? 0.6 : 0.9, // of the photos' bumps (a low sun makes much of the smallest)
+  flat: [6, 55], // m from the camera over which those bumps go flat: past the second the normal photos are not read at all
   shade: LOW_SUN ? 0.5 : 0.3, // a bump never faces the sun less than this share of what the land under it does
 };
 const f3 = (n) => n.toFixed(3);
@@ -229,16 +231,18 @@ const GROUND2_LAYER_GLSL = /* glsl */ `
     w = mix(w, vec4(0.0, 0.0, 0.0, 1.0), owGrit * 0.9);`;
 // once the photos' heights have settled who shows: the tread is where its dirt shows; its packed middle; the banks
 const GROUND2_BLEND_GLSL = /* glsl */ `
-    tread = mix(b.w, tread, max(owGravel, owGrit));
+#ifndef OW_TRIP
+    tread = mix(b.w, tread, max(owGravel, owGrit)); // (the mushroom trip's rainbow keeps its clean edge)
+#endif
     float owPack = ribbon * (1.0 - smoothstep(${f3(GROUND2.pack[0])}, ${f3(GROUND2.pack[1])}, td + 0.34 * (nzM.b - 0.5) + 0.24 * (nzS.g - 0.5)));
-    { // (a stone in the photo is greyer and paler than the dirt round it: down the middle it is trodden in)
+    if (owPack > 0.0) { // (a stone in the photo is greyer and paler than the dirt round it: down the middle it is trodden in)
       float owStone = clamp((0.62 - (c3.r - c3.b) / (c3.r + 0.001)) * 8.0, 0.0, 1.0) * clamp((dot(c3.rgb, vec3(0.3333)) - 0.05) * 20.0, 0.0, 1.0);
       c3.rgb = mix(c3.rgb, ${g3(GROUND2.dirt)} * (0.35 + 0.5 * nzS.a + 4.2 * dot(c3.rgb, vec3(0.3333))), 0.88 * owStone * owPack);
     }
     vec3 owUp = normalize(vOwN);
     float owBank = (1.0 - smoothstep(${f3(GROUND2.bank[1])}, ${f3(GROUND2.bank[0])}, owUp.y + (nzS.r - 0.5) * 0.22 + (nzM.b - 0.5) * 0.2)) * (1.0 - wall) * (1.0 - owGravel) * (1.0 - tread);
     vec3 owBankC = vec3(0.0), owBankN = vec3(0.0);
-    if (owBank > 0.0) {
+    if (owBank > 0.1) { // (under that not even the photo's highest stick shows)
       bool owSide = abs(owUp.x) + (nzS.b - 0.5) * 0.3 > abs(owUp.z);
       vec2 owQ = (owSide ? vWPos.zy : vWPos.xy) * 0.45, owQx = (owSide ? owDx.zy : owDx.xy) * 0.45, owQy = (owSide ? owDy.zy : owDy.xy) * 0.45;
       vec4 owC = textureGrad(tCol0, owQ, owQx, owQy);
@@ -246,7 +250,7 @@ const GROUND2_BLEND_GLSL = /* glsl */ `
       owBank = smoothstep(0.32, 0.62, owBank + (owC.a - 0.5) * 0.9);
       owBankC = owC.rgb * (0.45 + 0.9 * owC.a);
       owBankN = owSide ? vec3(0.0, owN.y, owN.x) : vec3(owN.x, owN.y, 0.0);
-    }`;
+    } else owBank = 0.0;`;
 const GROUND2_TREAD_GLSL = /* glsl */ `
     // the sides of the tread are loose grit, duller than the packed middle, and it is damp here and there
     col = mix(col, vec3(dot(col, vec3(0.3333))) * vec3(1.24, 1.0, 0.68), 0.4 * (1.0 - owPack) * tread);
@@ -255,9 +259,9 @@ const GROUND2_TREAD_GLSL = /* glsl */ `
 // burnt ground: black char, grey ash in drifts, scorched brown needles, and the photo's own light and dark kept
 const GROUND2_BURN_GLSL = /* glsl */ `
       float owK = pow(clamp(owG / 0.075, 0.0, 3.0), 1.5);
-      vec3 owChar = vec3(0.006, 0.0058, 0.0058) + vec3(0.017, 0.016, 0.0155) * owK;
+      vec3 owChar = vec3(0.008, 0.0078, 0.0078) + vec3(0.025, 0.024, 0.023) * owK;
       owChar = mix(owChar, vec3(0.08, 0.036, 0.016) * (0.25 + 0.75 * owK), 0.75 * smoothstep(0.5, 0.66, nzM.a * 0.6 + nzS.g * 0.4));
-      col = mix(col, mix(owChar, vec3(0.075, 0.072, 0.069) * (0.4 + 0.6 * owK), 0.7 * smoothstep(0.54, 0.74, nzM.b * 0.6 + nzS.r * 0.4)), owBurn);`;
+      col = mix(col, mix(owChar, vec3(0.12, 0.116, 0.111) * (0.4 + 0.6 * owK), 0.7 * smoothstep(0.54, 0.74, nzM.b * 0.6 + nzS.r * 0.4)), owBurn);`;
 const SHORE_COLOUR_GLSL = /* glsl */ `    if (owCode > 0.0) {
       // (stones: the scan's own heights, the high ones paler)
       col *= mix(vec3(1.0), ${g3(SHORE.tint)} * (0.55 + 0.95 * c3.a) * (0.8 + 0.4 * nzM.b), owGravel * (1.0 - ribbon));
@@ -324,7 +328,7 @@ varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x si
 varying vec4 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too); w: a vista's open valley (vistaplan.js)
 varying vec3 vOwN;
 vec3 owGroundN;
-float owGroundRough;
+float owGroundRough;${LOOK2 ? '\nfloat owGloss; // of three\'s own sheen (GROUND2.matt)' : ''}
 // height blend: the layer that stands proud wins, softened over a small depth
 vec4 owHeightBlend(vec4 w, vec4 h) {
   vec4 hw = mix(vec4(-8.0), h + w * 1.7, step(0.004, w));
@@ -361,7 +365,7 @@ ${LOOK2 ? '    vec3 owDx = dFdx(vWPos), owDy = dFdy(vWPos);\n' : ''}    vec4 nzL
     float owLong = uFar * smoothstep(300.0, 450.0, owFar);
     owVista = max(owVista, owLong);
     if (owVista > 0.0) edge += owVista * (0.9 * smoothstep(150.0, 450.0, owFar) + uFar * min(2.2, 0.0026 * max(owFar - 400.0, 0.0)));
-${LOOK2 ? `    edge += (nzS.r - 0.5) * ${f3(GROUND2.rag[0])} + (nzM.g - 0.5) * ${f3(GROUND2.rag[1])};\n` : ''}    float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
+${LOOK2 ? `#ifndef OW_TRIP\n    edge += (nzS.r - 0.5) * ${f3(GROUND2.rag[0])} + (nzM.g - 0.5) * ${f3(GROUND2.rag[1])};\n#endif\n` : ''}    float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
     // a berm (x: 0..1 up its wall, 1..2 down its back; y: its height here) is packed dirt
     // like the tread, a shade darker, with a pale worn lip along its crest
     float wall = smoothstep(0.03, 0.13, vBerm.y + (nzS.r - 0.5) * 0.04);
@@ -391,7 +395,7 @@ ${LOOK2 ? `    edge += (nzS.r - 0.5) * ${f3(GROUND2.rag[0])} + (nzM.g - 0.5) * $
 #endif
     w = b;${LOOK2 ? GROUND2_BLEND_GLSL : ''}
     vec4 n0 = vec4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, n3 = n0;
-    ${sampleAll('n', 'tNrm')}
+    ${LOOK2 ? `if (owFar < ${f3(GROUND2.flat[1])}) { ` : ''}${sampleAll('n', 'tNrm')}${LOOK2 ? ' }' : ''}
 
     // ... pale, dry, packed dirt against the darker forest floor ...
     vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${LOOK2 ? '\n    col = mix(col, owBankC, owBank);\n    b *= 1.0 - owBank;\n    b.x += owBank;' : ''}${G ? `
@@ -460,17 +464,21 @@ ${LOOK2 ? SHORE_COLOUR_GLSL : ''}    diffuseColor.rgb *= col;
     vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};${CLEAR_LIGHT ? '\n    nxy *= 1.0 - 0.3 * owCore; // (the packed core is smoother underfoot: fewer specks of shade in it)' : ''}
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));${LOOK2 ? `
-    nxy *= ${f3(GROUND2.relief)} * (1.0 - 0.6 * owPack) * (1.0 - 0.7 * smoothstep(5.0, 45.0, owFar)) * (1.0 - owBank);
+    float owNear = 1.0 - smoothstep(${f3(GROUND2.flat[0])}, ${f3(GROUND2.flat[1])}, owFar);
+    nb.z = mix(0.94, nb.z, owNear);
+    nxy *= ${f3(GROUND2.relief)} * (1.0 - 0.6 * owPack) * owNear * (1.0 - owBank);
     owGroundN = normalize(owUp + vec3(nxy.x, 0.0, nxy.y) + owBankN * owBank);
     { // (a grazing sun: a stone's far side stays lit by this much, or the whole floor breaks into black specks)
       float owDip = ${f3(GROUND2.shade)} * dot(owUp, ${glvSun}) - dot(owGroundN, ${glvSun});
-      owGroundN = normalize(owGroundN + ${glvSun} * max(owDip, 0.0)); }` : ''}
+      owGroundN = normalize(owGroundN + ${glvSun} * max(owDip, 0.0)); }
+    owGloss = (1.0 - ${f3(GROUND2.matt[0])} * b.z - ${f3(GROUND2.matt[1])} * (b.x + b.y)) * (1.0 - ${f3(GROUND2.matt[2])} * owBurn);` : ''}
     owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${LOOK2 ? '\n    owGroundRough = mix(owGroundRough, owOver > -0.01 ? 0.66 : 0.95, owWet * 0.75);' : ''}${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
   }
 `,
       )
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
+    if (LOOK2) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= owGloss;\nmaterial.specularColorBlended *= owGloss;\nmaterial.specularF90 *= owGloss;');
   };
   if (quality.parallax && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
   mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '') + (G && G.paint ? '-paint' : '') + (CLEAR_LIGHT ? '-clear' : '') + (LOOK2 ? '-look2' : '');
@@ -634,7 +642,7 @@ export function tripTerrainVariant(base) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrip = aTrip;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTrip;').replace('    diffuseColor.rgb *= col;', TRIP_GLSL);
   };
-  m.defines = { ...base.defines };
+  m.defines = { ...base.defines, ...(LOOK2 ? { OW_TRIP: '' } : {}) };
   m.customProgramCacheKey = () => base.customProgramCacheKey() + '-trip';
   return m;
 }
