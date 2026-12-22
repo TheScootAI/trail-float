@@ -40,7 +40,7 @@ async function main() {
         terrain: () => t.terrain.update(cam.position.x, cam.position.z, false),
         forest: () => t.forest.update(cam, false),
         cover: () => t.cover.update(cam, false),
-        water: () => t.water.update(cam, false),
+        water: () => (t.water.update(cam, false), t.water.reflect(cam)),
         structures: () => t.structures.update(cam),
         greatLakes: () => t.greatLakes.update(cam, 0, s),
         signs: () => t.signs.update(cam),

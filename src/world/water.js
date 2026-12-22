@@ -9,14 +9,14 @@
 
 import * as THREE from 'three';
 import { waterAt, groundHeight, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
-import { COLORS, SKY_RISE, glc, glcs, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
+import { COLORS, SKY_RISE, HORIZON, glc, glcs, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
 import { TIME, ART, PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 import { kit } from '../gpu/kit.js';
 import { rollFar } from './vistaplan.js';
 import { trailFords } from './slowplan.js';
 import { LOOK2 } from '../styles.js';
-import { mirror, waterDepth, rippleTexture, RIPPLE_RANGE, MW, MH, MIRROR_SPAN, ROW0, ROW_STEP } from './watermirror.js';
+import { mirror, waterDepth, rippleTexture, RIPPLE_RANGE, MW, MH, GAP_ROWS, MIRROR_SPAN, KNEE, TOP } from './watermirror.js';
 
 const CELL = 32;
 const STEP = 1; // metres between vertices: the shore is only as smooth as the ground mesh anyway
@@ -31,14 +31,21 @@ const LIGHT = [0, 1, 2].map((i) => [COLORS.hemiSky, COLORS.sun].reduce((sum, c, 
 const lit = (c) => c.map((v, i) => +(v * LIGHT[i]).toFixed(5));
 export const WATER = {
   small: { spread: 0.026, clear: 0.85, tiles: [9.7, 3.3], drift: [0.3, 0.2] },
-  big: { spread: 0.05, clear: 0.7, tiles: [13.1, 4.3], drift: [0.5, 0.3] },
+  big: { spread: 0.036, clear: 0.7, tiles: [13.1, 4.3], drift: [0.5, 0.3] },
   bank: lit([0.036, 0.05, 0.016]), // ... a grassy bank,
   body: lit([0.013, 0.031, 0.024]), // deep water: what light comes back out of it
-  green: lit([0.016, 0.034, 0.011]), // trees in the mirror: conifer,
-  gold: lit([0.13, 0.075, 0.012]), // ... aspen in autumn,
-  bare: lit([0.02, 0.02, 0.021]), // ... charred trunk and ash
+  bare: lit([0.02, 0.02, 0.021]), // ... ash
   foam: lit([0.36, 0.38, 0.37]),
+  // what is mirrored, read four times up the picture: where (in smears; more of them higher: the waves
+  // that lean to the eye are the ones it sees), how much of each, and how far aside
+  taps: [[-1.1, 0.16, 0.4], [-0.25, 0.3, -1], [0.65, 0.32, 1], [1.7, 0.22, -0.4]],
+  blur: 0.9, // a roughness in slope (a wave turns what it mirrors by twice its own lean)
 };
+mirror.bankLight = WATER.bank;
+mirror.ashLight = WATER.bare;
+/** The far mountains the sky is drawn with (env.js HORIZON: public/assets/ranges2.webp), for the water to mirror; clear until main.js has it. */
+export const farRange = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) };
+farRange.value.needsUpdate = true;
 
 /** @param big true for a great lake's sheet (greatlake.js): calmer, paler far off, with the sun glittering on it */
 export function makeWaterMaterial(big = false) {
@@ -121,17 +128,19 @@ ${PAPER_STYLE ? `        // (the low-poly style: a sheet of paper facets driftin
 
 const v3 = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(', ')})`;
 /**
- * LOOK2's water. A flat sheet mirrors the skyline that watermirror.js lays round the camera (the real trees and banks, one
- * read), two layers of small ripples break it, and what they are too small and far to show as waves softens its edge and
- * lifts what is mirrored toward the sky, as a breeze does. Under that the bed shows through as far as the water is clear.
+ * LOOK2's water. A flat sheet mirrors the picture that watermirror.js paints round the camera (the real trees and banks), two
+ * layers of small ripples break it, and what they are too small and far to show as waves smears it up and down, as a breeze
+ * does. Behind the trees stand the sky's own mountains. Under that the bed shows through as far as the water is clear.
  */
 function makeMirrorWater(big) {
   const W = big ? WATER.big : WATER.small;
+  const H = HORIZON;
+  const ROWS = MH + GAP_ROWS;
   return new THREE.ShaderMaterial({
     fog: true,
     transparent: true,
     depthWrite: false,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tNoise: { value: makeNoiseTexture(256) }, tRipple: { value: rippleTexture() }, tMirror: mirror.uniform, uMirror: mirror.view, uTime: shared.uTime },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tNoise: { value: makeNoiseTexture(256) }, tRipple: { value: rippleTexture() }, tMirror: mirror.uniform, tFar: farRange, uMirror: mirror.view, uTime: shared.uTime },
     vertexShader: /* glsl */ `
       attribute float aShore;
       varying float vDepth;
@@ -147,37 +156,24 @@ function makeMirrorWater(big) {
       uniform sampler2D tNoise;
       uniform sampler2D tRipple;
       uniform sampler2D tMirror;
+      uniform sampler2D tFar;
       uniform vec4 uMirror;
       uniform float uTime;
       varying float vDepth;
       #include <common>
       #include <fog_pars_fragment>
-      vec4 owSkyline(float a, float row) {
-        return textureLod(tMirror, vec2(a * ${(1 / MIRROR_SPAN).toFixed(6)} + ${(0.5 / MW).toFixed(6)}, (row + 0.5) * ${(0.5 / MH).toFixed(6)}), 0.0);
-      }
-      // 1 under a skyline at slope top, 0 over it, soft either side
-      float owUnder(float at, float top, float soft) {
-        return (1.0 - smoothstep(top - soft, top + soft, at)) * smoothstep(0.004, 0.012, top);
-      }
-      // how much of the skyline between two reads of it (slopes p and q) is over slope at: a trunk's side is as smooth as its top
-      float owBetween(float at, float p, float q, float soft) {
-        float top = max(p, q);
-        return clamp((top - at + soft) / (abs(p - q) + 2.0 * soft), 0.0, 1.0) * smoothstep(0.004, 0.012, top);
-      }
-      // how much of a thing 1 / near m off comes through the haze from the water to it
-      float owAir(float near, float along) {
-        float off = 1.0 / max(near, 0.002);
-        return exp(-fogDensity * fogDensity * max(off * off - along * along, 0.0));
+      // the picture at an angle (radians on from its first) and a slope: the root of the light times the cover, and the cover
+      vec4 owMirror(float a, float s) {
+        return textureLod(tMirror, vec2(a * ${(1 / MIRROR_SPAN).toFixed(6)} + ${(0.5 / MW).toFixed(6)}, clamp(s / (s + ${KNEE.toFixed(2)}) * ${(TOP * MH).toFixed(3)}, 0.5, ${(MH - 0.5).toFixed(1)}) * ${(1 / ROWS).toFixed(6)}), 0.0);
       }
       void main() {
         vec2 p = vWPos.xz;
         vec3 toEye = cameraPosition - vWPos;
         float dist = length(toEye);
         vec3 v = toEye / dist;
-        float along = max(length(toEye.xz), 0.1); // m to the point over the water
         float still = max(v.y, 0.002) / max(length(v.xz), 0.001); // the slope a flat sheet would mirror at
         // gusts: some of the sheet ruffled, some of it slick
-        float gust = 0.45 + 1.1 * smoothstep(0.3, 0.7, texture2D(tNoise, p * 0.0137 + vec2(uTime * 0.0023, uTime * 0.0011)).r);
+        float gust = 0.2 + 1.25 * smoothstep(0.3, 0.7, texture2D(tNoise, p * 0.0137 + vec2(uTime * 0.0023, uTime * 0.0011)).r);
         // the waves a pixel here can show, and the rest of them
         float pix = dist * 0.0022 / max(v.y, 0.01);
         float lost = pix * pix / (pix * pix + 0.06);
@@ -193,51 +189,43 @@ function makeMirrorWater(big) {
         float fresnel = 0.02 + 0.98 * pow(1.0 - face, 5.0 - 13.0 * rough) / (1.0 + 22.7 * pow(rough, 1.5));
         vec3 r = reflect(-v, n);
         // the slope of what is mirrored: small waves that lean to the eye are the ones it sees, so far water mirrors higher sky
-        float rise = abs(r.y) / max(length(r.xz), 0.001);
-        rise = sqrt(rise * rise + 1.7 * rough * rough);
+        float turned = r.y / max(length(r.xz), 0.001);
+        float rise = sqrt(turned * turned + 1.7 * rough * rough);
         float up = rise / sqrt(1.0 + rise * rise);
         vec3 level = normalize(vec3(r.x, 0.0, r.z));
         vec3 sky = mix(${glc(COLORS.fog)}, ${glc(COLORS.zenith)}, pow(up, ${SKY_RISE}));${skyBandGlsl('sky', 'up')}
-        sky = mix(sky, OW_FOG_SUN, owSunScatter(normalize(vec3(level.x, rise, level.z))) * (1.0 - pow(up, 0.7) * 0.6));
-        // the trees and banks beyond this point, that way
+        float scatter = owSunScatter(normalize(vec3(level.x, rise, level.z)));
+        sky = mix(sky, OW_FOG_SUN, scatter * (1.0 - pow(up, 0.7) * 0.6));
+        // the far mountains in it (env.js LOOK_RANGES), softer than they stand
+        if (up < ${H.rows[1].toFixed(3)}) {
+          vec4 land = textureLod(tFar, vec2(atan(r.x, r.z) * 0.15915494 + 0.5, (up - (${H.rows[0]})) / ${(H.rows[1] - H.rows[0]).toFixed(3)}), log2(6.0 + 1100.0 * rough + 14.0 * still));
+          vec3 lie = mix(mix(mix(${glcs(H.forest)}, ${glcs(H.grass)}, smoothstep(0.0, 0.4, land.g)), ${glcs(H.rock)}, smoothstep(0.4, 0.62, land.g)), ${glcs(H.snow)}, smoothstep(0.62, 1.0, land.g));
+          lie *= ${glcs(H.dark)} * (0.5 + 0.9 * land.r) + ${glcs(H.lit)} * land.r;
+          sky = mix(sky, mix(lie, mix(${glc(COLORS.fog)}, OW_FOG_SUN, scatter), land.b), land.a);
+        }
+        // the trees and banks round it. A ripple turns what it mirrors the more the further off that is behind it: at a bank's
+        // foot not at all. What would fall under the shore's foot is other water: folded back up
         float dir = atan(r.x, r.z) - uMirror.z;
         dir -= floor(dir * 0.15915494) * 6.2831853;
-        float row = max(floor(log2(along * ${(1 / ROW0).toFixed(6)}) * ${(1 / ROW_STEP).toFixed(6)}), 0.0);
-        row = min(row, ${(MH - 2).toFixed(1)});
-        vec4 far = owSkyline(dir, row);
-        float wide = 0.004 + 0.12 * rough + 0.014 * still; // (either side too: a trunk is thinner than a pixel's share of the ripples, and close by a crown's side is leafy)
-        float behind = row;
-        if (far.g * along > 0.985) far = owSkyline(dir, behind = row + 1.0);
-        vec4 left = owSkyline(dir - wide, behind);
-        vec4 right = owSkyline(dir + wide, behind);
-        vec4 bank = owSkyline(dir, row + ${MH.toFixed(1)});
-        if (bank.g * along > 0.985) bank = owSkyline(dir, row + ${(MH + 1).toFixed(1)});
-        // (how far off it is: a ripple at its foot cannot throw it far)
-        float gap = clamp(1.0 - max(far.g, bank.g) * along, 0.0, 1.0);
-        float at = still + (rise - still) * gap;
-        float soft = 0.003 + (0.01 + 1.5 * rough + 0.12 * still) * gap; // (looked at steeply, leaves and all are nearer than a line)
-        float tree = 0.5 * (owBetween(at, far.r, left.r, soft) + owBetween(at, far.r, right.r, soft));
-        if (left.r > far.r) far = left;
-        if (right.r > far.r) far = right;
-        float shore = owUnder(at, bank.r, soft);
-        float bare = clamp(-far.a, 0.0, 1.0);
-        vec3 haze = mix(fogColor, OW_FOG_SUN, owSunScatter(level));
-        // crowns and trunks, darker toward the ground; under the crowns, between the trunks, the haze of the forest behind
-        vec3 shade = mix(mix(${v3(WATER.green)}, ${v3(WATER.gold)}, clamp(far.a, 0.0, 1.0)), ${v3(WATER.bare)}, bare) * far.b;
-        shade *= 0.72 + 0.5 * clamp(at / max(far.r, 0.01), 0.0, 1.0);
-        shade = mix(haze, shade, owAir(far.g, along));
-        float open = (1.0 - bare) * owUnder(at, bank.a, soft + 0.3 * bank.a);
-        shade = mix(shade, mix(haze, ${v3(WATER.green)}, 0.35), open * 0.85);
-        tree *= 1.0 - 0.3 * open;
-        vec3 grass = mix(${v3(WATER.bank)}, ${v3(WATER.bare)}, step(bank.b, 0.0)) * max(abs(bank.b), 0.22);
-        grass = mix(haze, grass, owAir(bank.g, along));
-        vec3 mirrored = mix(mix(sky, shade, tree), grass, shore);
+        float near = textureLod(tMirror, vec2(dir * ${(1 / MIRROR_SPAN).toFixed(6)} + ${(0.5 / MW).toFixed(6)}, (${MH.toFixed(1)} + clamp(still / (still + ${KNEE.toFixed(2)}) * ${(TOP * GAP_ROWS).toFixed(3)}, 0.5, ${(GAP_ROWS - 0.5).toFixed(1)})) * ${(1 / ROWS).toFixed(6)}), 0.0).r;
+        float gap = 1.0 - near;
+        float foot = still * near;
+        float at = still + (turned - still) * gap - foot;
+        float smear = (0.006 + ${WATER.blur.toFixed(2)} * rough + 0.03 * still) * gap;
+        float wide = 0.002 + 0.02 * still + 0.05 * rough; // (and a little sideways: leaves, not a paper edge)
+        vec4 seen = vec4(0.0);
+${WATER.taps.map(([k, w, x]) => `        seen += ${w.toFixed(3)} * owMirror(dir + ${x.toFixed(2)} * wide, foot + abs(at + ${k.toFixed(3)} * smear));`).join('\n')}
+        vec3 root = seen.rgb / max(seen.a, 0.004);
+        // (painted in the haze of the whole way to it: less the haze from here to the eye, which the fog adds to all of it)
+        float clearAir = exp(-fogDensity * fogDensity * dist * dist${TIME.hazeSun > 0 ? ` * (1.0 + ${TIME.hazeSun.toFixed(1)} * owSunScatter(-v))` : ''});
+        vec3 thing = max(root * root - mix(fogColor, OW_FOG_SUN, owSunScatter(-v)) * (1.0 - clearAir), 0.0) / max(clearAir, 0.05);
+        vec3 mirrored = mix(sky, thing, seen.a);
         // the sun on it
         float glint = 0.0;
         if (dot(r, OW_SUN) > 0.95) {
           // (wavelets finer than the rest of it needs: a patch of sparks, not one white blot)
           vec2 f = (textureLod(tRipple, q * 1.13 - vec2(uTime * 0.21, 0.0), max(log2(pix * 290.0), 0.0)).rg - 0.5) * ${(2 * RIPPLE_RANGE).toFixed(1)} * spread;
-          glint = pow(max(dot(normalize(r + vec3(f.x, 0.0, f.y) * 2.0), OW_SUN), 0.0), 2200.0) * ${(TIME.glint[0] * 1.6).toFixed(1)} * (1.0 - tree) * (1.0 - shore);
+          glint = pow(max(dot(normalize(r + vec3(f.x, 0.0, f.y) * 2.0), OW_SUN), 0.0), 2200.0) * ${(TIME.glint[0] * 1.6).toFixed(1)} * (1.0 - seen.a);
         }
         // through it: the bed, as far as the water is clear, then the water's own colour
         float water = max(vDepth, 0.0);
@@ -375,6 +363,7 @@ function makeWash() {
 
 export class Water {
   constructor(scene, quality, forest = null, cover = null) {
+    this.scene = scene;
     this.forest = forest; // (what the water mirrors: watermirror.js)
     this.cover = cover; // (its rock scans: the wash on a ford's slabs)
     this.washed = null; // the ford whose slabs are washed now
@@ -427,13 +416,16 @@ export class Water {
       this.washes.push(mesh);
     });
   }
+  /** What the water mirrors this frame (LOOK2), once the camera, the boats and the haze are where it is drawn. @param force every list now */
+  reflect(camera, force = false) {
+    if (!LOOK2 || !this.forest) return;
+    const e = camera.matrixWorld.elements;
+    if (this.scene.fog) mirror.fog = this.scene.fog;
+    mirror.update(this.forest, camera.position.x, camera.position.y, camera.position.z, Math.atan2(-e[8], -e[10]), force);
+  }
   /** @param force build every missing cell now (loading, screenshots) instead of one per frame */
   update(camera, force = false) {
-    if (LOOK2 && this.forest) {
-      const e = camera.matrixWorld.elements;
-      mirror.update(this.forest, camera.position.x, camera.position.y, camera.position.z, Math.atan2(-e[8], -e[10]), force);
-      if (this.cover) this._wash(camera.position.z);
-    }
+    if (LOOK2 && this.cover) this._wash(camera.position.z);
     const ccx = Math.floor(camera.position.x / CELL);
     const ccz = Math.floor(camera.position.z / CELL);
     const R = Math.ceil(this.range / CELL); // across (x)

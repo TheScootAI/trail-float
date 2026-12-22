@@ -20,7 +20,7 @@ import { groundHeight, trailGreatLakes, waterAt, PLACE_PERIOD } from './land.js'
 import { birdAt, boatAt, lakeCollide, lakeCollideAbove, lakePlan, DECK, DOCK_HEAD, DOCK_LENGTH, DOCK_WIDTH } from './lakeplan.js';
 import { buildCabin } from './structures.js';
 import { makeWaterMaterial } from './water.js';
-import { waterDepth } from './watermirror.js';
+import { mirror, waterDepth, STRIDE } from './watermirror.js';
 import { makeRng } from '../util.js';
 import { KIT, LOOK2 } from '../styles.js';
 
@@ -291,6 +291,50 @@ const BIRDS = {
   goose: { size: [1.75, 2.0, 1.85], colours: [[0.62, 0.6, 0.56], [0.95, 0.95, 0.93]] },
 };
 
+/** LOOK2: what of a lake's things the water mirrors, as plain uprights (watermirror.js `things`): the reeds, the dock, then the boats (floatAt keeps them). */
+function mirroredThings(p, plan, movers) {
+  const out = [];
+  const add = (x, z, foot, high, half, rgb) => out.push(x, z, foot, p.water, -2, high, half, rgb[0], rgb[1], rgb[2], 0);
+  for (const r of plan.reeds) add(r.x, r.z, 0, Math.max(groundHeight(r.x, r.z) - p.water, 0) + r.h, 0.03, [0.085, 0.15, 0.045]);
+  const d = plan.dock;
+  for (const post of d.posts) add(post.x, post.z, 0, DECK + 0.46, 0.095, [0.3, 0.29, 0.28]);
+  for (let a = 0.6; a < DOCK_LENGTH; a += 1.2) add(d.x + d.ux * a, d.z + d.uz * a, DECK - 0.25, 0.27, a > DOCK_LENGTH - 1.9 ? DOCK_HEAD / 2 : 0.75, [0.3, 0.29, 0.28]);
+  const boats = [];
+  for (const mv of movers) {
+    if (mv.boat.mode === 'racked' || mv.boat.mode === 'beached') continue;
+    boats.push({ mv, at: out.length });
+    add(0, 0, 0, (mv.def.hull[2] - mv.def.hull[3]) * 1.05, 1, mv.colour);
+    if (mv.boat.kind === 'fishing') add(0, 0, 0.3, 1, 0.22, [0.6, 0.2, 0.15]);
+    if (!mv.sails.length) continue;
+    add(0, 0, 0, 7.2, 0.05, [0.82, 0.8, 0.74]);
+    for (const [, y, , h] of mv.sails) add(0, 0, y, h, -1, [1.5, 1.48, 1.4]);
+  }
+  return { list: new Float32Array(out), boats };
+}
+const _f = { x: 0, z: 0, yaw: 0, bob: 0, roll: 0, pitch: 0 };
+/** ... the boats of it where they are at `time`, as broad as they look from the camera. */
+function floatAt({ list, boats }, camera, time) {
+  for (const { mv, at } of boats) {
+    const b = boatAt(mv.boat, time, _f);
+    const toward = Math.atan2(b.x - camera.position.x, b.z - camera.position.z) - b.yaw;
+    const side = Math.abs(Math.sin(toward));
+    const s = Math.sin(b.yaw);
+    const c = Math.cos(b.yaw);
+    let i = at;
+    const put = (along, half) => {
+      list[i] = b.x + s * along;
+      list[i + 1] = b.z + c * along;
+      if (half) list[i + 6] = half;
+      i += STRIDE;
+    };
+    put(0, (mv.def.hull[0] * side + mv.def.hull[1] * Math.abs(Math.cos(toward))) * 0.46);
+    if (mv.boat.kind === 'fishing') put(-1, 0);
+    if (!mv.sails.length) continue;
+    put(0.9, 0);
+    for (const [, , z, , foot] of mv.sails) put(z + foot * 0.33, -Math.max(0.05, Math.abs(foot) * 0.5 * side));
+  }
+}
+
 export class GreatLakes {
   /** @param timber the structures' shared timber material (its textures arrive later and swap in) */
   constructor(scene, timber) {
@@ -427,7 +471,7 @@ export class GreatLakes {
       const def = BOATS[b.kind];
       const n = (seen[b.kind] = (seen[b.kind] || 0) + 1) - 1;
       const racked = b.mode === 'racked';
-      const mv = { boat: b, def, hull: nHull++, part: nPart, parts: racked ? [] : def.parts, sail: nSail, sails: def.sails || [] };
+      const mv = { boat: b, def, hull: nHull++, part: nPart, parts: racked ? [] : def.parts, sail: nSail, sails: def.sails || [], colour: def.paint[n % def.paint.length] };
       hullColours.push(def.paint[n % def.paint.length]); // (each boat of a kind the next colour on)
       if (b.mode === 'beached') {
         const sn = Math.sin(b.yaw);
@@ -478,6 +522,7 @@ export class GreatLakes {
     group.add(buildCabin(p.cabin, this.timber));
     const entry = { place: p, plan, group, sheet, sand, meshes, movers, birds, nStatic, last: -1 };
     this._animate(entry, this.time, 0, null);
+    if (LOOK2) mirror.things.set(p.k, (entry.mirrored = mirroredThings(p, plan, movers)).list);
     return entry;
   }
 
@@ -556,6 +601,7 @@ export class GreatLakes {
         else if (o === e.sheet || o === e.sand) o.geometry.dispose();
       });
       this.built.delete(k);
+      mirror.things.delete(k);
     }
     for (const p of trailGreatLakes(z - BUILD - PLACE_PERIOD, z + BUILD + PLACE_PERIOD)) {
       if (Math.abs(p.s0 - z) >= BUILD || this.built.has(p.k)) continue;
@@ -571,6 +617,7 @@ export class GreatLakes {
         this._animate(e, time, dt, rider);
         e.last = time;
       }
+      if (e.mirrored) floatAt(e.mirrored, camera, time);
     }
   }
 
