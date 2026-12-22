@@ -15,8 +15,9 @@ import { vistaTreesIn } from './vistaplan.js';
 import { tripZone, treeLook } from './tripplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
-import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
+import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, BUSH_GLOW, IMP_CUT, IMP_FULL, COVER_GLSL, samples, leafGlow, plantHue, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
 import { ART } from '../timeofday.js';
+import { LOOK2 } from '../styles.js';
 import { kit } from '../gpu/kit.js';
 import { treeLod } from '../quality.js';
 
@@ -235,6 +236,37 @@ export class Forest {
       depthBuffer: true,
     });
     rt.texture.anisotropy = 2;
+    // LOOK2: each tile is drawn at twice its size with four samples a pixel, on nothing (0, 0, 0, 0), and scaled down into the
+    // atlas. So the atlas and every mip of it hold how much of a texel the tree covers and its colour times that: a trunk's
+    // tip thinner than a texel fades out instead of breaking into dashes, and rgb / a is the tree's own colour at every
+    // size, with no background in it (a far tree had a rim of the old clear colour). The big tile goes when the bake is done.
+    const big = LOOK2 ? new THREE.WebGLRenderTarget(TILE_W * 2, TILE_H * 2, { type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 }) : null; // (no mips: three's WebGL 2 backend makes them before the samples are resolved, so they hold the tile before)
+    const copy = LOOK2 ? new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: big.texture, transparent: true, blending: THREE.NoBlending, depthTest: false, depthWrite: false, fog: false, toneMapped: false })) : null;
+    const copyScene = new THREE.Scene();
+    const copyCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+    copyCam.position.z = 1;
+    if (LOOK2) copyScene.add(copy);
+    /** Draw the bake scene into the atlas's tile at (x, y). */
+    const draw = (scene, cam, x, y, w, h) => {
+      if (LOOK2) {
+        // twice the tile exactly, so each texel is the mean of four; `copy` shows that part of the big target
+        // (gpu/: a target's rows count from the top, its viewport too: gpu/impostors.js)
+        big.viewport.set(0, 0, w * 2, h * 2);
+        renderer.setRenderTarget(big);
+        renderer.setClearColor(0x000000, 0);
+        renderer.autoClear = true; // (not clear(): three's WebGL 2 backend keeps the last target's scissor in it)
+        renderer.render(scene, cam);
+        renderer.autoClear = false;
+        const uv = copy.geometry.attributes.uv;
+        for (let i = 0; i < 4; i++) uv.setXY(i, copy.geometry.attributes.position.getX(i) > 0 ? (w * 2) / big.width : 0, copy.geometry.attributes.position.getY(i) > 0 !== kit.on ? (h * 2) / big.height : 0);
+        uv.needsUpdate = true;
+      }
+      rt.viewport.set(x, y, w, h);
+      rt.scissor.copy(rt.viewport);
+      rt.scissorTest = true;
+      renderer.setRenderTarget(rt);
+      renderer.render(LOOK2 ? copyScene : scene, LOOK2 ? copyCam : cam);
+    };
     const prevClear = new THREE.Color();
     let prevTarget, prevAlpha, prevAuto;
     const begin = () => {
@@ -254,7 +286,7 @@ export class Forest {
     begin();
     renderer.setRenderTarget(rt);
     // clear to a dark foliage colour with zero alpha so mip-mapped edges don't fringe
-    renderer.setClearColor(new THREE.Color(0.05, 0.075, 0.03), 0);
+    renderer.setClearColor(LOOK2 ? 0x000000 : new THREE.Color(0.05, 0.075, 0.03), 0);
     renderer.clear();
     end();
     yield;
@@ -288,11 +320,7 @@ export class Forest {
         const th = TILE_H / 2;
         const x = (j % (ATLAS_COLS * 2)) * tw;
         const y = rows * TILE_H + Math.floor(j / (ATLAS_COLS * 2)) * th;
-        rt.viewport.set(x + 1, y + 1, tw - 2, th - 2);
-        rt.scissor.copy(rt.viewport);
-        rt.scissorTest = true;
-        renderer.setRenderTarget(rt);
-        renderer.render(bakeScene, cam);
+        draw(bakeScene, cam, x + 1, y + 1, tw - 2, th - 2);
         bakeScene.remove(a);
         char.dispose();
         tileInfo.push({ w, h, u0: (x + 1) / rt.width, v0: (y + 1) / rt.height, du: (tw - 2) / rt.width, dv: (th - 2) / rt.height });
@@ -301,7 +329,7 @@ export class Forest {
         continue;
       }
       // (a paper tree, lowpoly.js: its facets baked as lit from up and to the left, so a far tree is still folded)
-      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: p.flat !== false, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
+      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: p.flat !== false, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true, ...(LOOK2 && p.kind === 'bush' ? { color: p.leafTint } : {}) }); // (LOOK2: a bush keeps its colour when it becomes a billboard)
       if (kit.on && !p.paper) kit.bakeLeaf(leafMat);
       else if (!p.paper) leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -324,17 +352,18 @@ ${UNPREMULTIPLY_GLSL}`);
       cam.updateMatrixWorld();
       const tx = i % ATLAS_COLS;
       const ty = Math.floor(i / ATLAS_COLS);
-      rt.viewport.set(tx * TILE_W + 2, ty * TILE_H + 2, TILE_W - 4, TILE_H - 4);
-      rt.scissor.copy(rt.viewport);
-      rt.scissorTest = true;
-      renderer.setRenderTarget(rt);
-      renderer.render(bakeScene, cam);
+      draw(bakeScene, cam, tx * TILE_W + 2, ty * TILE_H + 2, TILE_W - 4, TILE_H - 4);
       bakeScene.remove(a, b);
       leafMat.dispose();
       barkMat.dispose();
       tileInfo.push({ w, h, u0: (tx * TILE_W + 2) / rt.width, v0: (ty * TILE_H + 2) / rt.height, du: (TILE_W - 4) / rt.width, dv: (TILE_H - 4) / rt.height });
       end();
       if (i < all.length - 1) yield;
+    }
+    if (LOOK2) {
+      big.dispose();
+      copy.geometry.dispose();
+      copy.material.dispose();
     }
     return { atlas: rt, tileInfo };
   }
@@ -357,13 +386,15 @@ ${UNPREMULTIPLY_GLSL}`);
     tileInfo.forEach((t, i) => {
       const p = protos[i % protos.length];
       tiles.push(new THREE.Vector4(t.u0, t.v0, t.du, t.dv));
-      sizes.push(new THREE.Vector4(t.w, t.h, p.lod1 - p.bandImp, p.kind === 'conifer' ? 0.3 : 0.5));
+      sizes.push(new THREE.Vector4(t.w, t.h, p.lod1 - p.bandImp, (p.kind === 'conifer' ? 0.3 : 0.5) + (LOOK2 && p.kind === 'bush' && !p.paper ? 1 : 0))); // (LOOK2: + 1, a bush)
     });
     // The impostor is lit, shaded and fogged with the same shared GLSL as the meshes it
     // replaces (fog chunks from env.js, leaf lighting / sway / LOD fade from trees.js).
     const mat = kit.on ? kit.impostorMaterial(atlas.texture, tiles, sizes, treeLod(this.q, 1, CULL_MOVE).bandImp) : new THREE.ShaderMaterial({
       fog: true,
+      alphaToCoverage: LOOK2 && this.q.msaa > 0,
       uniforms: {
+        ...(LOOK2 ? { uSamples: samples } : {}),
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         tAtlas: { value: atlas.texture },
         uTiles: { value: tiles },
@@ -388,8 +419,8 @@ ${UNPREMULTIPLY_GLSL}`);
         varying vec3 vRight;
         varying vec3 vToCam;
         varying float vFade;
-        varying float vTint;
-        varying float vCy;
+        varying ${LOOK2 ? 'vec3' : 'float'} vTint;
+        varying float vCy;${LOOK2 ? '\n        varying float vGlow;\n        varying float vUp;' : ''}
         #include <fog_pars_vertex>
         ${SWAY_GLSL}
         ${LOD_FADE_GLSL}
@@ -410,8 +441,13 @@ ${UNPREMULTIPLY_GLSL}`);
           vRight = right;
           vToCam = toCam;
           vFade = 1.0 - owLodFade(base, vec2(size.z, size.z + uBand));
-          vTint = iData.y;
-          vCy = size.w;
+          ${LOOK2 ? `float bush = step(1.0, size.w); // (packed: sizes, and the plant's hue in the prototype index)
+          float off = (iData.x - float(idx)) * 1.25 * mix(0.3, 0.4, bush);
+          vTint = vec3(1.05 + off, 1.0, 1.0 - off) * iData.y;
+          vCy = size.w - bush;
+          vGlow = mix(1.0, ${BUSH_GLOW.toFixed(3)}, bush);
+          vUp = mix(position.y, 0.5 + 0.5 * position.y, bush); // (a bush is all crown: no dark skirt down to its foot, as its mesh has none)` : `vTint = iData.y;
+          vCy = size.w;`}
           vec4 mvPosition = viewMatrix * vec4(base + local, 1.0);
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
@@ -426,31 +462,38 @@ ${UNPREMULTIPLY_GLSL}`);
         varying vec3 vRight;
         varying vec3 vToCam;
         varying float vFade;
-        varying float vTint;
-        varying float vCy;
+        varying ${LOOK2 ? 'vec3' : 'float'} vTint;
+        varying float vCy;${LOOK2 ? '\n        varying float vGlow;\n        varying float vUp;' : ''}
         #include <common>
-        #include <fog_pars_fragment>
-        ${LEAF_LIGHT_GLSL}
+        #include <fog_pars_fragment>${LOOK2 ? COVER_GLSL : ''}
+        ${LOOK2 ? leafGlow(LEAF_LIGHT_GLSL, 'vGlow') : LEAF_LIGHT_GLSL}
         void main() {
           vec4 tex = texture2D(tAtlas, vUv);
-          if (tex.a < 0.42) discard;
+          ${LOOK2 ? `// the atlas holds coverage: it goes to the samples as it is (alpha to coverage), or is cut at half where there are none
+          float cover = min(tex.a * ${(1 / IMP_FULL).toFixed(3)}, 1.0) * owCover(0.0, vFade);
+          if (cover < (uSamples < 1.5 ? ${IMP_CUT[0].toFixed(2)} : ${IMP_CUT[1].toFixed(2)})) discard;
+          tex.rgb /= max(tex.a, 0.02);` : `if (tex.a < 0.42) discard;
           // complementary to the mesh's dither (see LOD_FADE_GLSL)
-          if (1.0 - owHash(gl_FragCoord.xy) > vFade * 1.02) discard;
+          if (1.0 - owHash(gl_FragCoord.xy) > vFade * 1.02) discard;`}
           // rounded crown normal reconstructed from the billboard
           vec3 n = normalize(vRight * vQuad.x * 0.9 + vec3(0.0, (vQuad.y - vCy) * 1.3 + 0.25, 0.0) + vToCam * 0.75);
           vec3 viewDir = normalize(cameraPosition - vWPos);
           vec3 leaf = owLeafLight(dot(n, OW_SUN), dot(-viewDir, OW_SUN));
           // canopy self shadowing: lit tops, shaded skirts, plus the shared dapple
           float dapple = owCanopyShade(vWPos);
-          float shade = mix(dapple * 0.5, 0.55 + 0.45 * dapple, smoothstep(0.25, 0.85, vQuad.y));
-          vec3 hemi = mix(uGroundColor, uSkyColor, n.y * 0.5 + 0.5) * mix(0.55, 1.0, vQuad.y);
-          gl_FragColor = vec4(tex.rgb * vTint * RECIPROCAL_PI * (hemi + uSunColor * leaf * shade), 1.0);
+          float shade = mix(dapple * 0.5, 0.55 + 0.45 * dapple, smoothstep(0.25, 0.85, ${LOOK2 ? 'vUp' : 'vQuad.y'}));
+          vec3 hemi = mix(uGroundColor, uSkyColor, n.y * 0.5 + 0.5) * mix(0.55, 1.0, ${LOOK2 ? 'vUp' : 'vQuad.y'});
+          gl_FragColor = vec4(tex.rgb * vTint * RECIPROCAL_PI * (hemi + uSunColor * leaf * shade), ${LOOK2 ? 'cover' : '1.0'});
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,
     });
     const mesh = new THREE.Mesh(geo, mat);
+    if (LOOK2) {
+      if (kit.on) mat.alphaToCoverage = this.q.msaa > 0;
+      else mesh.onBeforeRender = (r) => (samples.value = r.getRenderTarget()?.samples ?? 0);
+    }
     mesh.frustumCulled = false;
     mesh.name = name;
     this.group.add(mesh);
@@ -629,10 +672,16 @@ ${UNPREMULTIPLY_GLSL}`);
       const p = this.protos[t.pi];
       // per-tree foliage colour variation (yellower / bluer / darker)
       c.copy(p.leafTint).multiplyScalar(t.tint);
-      c.r *= 0.9 + t.hue * 0.3;
-      c.b *= 0.85 + (1 - t.hue) * 0.3;
+      if (LOOK2) {
+        const [r, b] = plantHue(t.hue, p.kind === 'bush');
+        c.r *= r;
+        c.b *= b;
+      } else {
+        c.r *= 0.9 + t.hue * 0.3;
+        c.b *= 0.85 + (1 - t.hue) * 0.3;
+      }
       c.toArray(cell.cols, i * 3);
-      cell.imp.set([t.x, t.y, t.z, t.scale, t.burnt ? this.protos.length + t.pi : t.pi, t.tint * (0.9 + t.hue * 0.2)], i * IMP_STRIDE); // (a charred tree's impostor: its prototype's burnt tile)
+      cell.imp.set([t.x, t.y, t.z, t.scale, t.burnt ? this.protos.length + t.pi : LOOK2 ? t.pi + (clamp(t.hue, 0, 1) - 0.5) * 0.8 : t.pi, LOOK2 ? t.tint : t.tint * (0.9 + t.hue * 0.2)], i * IMP_STRIDE); // (a charred tree's impostor: its prototype's burnt tile)
       cell.pi[i] = t.pi;
       if (t.burnt) (cell.burnt || (cell.burnt = new Uint8Array(n)))[i] = 1;
       cell.xs[i] = t.x;

@@ -3,7 +3,7 @@
 // LEAF_LIGHT_GLSL, LOD_FADE_GLSL) and groundcover.js (SHRINK_PARS, WIND_PARS): change both. docs/features/webgpu-port.md.
 import { MeshLambertNodeMaterial, PhongLightingModel } from 'three/webgpu';
 import {
-  Fn, If, float, vec2, vec3, vec4, mat3, dot, sin, attribute, referenceAttribute, varying, screenCoordinate,
+  Fn, If, step, uv, materialAlphaTest, float, vec2, vec3, vec4, mat3, dot, sin, attribute, referenceAttribute, varying, screenCoordinate,
   positionLocal, positionGeometry, normalLocal, normalView, normalViewGeometry, instanceColor, modelWorldMatrix, cameraPosition, positionViewDirection, diffuseColor,
 } from 'three/tsl';
 import { live, rgb, owHash } from './atmosphere.js';
@@ -110,19 +110,57 @@ export function owKeep(fade, fadeIn) {
   return h.lessThanEqual(varying(owLodFade(origin, fade)).mul(1.02)).and(h.greaterThanEqual(varying(owLodFade(origin, fadeIn))));
 }
 
+/**
+ * LOOK2 (trees.js COVER_GLSL): how much of a pixel this level draws, `gone` and `come` 0..1 through its own way out and the way out of
+ * the level before it. `smooth`: into samples, a share of them; else the dither above. Known when the shader is built: three
+ * builds another when the samples go.
+ */
+export function owCover(gone, come, smooth) {
+  const h = owHash(screenCoordinate.xy).toVar();
+  if (!smooth) return h.lessThanEqual(gone.oneMinus().mul(1.02)).and(h.greaterThanEqual(come.oneMinus())).select(1, 0);
+  const f = gone.oneMinus().mul(2).min(1).mul(come.mul(2).min(1)).toVar();
+  return h.sub(0.5).mul(f).mul(f.oneMinus()).add(f).clamp(0, 1);
+}
+/** Whether this shader draws into samples by its alpha. */
+export const intoSamples = (builder) => builder.material.alphaToCoverage === true && builder.renderer.currentSamples > 0;
+/** Fade a tree's material between its levels. A leaf's own cut-out comes first, in place of three's alpha test (trees.js cutLeaf; `texels`: its photo's size). */
+export function fadeLevels(mat, fade, fadeIn, texels = 0) {
+  const gone = varying(owLodFade(origin, fade).oneMinus());
+  const come = varying(owLodFade(origin, fadeIn).oneMinus());
+  const inner = mat.setupDiffuseColor;
+  mat.setupDiffuseColor = function (builder) {
+    const smooth = intoSamples(builder);
+    const test = this._alphaTest;
+    this._alphaTest = 0; // (kept for the shadow pass, which reads it from here)
+    inner.call(this, builder);
+    this._alphaTest = test;
+    if (texels && !smooth) diffuseColor.a.assign(step(materialAlphaTest, this.opacityNode)); // (not diffuseColor.a: three has made it 1 where there is no alphaToCoverage)
+    else if (texels) {
+      const u = uv().dFdx().toVar();
+      const v = uv().dFdy().toVar();
+      const px = u.dot(u).min(v.dot(v)).max(1e-12).sqrt().mul(texels).reciprocal();
+      diffuseColor.a.assign(diffuseColor.a.mul(0.5).div(materialAlphaTest).sub(0.5).mul(px.max(1)).add(0.5).clamp(0, 1));
+    }
+    diffuseColor.a.mulAssign(owCover(gone, come, smooth));
+    diffuseColor.a.lessThanEqual(0).discard();
+  };
+}
+
 // --- light through leaves ------------------------------------------------------------------------------------------------
-/** nl = N.L, vl = (-V).L: how much sun a leaf gives back, and in what colour. */
-export function owLeafLight(nl, vl) {
+/** nl = N.L, vl = (-V).L: how much sun a leaf gives back, and in what colour. `glow` (a node): how much of the light through it (trees.js BUSH_GLOW). */
+export function owLeafLight(nl, vl, glow = null) {
   const front = nl.mul(0.75).add(0.25).clamp(0, 1);
   const back = nl.mul(-0.7).add(0.15).clamp(0, 1);
-  return vec3(front).add(rgb(TIME.leaf[2]).mul(back.mul(TIME.leaf[0]).add(vl.clamp(0, 1).pow(3).mul(TIME.leaf[1]))));
+  const through = rgb(TIME.leaf[2]).mul(back.mul(TIME.leaf[0]).add(vl.clamp(0, 1).pow(3).mul(TIME.leaf[1])));
+  return vec3(front).add(glow ? through.mul(glow) : through);
 }
 class LeafLightingModel extends PhongLightingModel {
-  constructor() {
+  constructor(glow) {
     super(false);
+    this.glow = glow;
   }
   direct({ lightDirection, lightColor, reflectedLight }) {
-    const leaf = owLeafLight(normalView.dot(lightDirection), positionViewDirection.negate().dot(lightDirection));
+    const leaf = owLeafLight(normalView.dot(lightDirection), positionViewDirection.negate().dot(lightDirection), this.glow);
     reflectedLight.directDiffuse.addAssign(leaf.mul(lightColor).mul(diffuseColor.rgb).div(Math.PI));
   }
 }
@@ -133,9 +171,10 @@ export class LeafMaterial extends MeshLambertNodeMaterial {
     this.normalNode = normalViewGeometry;
     this.owOneTap = true;
     this.owRim = 0;
+    this.owGlow = null; // (a node: owLeafLight's glow)
   }
   setupLightingModel() {
-    return new LeafLightingModel();
+    return new LeafLightingModel(this.owGlow);
   }
 }
 

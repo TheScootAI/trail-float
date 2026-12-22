@@ -5,10 +5,12 @@ import { DoubleSide, Color } from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { bool, vec3, vec4, dot, sin, cos, mix, step, float, positionGeometry, positionWorld, cameraPosition, materialReference, instanceIndex, varying } from 'three/tsl';
 import { live, perMaterial, ownMap } from './atmosphere.js';
-import { LeafMaterial, place, origin, owSway, owPushLocal, owKeep, unpremultiply } from './foliage.js';
+import { LeafMaterial, place, origin, owSway, owPushLocal, owKeep, fadeLevels, unpremultiply } from './foliage.js';
 import { smoothBias } from './cover.js';
 import { shared } from '../world/env.js';
 import { TIME } from '../timeofday.js';
+import { LOOK2 } from '../styles.js';
+import { LEAF_TEXELS } from '../world/trees.js';
 
 const treeH = perMaterial('uTreeH', 'float');
 const fade = perMaterial('uFade', 'vec2');
@@ -48,7 +50,13 @@ export function leafMaterial(map, alphaTest, uniforms) {
   mat.colorNode = vec4(unpremultiply(photo), 1);
   // keep coverage as cards shrink with distance, then dither out into the next level. (Alpha goes in the opacity: the shadow
   // pass takes the map's own and the colour's, never this, so its cut-out has no dither.)
-  mat.opacityNode = photo.a.mul(positionWorld.distance(cameraPosition).mul(0.018).add(1)).mul(owKeep(fade, fadeIn).select(1, 0));
+  const alpha = photo.a.mul(positionWorld.distance(cameraPosition).mul(0.018).add(1));
+  if (LOOK2) {
+    // (trees.js cutLeaf: the leaf's own edge and the fade after it; a bush's leaves let less light through)
+    fadeLevels(mat, fade, fadeIn, LEAF_TEXELS);
+    mat.opacityNode = alpha;
+    mat.owGlow = perMaterial('uLeafGlow', 'float');
+  } else mat.opacityNode = alpha.mul(owKeep(fade, fadeIn).select(1, 0));
   mat.customProgramCacheKey = () => 'ow-leaf';
   return mat;
 }
@@ -61,7 +69,8 @@ export function barkMaterial(src, uniforms) {
   mat.ow = { ...uniforms, uBurnFrom: mat.userData.burnFrom };
   place(mat, bark, casting(bark, 1));
   mat.receivedShadowPositionNode = smoothBias();
-  mat.maskNode = owKeep(fade, fadeIn);
+  if (LOOK2) fadeLevels(mat, fade, fadeIn);
+  else mat.maskNode = owKeep(fade, fadeIn);
   mat.maskShadowNode = bool(true);
   const above = positionWorld.y.sub(varying(origin.y));
   const c0 = ownMap().rgb.mul(materialReference('color', 'color')).toVar();

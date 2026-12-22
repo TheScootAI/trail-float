@@ -120,3 +120,33 @@ of it: an alpine wall under snow all the way round, one strip sampled by bearing
 - **Cost**: one texture read (as before) and about 30 fewer ALU operations' worth of sines: the two crag layers (12 `sin` a sky pixel) are gone. No draw call.
   Download 145 KB instead of 179; texture memory 4.3 MB with mips, as before (no wider than 4096: every phone's GPU takes it).
 - Until the strip is in, or if it fails, there is open haze and sky.
+
+### Bushes, far trees, the fade between levels
+
+`src/world/trees.js`, `forest.js` and their TSL twins `src/gpu/trees.js`, `foliage.js`, `impostors.js`; `main.js` turns alpha to coverage on for the bark too.
+
+- **Bushes are no longer neon.** ez-tree's own tints (mint over the ash leaf, sky blue over the pine twig) put them at hue 105 to 125,
+  saturation up to 1.0 in shade (photos of real hedges: 70 to 95, 0.3 to 0.5). `BUSH_LOOK` gives each species its own tint, `plantHue` each
+  plant a place between olive and grey green (a wider spread than the trees'), and `BUSH_GLOW` 0.5 halves the light through a bush's leaves.
+  The billboards carry all three (`BUSH_LOOK` is in the baked tile; the plant's hue travels in the fraction of the prototype index), so a
+  bush keeps its colour when it becomes one; the trees' billboards now carry their own hue as well.
+- **Far trees and charred trunks have smooth edges.** Each atlas tile is drawn at twice its size with four samples a pixel and scaled down,
+  on clear black: the atlas and all its mips hold true coverage, and colour times coverage (`rgb / a` is the tree's colour with no
+  background in it, so there is no fringe to bleed away). The billboard gives that coverage to the samples (`alphaToCoverage`), so thin tips
+  fade with their width instead of breaking into dashes. `IMP_FULL` 0.8: from there up a texel is solid (or the crowns thin out).
+- **The fade between levels** (`COVER_GLSL`, `owCover`): with samples, the next level comes in over the first half of the band and then this
+  one goes, in shares of the samples; it was a pixel-by-pixel dither, which showed as specks wherever the billboard's outline is not the
+  mesh's. Without samples (Low, or shed by `adapt.js`) it is the old dither, and the billboard is cut at half coverage.
+- **The bushes' screen door** was not the mips (the leaf photos keep their coverage at 0.4 all the way down): the dither sat in the alpha,
+  so also in the `fwidth` that three sharpens an alpha-to-coverage edge with, and all through a fade every pixel beside a dropped one was
+  half see-through. Now the fade comes after the cut-out (`cutLeaf`, `fadeLevels`), and a leaf card drawn smaller than its photo gives
+  its alpha to the samples as it is; only a photo drawn larger has its edge sharpened. The mean cover is the same, the edges softer.
+- Measured on seven frames 1/30 s apart at 8 m/s (WebGPU, 844 x 390 at 1.5): pixels that stand out from their own 3 x 3 median by 24 of
+  255, before / after: far pines at z 496 2.5% / 1.4%, charred trunks at z 2140 5.2% / 3.2%; how much that fine part changes from frame
+  to frame 4.0 / 3.1 and 9.1 / 5.3. Bushes in the brush run (z 6420): hue 105 / 91, saturation 0.89 / 0.65.
+- Must not break: three's WebGL 2 backend (a phone without WebGPU) clears with the last target's scissor and makes a target's mips before
+  its samples are resolved, so the bake lets `render()` clear and the big tile has no mips (else each billboard is the tree baked before it).
+  TSL makes alpha 1 on a material without `alphaToCoverage` (Low), so there the cut-out reads `opacityNode`. Look at Low and
+  `?backend=fallback` after a change here. A bush's billboard has no dark skirt (`vUp`): its mesh has none.
+- Cost: no download, texture, draw call or triangle, the same atlas; one 512 x 1024 target with four samples while the atlas is baked (freed
+  after). A billboard pixel costs a division more. In a fade band both levels are drawn where the dither drew one of them.

@@ -368,6 +368,7 @@ async function boot() {
   // every leaf card into a properly antialiased one (three applies it to alphaTest
   // materials on MSAA render targets too, not only on the canvas).
   if (quality.msaa > 0 && KIT !== 'pixar') for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
+  if (LOOK2 && quality.msaa > 0) for (const p of protos) p.barkMat.alphaToCoverage = p.barkMat0.alphaToCoverage = true; // (the fade between levels of detail, trees.js COVER_GLSL)
   if (KIT !== 'pixar') await texturesReady(protos); // (the Pixar style draws no photo)
   const forest = new Forest(scene, renderer, protos, quality);
   forest.tripTurn = KIT !== 'lowpoly' && !ART && !TUTORIAL; // a mushroom trip turns the look to Low-poly's paper (tripKit below), unless it is Low-poly already or Cartoon / Pixar (ART: the owner, 2026-12-12, no; they keep their own look); giants in every style
