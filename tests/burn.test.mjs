@@ -120,7 +120,7 @@ test('nothing in the world reads it, and its picker reads records only: no other
     }
   };
   walk(src);
-  assert.deepEqual(users.sort(), ['checkpoints.js', 'forest.js', 'groundcover.js', 'ruts.js', 'segments.js', 'terrain.js', 'tripplan.js']); // (tripplan.js: the mushroom trip's picker keeps its field out of a burn)
+  assert.deepEqual(users.sort(), ['checkpoints.js', 'forest.js', 'groundcover.js', 'ruts.js', 'segments.js', 'terrain.js', 'tripplan.js', 'watermirror.js']); // (tripplan.js: the mushroom trip's picker keeps its field out of a burn; watermirror.js only draws the reflection)
   const code = readFileSync(new URL('world/burnplan.js', src), 'utf8').replace(/\/\/.*$/gm, '');
   for (const word of ['groundHeight', 'surfaceHeight', 'landLie', 'treeDensity', 'landmark', 'Landmark', 'trailSkills', 'skillplan', 'trailBerms', 'trailBridges', 'Sign', "from 'three'"]) assert.ok(!code.includes(word), `burnplan.js reads ${word}`);
 });
