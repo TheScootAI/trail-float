@@ -88,6 +88,6 @@ On top of Clear Light, Original only, both renderers (`src/world/groundcover.js`
   (`tests/lookplants.test.mjs`). Rocks on the tread, berm and garden boulders and slabs are fitted to the physics: untouched.
 - **Rocks, stumps and logs cast from their sunny side** (`shadowSide`): three's default draws the far side, which lies on the
   ground, and the shadow bias (about 13 cm) lit a strip along the foot, so a stone stood clear of its own shadow.
-- **HUD**: `.meta` and "MPH" are solid, a little heavier, with a dark edge and halo (`index.html` `html[data-look]`, set by `main.js`); no layout change.
+- **HUD**: `.meta` and "MPH" are solid with a dark edge and halo (`index.html` `html[data-look]`, set by `main.js`); no layout change.
 - Cost: download +73 KB (fern 40 to 54 KB, grass 88 to 144 KB), no new texture, draw call or triangle; the cut-out materials
   discard, and four `groundHeight` calls (about 2 us each) per scattered rock when its cell is made.
