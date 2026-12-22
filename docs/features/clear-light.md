@@ -91,3 +91,28 @@ On top of Clear Light, Original only, both renderers (`src/world/groundcover.js`
 - **HUD**: `.meta` and "MPH" are solid with a dark edge and halo (`index.html` `html[data-look]`, set by `main.js`); no layout change.
 - Cost: download +73 KB (fern 40 to 54 KB, grass 88 to 144 KB), no new texture, draw call or triangle; the cut-out materials
   discard, and four `groundHeight` calls (about 2 us each) per scattered rock when its cell is made.
+
+## Second look pass: the horizon (`LOOK2`)
+
+The critic: the snow range read as a bank of cumulus over smooth sine hills, and below the horizon (from any height) there was only
+grey. The snow was coloured from the clouds' own two colours, the hills were three sines, and the dome drew nothing under `d.y` 0.
+Tweaks could not fix the shapes, so the horizon is rebuilt; `?look=0` keeps Codex's strip and crags as they were. What is kept
+of it: an alpine wall under snow all the way round, one strip sampled by bearing, one download for day and sunset.
+
+- **Real ground.** `tools/ranges_dem.py` renders `public/assets/ranges2.webp` (6144 x 298, RGBA) from USGS elevation (public domain,
+  Terrain Tiles on AWS): a full turn from the Sawtooth Valley, Idaho, 1.85 times as tall. It adds what the survey is too smooth
+  for or does not hold: gullies running down the steep high faces, snow where it stays (high, in the gullies, not on the
+  steepest rock), forest under the tree line with single conifers on the near ridges, slides and meadows, and banks of mist.
+- **Channels**: R light (sun, open sky, cast shadows), G what lies there (0 forest, 0.4 grass, 0.62 rock, 1 snow), B the share of haze in
+  front (distance, and the mist that lies in the valley: peaks are clear, feet are not), A the skyline.
+- **Drawn** by `LOOK_RANGES` in `env.js` and its TSL twin in `src/gpu/sky.js`, from one table, `HORIZON` (`env.js`): the colours of forest, grass, rock
+  and snow, sunlit and in blue shade, per time of day. Change both texts together. No noise in the shader: what detail there is lies in
+  the mipmapped picture (gradients from the view direction, as before), so nothing crawls as the camera turns.
+- **Below the horizon** the strip goes on to `d.y` -0.09 (valley floor and low wooded ridges in the mist), all haze at its foot: the far
+  ground fogs to that same haze, so its edge meets the strip without a line.
+- **The sun**: turned (`NORTH`) so a pass lies under it. The skyline at the sunset sun's bearing is `d.y` 0.08, the sun at 0.17
+  (`tests/lookranges.test.mjs` checks it). The slopes are lit from 27 degrees to the side of the real sun, so they are raked and not flat; toward the sun
+  the shader takes up to 55% of that light away (backlit).
+- **Cost**: one texture read (as before) and about 30 fewer ALU operations' worth of sines: the two crag layers (12 `sin` a sky pixel) are gone. No draw call.
+  Download 316 KB instead of 179; texture memory 9.8 MB with mips instead of 4.
+- Until the strip is in, or if it fails, there is open haze and sky.

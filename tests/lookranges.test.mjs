@@ -1,0 +1,40 @@
+// The second look pass's horizon (styles.js LOOK2, docs/features/clear-light.md "Second look pass: the horizon"): the baked strip fits the
+// shader's rows, its skyline leaves the sunset sun in the open, and `?look=0` keeps the old sky text.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const run = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
+  "const m = await import('./src/world/env.js'); const { TIME_PRESETS } = await import('./src/timeofday.js'); console.log(JSON.stringify({ text: m.skyText(), H: m.HORIZON, sun: TIME_PRESETS.sunset }));"],
+  { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8' }));
+const on = run({ CLEARLIGHT: '1', LOOK2: '1' });
+
+test('the look on: one strip, no sine hills; off: the strip and crags of before', () => {
+  const off = run({ CLEARLIGHT: '1', LOOK2: '' });
+  assert.ok(on.text.includes('vec4 land = textureGrad(tRanges') && !on.text.includes('sin(az'));
+  assert.ok(off.text.includes('vec4 rock = textureGrad(tRanges') && off.text.includes('sin(az') && !off.text.includes('vec4 land'));
+});
+
+test('the strip: square texels, open sky on top, solid at the foot, a pass under the sunset sun and high peaks elsewhere', async () => {
+  const { data, info } = await sharp(ROOT + 'public/assets/ranges2.webp').raw().toBuffer({ resolveWithObject: true });
+  const { width: W, height: h, channels } = info;
+  const [lo, hi] = on.H.rows;
+  assert.equal(channels, 4);
+  assert.ok(Math.abs(h - (W / (2 * Math.PI)) * (hi - lo)) <= 1, `${W} x ${h} for rows ${lo} to ${hi}`);
+  const line = Array.from({ length: W }, (_, x) => {
+    assert.equal(data[x * 4 + 3], 0);
+    assert.equal(data[((h - 1) * W + x) * 4 + 3], 255);
+    let y = 0;
+    while (data[(y * W + x) * 4 + 3] < 128) y++;
+    return hi - (y / h) * (hi - lo);
+  });
+  const rad = Math.PI / 180;
+  const sunY = Math.sin(on.sun.sunElevation * rad);
+  for (let a = on.sun.sunAzimuth - 8; a <= on.sun.sunAzimuth + 8; a++) assert.ok(line[Math.floor((a / 360 + 0.5) * W)] < sunY - 0.05, `the skyline at ${a} degrees`);
+  assert.ok(Math.max(...line) > 0.15, 'an alpine wall');
+  // (no seam where the turn closes)
+  assert.ok(Math.abs(line[0] - line[W - 1]) < 0.004);
+});

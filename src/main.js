@@ -340,7 +340,8 @@ async function boot() {
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
   // Clear Light's far ranges: Codex's Blender relief strip (tools/ranges.py), optional; without it the sky has no far range
-  const rangesDone = CLEAR_LIGHT ? loader.loadAsync(A + 'ranges.webp').then((tex) => {
+  // (LOOK2: real terrain instead, tools/ranges_dem.py)
+  const rangesDone = CLEAR_LIGHT ? loader.loadAsync(A + (LOOK2 ? 'ranges2.webp' : 'ranges.webp')).then((tex) => {
     tex.wrapS = THREE.RepeatWrapping;
     env.sky.material.uniforms.tRanges.value = tex;
   }).catch(() => console.warn('far ranges unavailable')) : Promise.resolve();
