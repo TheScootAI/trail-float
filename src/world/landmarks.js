@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import { unitBox as toonBox, unitRound as toonRound } from '../toon/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, landmarkAt, landmarkCollide, powerLineHeight, LANDMARK_PERIOD } from './land.js';
-import { shared, FOG_HAZE_GLSL } from './env.js';
+import { shared, FOG_HAZE_GLSL, skyAirGlsl } from './env.js';
 import { makeRng } from '../util.js';
 
 const LOD_LATTICE = 95; // m: steel lattice is drawn member by member inside this, as solid boxes beyond
@@ -35,7 +35,7 @@ const SHORT_RANGE = 330; // m: how far the landmarks no taller than a tree are k
 // drawn wider in proportion to its distance, so it holds the width it has on screen at FAT
 // (about 4 px at 844 x 390) all the way out. Nothing stands beside it to give the trick away.
 import { kit as port } from '../gpu/kit.js'; // (`kit` is a landmark's own box of parts here)
-import { KIT } from '../styles.js';
+import { KIT, LOOK2 } from '../styles.js';
 const FAT = 170;
 const FAR_MAST = 2.0;
 const KEEP = 50; // m of hysteresis before one is dropped again
@@ -84,8 +84,26 @@ const TIMBER = [1.0, 0.86, 0.7];
 const OLD_TIMBER = [0.8, 0.78, 0.74]; // weathered grey
 const shade = (rgb, k) => [rgb[0] * k, rgb[1] * k, rgb[2] * k];
 
+/**
+ * LOOK2: how high in the view (height over distance) tall steel is lost in the haze, and from where it is clear of it. By height alone
+ * (4 to 42 m over the eye, below) a mast 600 m off came out of the haze lower than the tops of trees 300 m off, which the haze
+ * hides but which still stand in front: they cut it off in the open sky in the shape of a treetop. And what is lost goes to the sky
+ * that is behind it there, not to the haze's own colour. `thin`: 1 / the haze's reach, in shares of `far`, squared not to the fourth: red pales with distance.
+ */
+export const RISE = { from: 0.075, to: 0.2, thin: 1 };
 /** The far fog (see the top of the file). `far` is the density of the haze high above the camera. */
-const farFog = (far) => /* glsl */ `
+const farFog = (far) => LOOK2 ? /* glsl */ `
+#ifdef USE_FOG
+  {
+    vec3 owTo = normalize(vWPos - cameraPosition);
+    float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth${FOG_HAZE_GLSL});
+    float owFar = vFogDepth * ${(far * RISE.thin).toFixed(6)};
+    owFog = mix(owFog, min(owFog, 1.0 - exp(-owFar * owFar)), smoothstep(${RISE.from.toFixed(3)}, ${RISE.to.toFixed(3)}, owTo.y));
+    vec3 owHaze = mix(fogColor, OW_FOG_SUN, owSunScatter(owTo)); // (low down the far range's hazed foot is behind it, not the sky)
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(owHaze, owSkyAir(owTo, fogColor), smoothstep(0.03, 0.1, owTo.y)), owFog);
+  }
+#endif
+` : /* glsl */ `
 #ifdef USE_FOG
   {
     float owLift = smoothstep(4.0, 42.0, vWPos.y - cameraPosition.y);
@@ -99,10 +117,11 @@ const farFog = (far) => /* glsl */ `
 #endif
 `;
 function patchFarFog(material, far) {
-  if (port.on) return port.farFog(material, far);
+  if (port.on) return port.farFog(material, far, RISE);
   material.onBeforeCompile = (shader) => {
     const before = shader.fragmentShader;
     shader.fragmentShader = before.replace('#include <fog_fragment>', farFog(far));
+    if (LOOK2) shader.fragmentShader = shader.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>' + skyAirGlsl());
     if (before === shader.fragmentShader) console.warn('far fog patch did not apply (three.js chunk changed?)');
   };
   material.customProgramCacheKey = () => 'farfog' + far;

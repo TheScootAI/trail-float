@@ -57,6 +57,11 @@ export const HEMI_INTENSITY = TIME.hemiIntensity;
  */
 /** The exponent of the sky's rise from the horizon's colour to the zenith's (the sky dome and the water's mirror of it). */
 export const SKY_RISE = '0.55';
+/**
+ * LOOK2: the sky stays the haze's own colour up to about the height of a far treetop and only then turns blue (0 .. this d.y): trees
+ * the haze has all but closed over stood paler than the sky behind them, like paper. The dome and the landmarks' far fog share it.
+ */
+export const SKY_CLEARS = 0.18;
 export const skyBandGlsl = (c, h) =>
   TIME.band ? /* glsl */ `\n  ${c} = mix(${c}, ${glc(col(TIME.band))}, smoothstep(0.0, 0.035, ${h}) * exp(-${h} * 9.0) * 0.9);` : '';
 
@@ -308,6 +313,13 @@ void main() {
   gl_Position = p.xyww;
 }`;
 
+/** LOOK2: the open sky in a direction, clouds and ranges aside (`fogC` the haze's colour). TSL: gpu/sky.js skyAir. */
+export const skyAirGlsl = (T = TIME) => /* glsl */ `
+vec3 owSkyAir(vec3 d, vec3 fogC) {
+  float h = max(d.y, 0.0);
+  vec3 c = mix(fogC, ${glc(col(T.zenith))}, pow(h, ${SKY_RISE}) * smoothstep(0.0, ${SKY_CLEARS.toFixed(2)}, h));${T.band ? `\n  c = mix(c, ${glc(col(T.band))}, smoothstep(0.0, 0.035, h) * exp(-h * 9.0) * 0.9);` : ''}
+  return mix(c, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6)); // (the fog's own inscatter, so horizon and fogged ground match)
+}`;
 /**
  * The sky dome's fragment shader for a time of day as a style lights it (`T`: timeofday.js TIME, or a preset styled
  * by another look), `paper` the low-poly sky's bands, triangle clouds and ridgelines, `kit` / `art` the Pixar clouds
@@ -326,7 +338,7 @@ function skyFrag(T, paper, kit, art) {
 precision highp float;
 varying vec3 vDir;
 uniform float uTime;
-${alpine ? 'uniform sampler2D tRanges;\n' : ''}${ATMOSPHERE_GLSL}
+${alpine ? 'uniform sampler2D tRanges;\n' : ''}${alpine && LOOK2 ? 'uniform float uAir; // the fog\'s density now\n' : ''}${ATMOSPHERE_GLSL}${alpine && LOOK2 ? skyAirGlsl(T) : ''}
 ${paper ? 'float owSaw(float x) { return abs(fract(x * 0.159155 + 0.25) * 2.0 - 1.0) * 2.0 - 1.0; } // a sine folded into straight lines\nfloat owSawD(float x) { return 0.5 - fract(x * 0.159155 + 0.25); }\n' : ''}float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 5; i++) { s += a * owNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
@@ -338,10 +350,10 @@ void main() {
   float h = max(d.y, 0.0);
   vec3 fogC = ${C(T.fog)};
   vec3 zen = ${C(T.zenith)};
-  ${paper ? '// (low-poly: the sky rises in a few soft-edged bands of paper)\n  float hb = pow(h, 0.55) * 6.0; hb = (floor(hb) + smoothstep(0.42, 0.58, fract(hb))) / 6.0;\n  vec3 skyMid = ' + glcs(T.skyMid) + ';\n  vec3 col = hb < 0.34 ? mix(fogC, skyMid, hb / 0.34) : mix(skyMid, zen, (hb - 0.34) / 0.66);' : `vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));`}${band}
-  float sd = max(dot(d, sun), 0.0);
+  ${paper ? '// (low-poly: the sky rises in a few soft-edged bands of paper)\n  float hb = pow(h, 0.55) * 6.0; hb = (floor(hb) + smoothstep(0.42, 0.58, fract(hb))) / 6.0;\n  vec3 skyMid = ' + glcs(T.skyMid) + ';\n  vec3 col = hb < 0.34 ? mix(fogC, skyMid, hb / 0.34) : mix(skyMid, zen, (hb - 0.34) / 0.66);' : alpine && LOOK2 ? 'vec3 col = owSkyAir(d, fogC);' : `vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));`}${alpine && LOOK2 ? '' : band}
+  float sd = max(dot(d, sun), 0.0);${alpine && LOOK2 ? '' : `
   // same inscatter term as the fog so horizon and fogged geometry match
-  col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
+  col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));`}
   // clouds
   ${kit === 'pixar' ? `// the Pixar look: heaped cumulus with clean edges, lit on the side toward the sun, violet underneath
   if (d.y > 0.03) {
@@ -371,7 +383,7 @@ ${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones t
   float az = atan(d.x, d.z);
   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
-${T.discBehindHills ? SUN_DISC + '\n' : ''}${alpine && LOOK2 ? LOOK_RANGES(HORIZON) : `${alpine ? CLEAR_RELIEF(C(T.ranges), C(T.clouds[0]), C(T.clouds[1]), C(T.sun)) : ''}  for (int i = ${alpine ? 1 : 0}; i < 3; i++) {
+${T.discBehindHills ? SUN_DISC + '\n' : ''}${alpine && LOOK2 ? LOOK_RANGES(HORIZON, T) : `${alpine ? CLEAR_RELIEF(C(T.ranges), C(T.clouds[0]), C(T.clouds[1]), C(T.sun)) : ''}  for (int i = ${alpine ? 1 : 0}; i < 3; i++) {
     float fi = float(i);
 ${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
     float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
@@ -414,20 +426,27 @@ const CLEAR_CRAGS = (ranges) => /* glsl */ `    line *= 1.26 - 0.12 * fi;
  * public/assets/ranges2.webp: R light, G what lies there: 0 forest, 0.4 grass and scree, 0.62 rock, 1 snow, B the share of haze
  * before it, A the skyline). `rows`: d.y at the strip's foot and top. The colours are of the things themselves (`forest` ... `snow`),
  * under the sun (`lit`) and in shade (`dark`, the sky's blue). src/gpu/sky.js draws the same.
+ * `air`: aerial perspective. At every height on the screen the range is about as hazed as a tree that reaches that height, if its
+ * top stands this many metres over the eye (cubed, where the fog is squared: gone at the foot, clearer at the summit): a mountain is further off than the treeline, so never crisper or darker than it.
+ * Trees the haze has closed over (they must be: it hides where they stop) otherwise cut their outlines out of a clear dark
+ * mountain. From the fog's density at the time, so on a mountain top, in clear air, more of the range comes out.
  */
 export const HORIZON = {
   rows: [-0.09, 0.215],
+  air: 19,
   ...{
     day: { forest: [0.036, 0.064, 0.045], grass: [0.17, 0.18, 0.085], rock: [0.135, 0.13, 0.135], snow: [0.9, 0.92, 0.96], lit: [1.55, 1.35, 1.08], dark: [0.16, 0.27, 0.46] },
     sunset: { forest: [0.03, 0.045, 0.035], grass: [0.15, 0.12, 0.07], rock: [0.13, 0.115, 0.125], snow: [0.8, 0.78, 0.85], lit: [1.7, 0.62, 0.3], dark: [0.07, 0.07, 0.2] },
   }[TIME_NAME],
 };
-const LOOK_RANGES = (H) => /* glsl */ `  vec2 da = vec2(d.z, -d.x) * 0.15915494 / max(0.001, dot(d.xz, d.xz));
+const LOOK_RANGES = (H, T) => /* glsl */ `  vec2 da = vec2(d.z, -d.x) * 0.15915494 / max(0.001, dot(d.xz, d.xz));
   vec2 uv = vec2(az * 0.15915494 + 0.5, (d.y - (${H.rows[0]})) / ${(H.rows[1] - H.rows[0]).toFixed(3)});
   vec4 land = textureGrad(tRanges, uv, vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y)));
   vec3 lie = mix(mix(mix(${glcs(H.forest)}, ${glcs(H.grass)}, smoothstep(0.0, 0.4, land.g)), ${glcs(H.rock)}, smoothstep(0.4, 0.62, land.g)), ${glcs(H.snow)}, smoothstep(0.62, 1.0, land.g));
   float sd2 = sd * sd;
   lie *= ${glcs(H.dark)} * (0.5 + 0.9 * land.r) + ${glcs(H.lit)} * (land.r * (1.0 - 0.55 * sd2 * sd2)); // (toward the sun a slope shows its shaded side)
+  float air = uAir * ${H.air.toFixed(1)} / max(d.y, 0.01);
+  land.b = 1.0 - (1.0 - land.b) * exp(-air * air * air${T.hazeSun > 0 ? ` * (1.0 + ${T.hazeSun.toFixed(1)} * owSunScatter(d))` : ''});
   col = mix(col, mix(lie, haze, land.b), land.a * smoothstep(${H.rows[0]} + 0.002, 0.03, d.y)); // (all haze at the strip's foot, as the far ground is, and clearing upward)
 `;
 /** A 1 x 1 fully clear texture: the far range's stand-in until ranges.webp is in (and for good if it fails). */
@@ -587,13 +606,14 @@ export class Environment {
       kit.on ? kit.skyMaterial(clearTexel()) : new THREE.ShaderMaterial({
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
-        uniforms: { uTime: shared.uTime, ...(CLEAR_LIGHT ? { tRanges: { value: clearTexel() } } : {}) }, // (Clear Light: main.js loads ranges.webp into it)
+        uniforms: { uTime: shared.uTime, ...(CLEAR_LIGHT ? { tRanges: { value: clearTexel() } } : {}), ...(LOOK2 ? { uAir: { value: 0 } } : {}) }, // (Clear Light: main.js loads ranges.webp into it)
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: true,
         fog: false,
       }),
     );
+    if (LOOK2) this.sky.material.uniforms.uAir.value = this.fogDensity;
     this.sky.frustumCulled = false;
     // drawn after everything opaque so its cloud noise only runs on pixels of open sky
     this.sky.renderOrder = 1000;
@@ -816,6 +836,7 @@ export class Environment {
     const roll = rollView(camera.position.x, camera.position.z);
     const haze = this.fogDensity * (1 + (this.looks[1].fogScale / this.looks[0].fogScale - 1) * this.tripShare) * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z), HILL_LIFT * hillView(camera.position.x, camera.position.z), VISTA_LIFT * vistaView(camera.position.x, camera.position.z), ROLL_LIFT * roll));
     this.scene.fog.density = snap ? haze : damp(this.scene.fog.density, haze, 1.5, dt);
+    if (LOOK2) this.sky.material.uniforms.uAir.value = this.scene.fog.density * (1 - 0.5 * high); // (from a mountain the treetops stand lower in the view, and more of the range shows over them)
     shared.uFar.value = snap ? roll : damp(shared.uFar.value, roll, 1.5, dt);
     camera.getWorldDirection(this._f);
     this._f.y = 0;

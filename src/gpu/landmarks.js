@@ -3,16 +3,25 @@
 import { NodeMaterial } from 'three/webgpu';
 import { Fn, If, Discard, vec3, vec4, mix, smoothstep, output, uniform, attribute, varyingProperty, positionView, positionWorld, cameraPosition } from 'three/tsl';
 import { live, owFog, sceneFog } from './atmosphere.js';
+import { skyAir } from './sky.js';
+import { LOOK2 } from '../styles.js';
 import { quads, atPoint, onPoint, pointView } from './particles.js';
 import { shared } from '../world/env.js';
 
-/** The steel and the wires: they outlast the haze high up. `far` the density of the thin haze there. */
-export function farFog(mat, far) {
+/** The steel and the wires: they outlast the haze high up. `far` the density of the thin haze there; `rise`: landmarks.js RISE. */
+export function farFog(mat, far, rise) {
   mat.fog = false; // (its own, here)
   mat.outputNode = Fn(() => {
     const { density, colour } = sceneFog();
     const depth = positionView.z.negate();
     const near = owFog(density, colour, depth, positionWorld);
+    if (LOOK2) {
+      // (landmarks.js RISE: clear of the haze only where it stands higher in the view than the hazed treetops before it)
+      const to = positionWorld.sub(cameraPosition).normalize().toVar();
+      const reach = depth.mul(+(far * rise.thin).toFixed(6)).pow(2).negate().exp().oneMinus();
+      const share = near.amount.toVar();
+      return vec4(mix(output.rgb, mix(near.colour, skyAir(to, colour), to.y.smoothstep(0.03, 0.1)), mix(share, share.min(reach), to.y.smoothstep(rise.from, rise.to))), output.a);
+    }
     const lift = smoothstep(4, 42, positionWorld.y.sub(cameraPosition.y));
     const amount = near.amount.toVar();
     const thin = depth.mul(+far.toFixed(6)).pow(4).negate().exp().oneMinus(); // (a harder edge: clear, then gone)

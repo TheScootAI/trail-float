@@ -73,6 +73,14 @@ export const BUSH_LOOK = {
   brush: [1.18, 0.92, 1.2], // the brush run's: olive
 };
 export const BUSH_GLOW = 0.5;
+/**
+ * LOOK2: the conifers. The spruce photo is a fresh yellow green (linear 0.11, 0.17, 0.03) and its needles came out as fat leafy lobes:
+ * `tint` turns it to a dark blue green, `glow` is how much of the light through a leaf a needle lets by, `cut` the alpha a small
+ * card is drawn solid from the half of (0.5: exactly what the needles cover; three's own cut and a gain that grew with distance
+ * drew a third more, so a tree also changed shape as you came near), `spray` how wide and long a twig's card is to the photo's
+ * square one (the same cards; the trees' size, colliders and shadows are the grown tree's as before).
+ */
+export const CONIFER = { tint: [0.68, 0.74, 1.6], glow: 0.45, cut: 0.46, spray: [0.7, 1.12] };
 /** ez-tree's leaf photos are this many texels wide and high (cutLeaf). */
 export const LEAF_TEXELS = 1024;
 /** LOOK2, the far trees' billboards: their atlas holds true coverage, IMP_FULL of it is drawn solid; below IMP_CUT [a target without samples, with] nothing is. */
@@ -83,16 +91,20 @@ export const samples = { value: 0 };
 /**
  * LOOK2, WebGL: how much of a pixel this level of detail draws, as coverage. `gone` 0..1 how far it is through its own way out,
  * `come` through the way out of the level before it. With samples the next level comes in over the first half of the band
- * and only then this one goes, each a share of the samples (a breath of the dither between two shares), so nothing breaks into
- * single pixels and nothing is ever see-through; without, the dither of every pixel (LOD_FADE_GLSL). TSL: gpu/foliage.js owCover.
+ * and only then this one goes, each a share of the samples, so nothing is ever see-through; without, the dither of every pixel
+ * (LOD_FADE_GLSL). Between two shares the step runs up or down the tree (`owWipe`: a slow wave through the world, a few metres long):
+ * pixel by pixel, it was grain that crawled over every plain trunk in a fade, worst in a burn. TSL: gpu/foliage.js owCover.
  */
 export const COVER_GLSL = /* glsl */ `
 uniform float uSamples;
 float owCover(float gone, float come) {
-  float h = owHash(gl_FragCoord.xy);
-  if (uSamples < 1.5) return h <= (1.0 - gone) * 1.02 && h >= 1.0 - come ? 1.0 : 0.0;
+  if (uSamples < 1.5) {
+    float h = owHash(gl_FragCoord.xy);
+    return h <= (1.0 - gone) * 1.02 && h >= 1.0 - come ? 1.0 : 0.0;
+  }
   float f = min(1.0, 2.0 - 2.0 * gone) * min(1.0, 2.0 * come);
-  return clamp(f + (h - 0.5) * f * (1.0 - f), 0.0, 1.0);
+  float owWipe = abs(fract(dot(vWPos, vec3(0.031, 0.083, 0.023))) * 2.0 - 1.0);
+  return clamp(f + (owWipe - 0.5) * f * (1.0 - f), 0.0, 1.0);
 }
 `;
 /** A LEAF_LIGHT_GLSL text whose light through the leaf is scaled by the GLSL expression `k`. */
@@ -381,14 +393,15 @@ const NEAR = ART ? ` * step( owH, smoothstep( ${ART.foliage.near[0].toFixed(1)},
  */
 function cutLeaf(shader) {
   shader.fragmentShader = leafGlow(shader.fragmentShader, 'uLeafGlow')
-    .replace('#include <common>', `#include <common>\nuniform float uLeafGlow;`)
+    .replace('#include <common>', `#include <common>\nuniform float uLeafGlow;\nuniform vec2 uLeafCut;`)
     .replace('#include <map_fragment>', `#include <map_fragment>
   ${UNPREMULTIPLY_GLSL}
-  diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * 0.018; // (keep coverage as cards shrink with distance)
+  diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * uLeafCut.x; // (keep coverage as cards shrink with distance)
   { vec2 owU = dFdx( vMapUv ), owV = dFdy( vMapUv );
     float owPx = 1.0 / ( ${LEAF_TEXELS.toFixed(1)} * sqrt( max( min( dot( owU, owU ), dot( owV, owV ) ), 1e-12 ) ) );
-    if ( uSamples < 1.5 ) diffuseColor.a = step( alphaTest, diffuseColor.a );
-    else diffuseColor.a = clamp( ( diffuseColor.a * 0.5 / alphaTest - 0.5 ) * max( 1.0, owPx ) + 0.5, 0.0, 1.0 ); }`)
+    float owCut = mix( uLeafCut.y, alphaTest, smoothstep( 0.25, 1.0, owPx ) );
+    if ( uSamples < 1.5 ) diffuseColor.a = step( owCut, diffuseColor.a );
+    else diffuseColor.a = clamp( ( diffuseColor.a * 0.5 / owCut - 0.5 ) * max( 1.0, owPx ) + 0.5, 0.0, 1.0 ); }`)
     .replace('#include <alphatest_fragment>', `diffuseColor.a *= owCover( 1.0 - vOwFade, 1.0 - vOwFadeIn );
   if ( diffuseColor.a <= 0.0 ) discard;`);
 }
@@ -553,6 +566,22 @@ export function buildPaperPrototype(m, index, geo = lowPolyTree(m, index), flat 
   };
 }
 
+/** Make every leaf card `w` times as wide about its stem and `l` times as long from its foot (ez-tree's quads: tip, foot, foot, tip). */
+function slimCards(pos, [w, l]) {
+  const a = pos.array;
+  for (let i = 0; i < a.length; i += 12) {
+    for (let k = 0; k < 3; k++) {
+      const foot = (a[i + 3 + k] + a[i + 6 + k]) / 2;
+      const tip = foot + ((a[i + k] + a[i + 9 + k]) / 2 - foot) * l;
+      const half = ((a[i + 6 + k] - a[i + 3 + k]) / 2) * w;
+      a[i + k] = tip - half;
+      a[i + 3 + k] = foot - half;
+      a[i + 6 + k] = foot + half;
+      a[i + 9 + k] = tip + half;
+    }
+  }
+}
+
 /** Grow one prototype and return geometry (in metres) + materials. */
 function buildPrototype(def) {
   const tree = new Tree();
@@ -681,12 +710,13 @@ function buildPrototype(def) {
   };
   // (the cartoon look: fewer, fuller clumps at every level, ART.foliage.thin; the crown's size, crownRadius and lowReach above are the grown tree's either way)
   const F = ART && ART.foliage;
-  const lLow = F ? thinFoliage(F.thin[1][0], F.thin[1][1]) : thinFoliage(2, 1.38); // mid LOD
   // What the sun sees: a sixth of the cards at 2.35 times the size (5.5 times the area, so
   // about the same cover). A shadow map cannot resolve individual leaves, so every tree casts
   // with this (and the mid-LOD trunk). It was a quarter at 1.9 until casters were picked by
   // where their shadow falls (CLAUDE.md "Pop-in"): at a low sun that is many more trees.
   const lShadow = F ? thinFoliage(F.thin[2][0], F.thin[2][1]) : thinFoliage(6, 2.35);
+  if (LOOK2 && def.kind === 'conifer') slimCards(lp, CONIFER.spray);
+  const lLow = F ? thinFoliage(F.thin[1][0], F.thin[1][1]) : thinFoliage(2, 1.38); // mid LOD
   const lFull = F ? thinFoliage(F.thin[0][0], F.thin[0][1]) : lGeo;
 
   const srcBark = tree.branchesMesh.material;
@@ -704,7 +734,8 @@ function buildPrototype(def) {
     uFadeIn: { value: new THREE.Vector2(-2, -1) }, // nothing before it: keep every pixel
     uShadowCap: { value: new THREE.Vector2(1e5, 1e5 + 1) },
     uEye: shared.uEye,
-    ...(LOOK2 ? { uLeafGlow: { value: def.kind === 'bush' ? BUSH_GLOW : 1 } } : {}),
+    // (uLeafCut: how much a leaf's cover grows a metre, and the alpha it is cut at when drawn smaller than its photo)
+    ...(LOOK2 ? { uLeafGlow: { value: def.kind === 'bush' ? BUSH_GLOW : def.kind === 'conifer' ? CONIFER.glow : 1 }, uLeafCut: { value: def.kind === 'conifer' ? new THREE.Vector2(0, CONIFER.cut) : new THREE.Vector2(0.018, Math.min(srcLeaf.alphaTest, 0.4)) } } : {}),
   };
   // The full mesh (LOD0) fades out into the mid LOD across uFade of its own; the mid LOD (LOD1)
   // keeps the complementary pixels there (uFadeIn) and fades into the impostor across uFade.
@@ -749,7 +780,7 @@ function buildPrototype(def) {
     leafMat0: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms0),
     barkDepth: makeDepthMaterial(uniforms),
     leafDepth: makeDepthMaterial(uniforms, leafMap, srcLeaf.alphaTest),
-    leafTint: LOOK2 && BUSH_LOOK[def.name] ? new THREE.Color().setRGB(...BUSH_LOOK[def.name]) : F ? new THREE.Color(srcLeaf.color).lerp(new THREE.Color(1, 1, 1), 0.6) : new THREE.Color(srcLeaf.color),
+    leafTint: LOOK2 && (BUSH_LOOK[def.name] || def.kind === 'conifer') ? new THREE.Color().setRGB(...(BUSH_LOOK[def.name] || CONIFER.tint)) : F ? new THREE.Color(srcLeaf.color).lerp(new THREE.Color(1, 1, 1), 0.6) : new THREE.Color(srcLeaf.color),
   };
 }
 
