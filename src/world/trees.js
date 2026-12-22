@@ -10,6 +10,7 @@ import { shared, glcs } from './env.js';
 import { TIME, ART } from '../timeofday.js';
 import { smoothstep } from '../util.js';
 import { PAPER_STYLE } from '../timeofday.js';
+import { LOOK2 } from '../styles.js';
 import { lowPolyTree, TREE_METRICS } from './lowpoly.js';
 import { kit } from '../gpu/kit.js';
 import { memwins } from '../memwins.js';
@@ -59,6 +60,45 @@ export const TREE_DEFS = [
   { name: 'bushC', preset: 'Bush 3', seed: 6283, height: 2.8, kind: 'bush', keepLevels: 0, tweak: bushTweak },
   { name: 'brush', preset: 'Bush 1', seed: 4127, height: 1.4, kind: 'bush', keepLevels: 0, tweak: brushTweak }, // (only in a brush run: forest.js _brushRun)
 ];
+
+/**
+ * LOOK2: the bushes' leaves. ez-tree's own tints (a mint green over a green photo, a sky blue over the pine's) came out neon in
+ * full sun; these turn each species toward its own olive or grey-green (linear, over the photo's mean colour), and `glow` is how
+ * much of the light THROUGH a leaf a bush gets (its leaves stand several deep). docs/features/clear-light.md "Second look pass".
+ */
+export const BUSH_LOOK = {
+  bushA: [1.45, 0.98, 0.98], // the ash leaf: olive
+  bushB: [0.4, 0.66, 1.2], // the aspen's gold leaf: gold turned to a yellow green
+  bushC: [1.16, 0.95, 1.55], // the pine twig: grey green
+  brush: [1.18, 0.92, 1.2], // the brush run's: olive
+};
+export const BUSH_GLOW = 0.5;
+/** ez-tree's leaf photos are this many texels wide and high (cutLeaf). */
+export const LEAF_TEXELS = 1024;
+/** LOOK2, the far trees' billboards: their atlas holds true coverage, IMP_FULL of it is drawn solid; below IMP_CUT [a target without samples, with] nothing is. */
+export const IMP_FULL = 0.8;
+export const IMP_CUT = [0.5, 0.1];
+/** LOOK2: samples of the target being drawn into (forest.js keeps it; adapt.js may shed them mid-ride). */
+export const samples = { value: 0 };
+/**
+ * LOOK2, WebGL: how much of a pixel this level of detail draws, as coverage. `gone` 0..1 how far it is through its own way out,
+ * `come` through the way out of the level before it. With samples the next level comes in over the first half of the band
+ * and only then this one goes, each a share of the samples (a breath of the dither between two shares), so nothing breaks into
+ * single pixels and nothing is ever see-through; without, the dither of every pixel (LOD_FADE_GLSL). TSL: gpu/foliage.js owCover.
+ */
+export const COVER_GLSL = /* glsl */ `
+uniform float uSamples;
+float owCover(float gone, float come) {
+  float h = owHash(gl_FragCoord.xy);
+  if (uSamples < 1.5) return h <= (1.0 - gone) * 1.02 && h >= 1.0 - come ? 1.0 : 0.0;
+  float f = min(1.0, 2.0 - 2.0 * gone) * min(1.0, 2.0 * come);
+  return clamp(f + (h - 0.5) * f * (1.0 - f), 0.0, 1.0);
+}
+`;
+/** A LEAF_LIGHT_GLSL text whose light through the leaf is scaled by the GLSL expression `k`. */
+export const leafGlow = (glsl, k) => glsl.replace('return vec3(front) + ', `return vec3(front) + ${k} * `);
+/** LOOK2: a plant's own colour (0..1 `hue`: grey green .. olive) over its species', wider in bushes. The impostor's vertex shader has the same line (forest.js, gpu/impostors.js). */
+export const plantHue = (hue, bush) => [1.05 + (hue - 0.5) * (bush ? 0.4 : 0.3), 1 + (0.5 - hue) * (bush ? 0.4 : 0.3)];
 
 // --- GLSL shared by the tree meshes, their impostors (forest.js) and the ground cover.
 // Keeping one copy is what makes the impostor cross-fade seamless.
@@ -323,11 +363,35 @@ export function patchTree(shader, uniforms, leaf, lit) {
   }
   shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\nvOwFade = owLodFade(owOriginW, uFade);\nvOwFadeIn = owLodFade(owOriginW, uFadeIn);\nvOwBaseY = owOriginW.y;`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${TREE_FRAG_PARS}`);
+  if (LOOK2) {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${COVER_GLSL}`); // (after env.js's owHash)
+    shader.uniforms.uSamples = samples;
+  }
 }
 
 // The cartoon look's clumps are solid where a photo of a twig was mostly air: a bough between the camera and the
 // rider hid the rider. Leaves dither away close to the camera (a fade by distance in the shader: nothing pops).
 const NEAR = ART ? ` * step( owH, smoothstep( ${ART.foliage.near[0].toFixed(1)}, ${ART.foliage.near[1].toFixed(1)}, distance( vWPos, cameraPosition ) ) * 1.02 )` : '';
+
+/**
+ * LOOK2: the leaf's cut-out. The fade between levels comes after the alpha test: inside the alpha its dither was also in the
+ * fwidth three sharpens the edge with (alpha to coverage), so all through a fade every pixel beside a dropped one was half see-through:
+ * the bushes' screen door. Nor is the edge three's: a small card's alpha is how much of the pixel it covers, and goes to the samples
+ * as it is; only a photo drawn larger than it is has its edge sharpened, to one pixel (`owPx`: pixels a texel).
+ */
+function cutLeaf(shader) {
+  shader.fragmentShader = leafGlow(shader.fragmentShader, 'uLeafGlow')
+    .replace('#include <common>', `#include <common>\nuniform float uLeafGlow;`)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+  ${UNPREMULTIPLY_GLSL}
+  diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * 0.018; // (keep coverage as cards shrink with distance)
+  { vec2 owU = dFdx( vMapUv ), owV = dFdy( vMapUv );
+    float owPx = 1.0 / ( ${LEAF_TEXELS.toFixed(1)} * sqrt( max( min( dot( owU, owU ), dot( owV, owV ) ), 1e-12 ) ) );
+    if ( uSamples < 1.5 ) diffuseColor.a = step( alphaTest, diffuseColor.a );
+    else diffuseColor.a = clamp( ( diffuseColor.a * 0.5 / alphaTest - 0.5 ) * max( 1.0, owPx ) + 0.5, 0.0, 1.0 ); }`)
+    .replace('#include <alphatest_fragment>', `diffuseColor.a *= owCover( 1.0 - vOwFade, 1.0 - vOwFadeIn );
+  if ( diffuseColor.a <= 0.0 ) discard;`);
+}
 
 function makeLeafMaterial(map, alphaTest, uniforms) {
   const ported = kit.on && kit.leafMaterial(map, alphaTest, uniforms);
@@ -341,6 +405,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
   mat.onBeforeCompile = (shader) => {
     patchTree(shader, uniforms, true, true);
     patchLeafLighting(shader);
+    if (LOOK2) return cutLeaf(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       /* glsl */ `
@@ -386,7 +451,7 @@ function makeBarkMaterial(src, uniforms, kind) {
   #include <map_fragment>${B ? `
   // the cartoon look: red-brown bark, the photo only a soft grain in it
   diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(barkColor)} * ( 0.55 + 1.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) ), ${B.flat.toFixed(2)} );` : ''}
-  { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }
+  ${LOOK2 ? 'diffuseColor.a = owCover( 1.0 - vOwFade, 1.0 - vOwFadeIn ); if ( diffuseColor.a <= 0.0 ) discard;' : '{ float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }'}
   // moss + damp darkening toward the root flare
   {
     float owBase = 1.0 - smoothstep( 0.0, 2.2, vWPos.y - vOwBaseY );
@@ -639,6 +704,7 @@ function buildPrototype(def) {
     uFadeIn: { value: new THREE.Vector2(-2, -1) }, // nothing before it: keep every pixel
     uShadowCap: { value: new THREE.Vector2(1e5, 1e5 + 1) },
     uEye: shared.uEye,
+    ...(LOOK2 ? { uLeafGlow: { value: def.kind === 'bush' ? BUSH_GLOW : 1 } } : {}),
   };
   // The full mesh (LOD0) fades out into the mid LOD across uFade of its own; the mid LOD (LOD1)
   // keeps the complementary pixels there (uFadeIn) and fades into the impostor across uFade.
@@ -683,7 +749,7 @@ function buildPrototype(def) {
     leafMat0: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms0),
     barkDepth: makeDepthMaterial(uniforms),
     leafDepth: makeDepthMaterial(uniforms, leafMap, srcLeaf.alphaTest),
-    leafTint: F ? new THREE.Color(srcLeaf.color).lerp(new THREE.Color(1, 1, 1), 0.6) : new THREE.Color(srcLeaf.color),
+    leafTint: LOOK2 && BUSH_LOOK[def.name] ? new THREE.Color().setRGB(...BUSH_LOOK[def.name]) : F ? new THREE.Color(srcLeaf.color).lerp(new THREE.Color(1, 1, 1), 0.6) : new THREE.Color(srcLeaf.color),
   };
 }
 
