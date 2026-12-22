@@ -22,6 +22,10 @@ const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330, 512: 640 };
 const VIEW = 520;
 const glvSun = glv(sunDir);
 const sunY = sunDir.y.toFixed(5);
+const sunFlat = Math.hypot(sunDir.x, sunDir.z) || 1;
+/** Toward the sun over the ground, 1 m long. */
+export const SUN_XZ = [sunDir.x / sunFlat, sunDir.z / sunFlat];
+const glvSunXZ = `vec2(${SUN_XZ.map((n) => n.toFixed(5)).join(', ')})`;
 const FAR_VIEW = 1500; // ... and in a long view (vistaplan.js rollFar), out to where the trail is still seen (docs/features/vista.md, "Long views")
 
 const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
@@ -223,7 +227,7 @@ const SHORE_LAYER_GLSL = /* glsl */ `
     float owGravel = 0.0;
     float owWet = 0.0;
     if (owCode > 0.0) {
-      float owRag = (nzS.r - 0.5) * 0.1 + (nzM.g - 0.5) * 0.16;
+      float owRag = (nzS.r - 0.5) * 0.14 + (nzM.g - 0.5) * 0.36;
       owGravel = 1.0 - smoothstep(${SHORE.gravel[0].toFixed(2)}, ${SHORE.gravel[1].toFixed(2)}, owOver + owRag);
       owWet = 1.0 - smoothstep(${SHORE.wet[0].toFixed(2)}, ${SHORE.wet[1].toFixed(2)}, owOver + owRag * 0.5);
       w = mix(w, vec4(0.0, 0.0, 0.0, 1.0), owGravel);
@@ -240,9 +244,16 @@ export const GROUND2 = {
   litter: 0.44, // how much of it lies on the outer tread
   pack: [0.14, 0.6], // m from the middle: packed dirt within the first, loose stones past the second
   dirt: [0.112, 0.074, 0.037], // the packed dirt between the trail photo's stones (linear)
-  lush: [1.4, 1.32, 1.02], // the sward's two colours, over meadow_col: green hollows ...
-  dry: [1.95, 1.7, 1.18], // ... and straw-dry rises
+  wood: [[0.92, 1.36, 0.66], 0.15, 0.7], // the sward under trees: mossy green, out to the meadow's own colours over this openness
+  lush: [1.12, 1.3, 0.88], // the sward's two colours, over meadow_col: sage hollows ...
+  dry: [2.1, 1.8, 1.58], // ... and tawny rises
+  open: [0.5, 0.85], // how open the land is (openness) from where to where the canopy's dapple goes: no trees, no blobs of their shade
+  field: [14, 80], // m from the camera over which a meadow takes its far face: clumps lit from the sun's side, bands of sage and tawny ...
+  willow: [55, 150], // ... and further out dark lines of willow along its hollows
+  willowC: [0.05, 0.062, 0.031],
+  willowW: 0.045, // how wide (of the noise either side of its middle)
   bank: [0.88, 0.68], // the ground's own normal y: turf above the first, bare bank below the second
+  ashTread: [1.12, 1.0, 0.84], // a burn's ash on the tread, of its own light
   burnRag: 0.65, // how much less it wanders in a burn, where gold on black made a saw blade of it
   matt: LOW_SUN ? [0.5, 0.2, 0.7] : [0.75, 0.4, 0.7], // how much of three's sheen the sward, the litter and a burn's char lose: against the sun it greyed the whole meadow
   relief: LOW_SUN ? 0.6 : 0.9, // of the photos' bumps (a low sun makes much of the smallest)
@@ -289,7 +300,7 @@ const GROUND2_BLEND_GLSL = /* glsl */ `
       c3.rgb = mix(c3.rgb, ${g3(GROUND2.dirt)} * (0.35 + 0.5 * nzS.a + 4.2 * dot(c3.rgb, vec3(0.3333))), 0.88 * owStone * owPack);
     }
     vec3 owUp = normalize(vOwN);
-    float owBank = (1.0 - smoothstep(${f3(GROUND2.bank[1])}, ${f3(GROUND2.bank[0])}, owUp.y + (nzS.r - 0.5) * 0.22 + (nzM.b - 0.5) * 0.2)) * (1.0 - wall) * (1.0 - owGravel) * (1.0 - tread);
+    float owBank = (1.0 - smoothstep(${f3(GROUND2.bank[1])}, ${f3(GROUND2.bank[0])}, owUp.y + (nzS.r - 0.5) * 0.24 + (nzM.b - 0.5) * 0.4)) * (1.0 - wall) * (1.0 - owGravel) * (1.0 - tread);
     vec3 owBankC = vec3(0.0), owBankN = vec3(0.0);
     if (owBank > 0.1) { // (under that not even the photo's highest stick shows)
       bool owSide = abs(owUp.x) + (nzS.b - 0.5) * 0.3 > abs(owUp.z);
@@ -304,13 +315,31 @@ const GROUND2_TREAD_GLSL = /* glsl */ `
     // the sides of the tread are loose grit, duller than the packed middle, and it is damp here and there
     col = mix(col, vec3(dot(col, vec3(0.3333))) * vec3(1.24, 1.0, 0.68), 0.4 * (1.0 - owPack) * tread);
     col *= 1.0 + (0.06 - 0.2 * smoothstep(0.48, 0.68, nzM.a * 0.7 + nzS.a * 0.3)) * tread;
-    col *= 1.0 - 0.5 * vBerm.z * tread * smoothstep(0.35, 0.95, td + 0.5 * (nzS.b - 0.5)); // (soot off a burn's char, carried onto its sides)`;
+    // (in a burn: ash trodden into it, least down its middle, and soot off the char on its sides)
+    col = mix(col, vec3(dot(col, vec3(0.3333))) * ${g3(GROUND2.ashTread)}, vBerm.z * tread * (0.62 - 0.3 * owPack));
+    col *= 1.0 - 0.45 * vBerm.z * tread * smoothstep(0.35, 0.95, td + 0.5 * (nzS.b - 0.5));`;
+// a meadow from afar (GROUND2.field, willow): past the grass cards it was one flat green. The noise read again a stride toward the
+// sun says which side of a clump is lit; a wide slow noise bands the valley sage and tawny, and where it crosses its middle
+// a line of willows follows the hollow. Painted, so none of it can pop.
+const GROUND2_FIELD_GLSL = /* glsl */ `
+    float owMead = b.z * (1.0 - tread) * (1.0 - vBerm.z);
+    if (owMead > 0.01 && owFar > ${f3(GROUND2.field[0])}) {
+      float owAway = smoothstep(${f3(GROUND2.field[0])}, ${f3(GROUND2.field[1])}, owFar) * owMead;
+      vec4 owBand = texture2D(tNoise, wxz * 0.0031);
+      float owSide = nzM.a - texture2D(tNoise, (wxz + ${glvSunXZ} * 1.1) * 0.09).a;
+      float owTuft = smoothstep(0.42, 0.6, nzM.a * 0.7 + nzS.b * 0.3);
+      col *= mix(vec3(1.0), mix(vec3(0.82, 0.93, 0.92), vec3(1.2, 1.04, 0.88), smoothstep(0.38, 0.62, owBand.r * 0.75 + nzL.r * 0.25)), owAway);
+      col *= 1.0 + owAway * ((0.34 * owTuft - 0.19) + 2.4 * clamp(owSide, -0.16, 0.16));
+      float owLine = 1.0 - smoothstep(0.45, 1.0, abs(owBand.g - 0.5) / ${f3(GROUND2.willowW)} + (nzM.r - 0.5) * 2.2);
+      owLine *= smoothstep(${f3(GROUND2.willow[0])}, ${f3(GROUND2.willow[1])}, owFar) * smoothstep(0.95, 0.985, owUp.y) * smoothstep(6.0, 14.0, abs(vLand.x));
+      col = mix(col, ${g3(GROUND2.willowC)} * (0.55 + 1.3 * nzM.b) * (1.0 + 5.0 * clamp(owSide, -0.14, 0.14)), 0.85 * owLine * owMead);
+    }`;
 // burnt ground: black char, grey ash in drifts, scorched brown needles, and the photo's own light and dark kept
 const GROUND2_BURN_GLSL = /* glsl */ `
       float owK = pow(clamp(owG / 0.075, 0.0, 3.0), 1.5);
-      vec3 owChar = vec3(0.008, 0.0078, 0.0078) + vec3(0.025, 0.024, 0.023) * owK;
-      owChar = mix(owChar, vec3(0.08, 0.036, 0.016) * (0.25 + 0.75 * owK), 0.75 * smoothstep(0.5, 0.66, nzM.a * 0.6 + nzS.g * 0.4));
-      col = mix(col, mix(owChar, vec3(0.12, 0.116, 0.111) * (0.4 + 0.6 * owK), 0.7 * smoothstep(0.54, 0.74, nzM.b * 0.6 + nzS.r * 0.4)), owBurn);`;
+      vec3 owChar = vec3(0.017, 0.0165, 0.016) + vec3(0.036, 0.035, 0.034) * owK;
+      owChar = mix(owChar, vec3(0.07, 0.044, 0.028) * (0.3 + 0.7 * owK), 0.6 * smoothstep(0.52, 0.68, nzM.a * 0.6 + nzS.g * 0.4));
+      col = mix(col, mix(owChar, vec3(0.115, 0.111, 0.106) * (0.4 + 0.6 * owK), 0.8 * smoothstep(0.44, 0.7, nzM.b * 0.6 + nzS.r * 0.4)), owBurn);`;
 const SHORE_COLOUR_GLSL = /* glsl */ `    if (owCode > 0.0) {
       // (stones: the scan's own heights, the high ones paler)
       col *= mix(vec3(1.0), ${g3(SHORE.tint)} * (0.55 + 0.95 * c3.a) * (0.8 + 0.4 * nzM.b), owGravel * (1.0 - ribbon));
@@ -471,14 +500,14 @@ ${LOOK2 ? `#ifndef OW_TRIP\n    edge += ((nzS.r - 0.5) * ${f3(GROUND2.rag[0])} +
     // reads already taken), the litter outside goes a little greener and greyer, and the shoulder gets a broken damp band.
     float owCore = ribbon * (1.0 - smoothstep(0.2, 0.75, td + 0.22 * (nzM.b - 0.5) + 0.12 * (nzS.g - 0.5)));
     col *= mix(vec3(1.0), mix(vec3(1.08, 0.97, 0.82), vec3(1.18, 1.04, 0.84), owCore), b.w);
-    col *= mix(vec3(1.0), mix(vec3(0.76, 0.84, 0.78), ${LOOK2 ? `mix(${g3(GROUND2.lush)}, ${g3(GROUND2.dry)}, smoothstep(${f3(TONE[0])}, ${f3(TONE[1])}, nzL.b * ${f3(TONE[2])} + nzM.r * ${f3(1 - TONE[2])}))` : 'vec3(0.78, 1.04, 0.68)'}, b.z), (1.0 - b.w) * (1.0 - wall));
+    col *= mix(vec3(1.0), mix(vec3(0.76, 0.84, 0.78), ${LOOK2 ? `mix(${g3(GROUND2.wood[0])}, mix(${g3(GROUND2.lush)}, ${g3(GROUND2.dry)}, smoothstep(${f3(TONE[0])}, ${f3(TONE[1])}, nzL.b * ${f3(TONE[2])} + nzM.r * ${f3(1 - TONE[2])})), smoothstep(${f3(GROUND2.wood[1])}, ${f3(GROUND2.wood[2])}, vLand.y))` : 'vec3(0.78, 1.04, 0.68)'}, b.z), (1.0 - b.w) * (1.0 - wall));
     col *= 1.0 - 0.24 * shoulder * smoothstep(0.2, 0.55, nzS.b * 0.7 + nzM.r * 0.5);
     // the board's weight on the dirt: a soft pool of occlusion under the deck and the tyre, gone by half a metre of air
     { vec3 owGap = vWPos - uRider.xyz;
       if (dot(owGap.xz, owGap.xz) < 1.6) {
         vec2 owQ = vec2(dot(owGap.xz, uRiderDir.xz), dot(owGap.xz, vec2(-uRiderDir.z, uRiderDir.x))) / vec2(0.62, 0.24);
         col *= 1.0 - 0.38 * exp(-2.2 * dot(owQ, owQ)) * (1.0 - smoothstep(0.08, 0.5, abs(owGap.y)));
-      } }` : ''}${LOOK2 ? GROUND2_TREAD_GLSL : ''}
+      } }` : ''}${LOOK2 ? GROUND2_TREAD_GLSL + GROUND2_FIELD_GLSL : ''}
     // a Sidewinder's hillside (land.js granite, carried as a biome far below the noise's range):
     // pale decomposed granite, greyer and lighter than forest dirt, the tread palest of all
     float granite = smoothstep(-1.3, -2.6, vLand.z);
@@ -496,10 +525,10 @@ ${LOOK2 ? `#ifndef OW_TRIP\n    edge += ((nzS.r - 0.5) * ${f3(GROUND2.rag[0])} +
     }
     col *= 1.0 + 0.12 * vBerm.z * tread; // (and the tread a shade paler there, so it holds out against the char at a low sun too)
     // a vista's valley: greener meadow grass and an evener sward (off the tread), so the pale tread winding through it reads from far up
-    owNoCanopy = owVista; // (and no canopy dapple on it beyond the shadow map: there are no trees to cast it; env.js)
+    owNoCanopy = ${LOOK2 ? `max(owVista, smoothstep(${f3(GROUND2.open[0])}, ${f3(GROUND2.open[1])}, vLand.y))` : 'owVista'}; // (and no canopy dapple on it beyond the shadow map: there are no trees to cast it; env.js)
     if (owVista > 0.0) {
       float owSward = owVista * b.z * (1.0 - tread);
-      col = mix(col, col * vec3(0.8, 1.05, 0.62) * (1.06 - 0.24 * nzL.g), owSward * 0.85);
+      col = mix(col, col * ${LOOK2 ? 'vec3(0.97, 1.0, 0.92)' : 'vec3(0.8, 1.05, 0.62)'} * (1.06 - 0.24 * nzL.g), owSward * 0.85);
       col *= 1.0 + 0.14 * owVista * tread;
       // a long view: the folds of the land shaded harder (the slope's lean to the sun, so far hills read as hills), the far tread paler
       if (uFar > 0.0) {

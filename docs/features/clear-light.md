@@ -117,6 +117,24 @@ GLSL in `terrain.js` (`GROUND2_*_GLSL`), the twin in `src/gpu/terrain.js`, `src/
   In software (classic, 844 x 390, four views, two noisy runs: single views from -10% to +26%) the ground
   averaged about 12% longer, a whole frame about 4%. Not measured on a phone.
 
+### Third pass on the ground (`LOOK2`)
+
+A fresh critic's faults, each compared before and after at the same spot. Same rules: `?look=0` is the look before, both renderers.
+
+| Was | Now |
+| --- | --- |
+| A zigzag of dirt a cell wide where a side trail leaves the main one, at both ends of a split, beside a pump circuit | A plain bug, not gated. The ground mesh carries the distance to the tread signed, minus on one side; a side trail's is never minus, so between the two the mesh went through zero, which is what the shader calls trail. `terrain.js` `settleSigns`: a sign changes across a tread's own middle and nowhere else. Looks only: the physics asks `groundHeight`. `sidetrail.test`. |
+| Camouflage blobs on open valley floors seen from above | The canopy's dapple stands in for shadows past the shadow map, but was drawn where no tree stands. It goes with openness now (`GROUND2.open`), on the ground and on what stands on it (`aSite.x`: cards and stones past 60 m were black slabs of the same false shade). |
+| A lime lawn with straw tufts on it | The sward is baked sage and straw (`tools/meadow_ground.py`); under trees it stays mossy green (`GROUND2.wood`). The cards' tint follows it. |
+| Flat-bottomed pale strips from 25 m, their front riding along with the player, then a bald hill | With distance a card loses its root shadow and its blade against blade and goes over to its ground's colour, its foot more ragged (`CARD2.fade`). Past `GROUND2.field` the ground takes over: clumps lit from the sun's side, bands of sage and tawny, and further out lines of willow along the hollows. Painted, so nothing pops; no grass added. |
+| **Roots** were three green tubes | `rootGeometry2`: a stout root that wanders over the trail, worn to pale wood where wheels pass, thinner ones leaving it, soil heaped along it, ends running on into the verge. Colours of its own, only the light and dark of the bark photo. Laid on the tread's hollow, which the wheel's surface has under it as well. Where they are and what the wheel feels is untouched. |
+| A burn: gold trail, black ground, clean mossy boulders | Ash on the ground and trodden into the tread (least in its middle: it still reads first); rocks, logs and stumps lose their moss, soot on their sides, ash on top (`BURNT`, `aSite.y`). |
+| **Banks** cut as if by machine | The gravel and the bare bank wander more, and `_shoreline` lays bunches of stones and a few sedges on the waterline, from its own stream of numbers: nothing else moves, nothing is solid, no stone over about half a metre on the dry side. The bank's shape is `land.js`'s, and is as it was. |
+
+- `aSite` (x how open, y how burnt) is per cell, one more vertex buffer on cards and props. The flower cards now use all 8 that WebGPU allows: a
+  new per-instance number for them has to be packed into one there is.
+- Cost: two more noise reads a pixel in a meadow past 14 m; about 1,900 triangles a root (660 before), at most 128 in view.
+
 ## Must not break (moved from CLAUDE.md)
 
 Must not break: `?clearlight=0` is the old look; Original's shader hash and placement unchanged; other styles never see it.

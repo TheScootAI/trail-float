@@ -22,7 +22,7 @@ import { shared, shadowPlan, glcs } from './env.js';
 import { ART } from '../timeofday.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
-import { meadowTone } from './terrain.js';
+import { meadowTone, GROUND2 } from './terrain.js';
 import { KIT, CLEAR_LIGHT, LOOK2 } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex, PAPER } from './paper.js';
@@ -209,6 +209,118 @@ function rootGeometry(paper = false) {
   return g;
 }
 
+/**
+ * LOOK2's roots (docs/features/clear-light.md "Roots"): the old three were straight green tubes, dark gashes in the dirt. One stout root wanders
+ * across, thick at the tree's end and thin at the other, its back worn to pale wood where the wheels pass; thinner ones leave
+ * it and come and go through the dirt; soil is heaped along its sides; and all of them run on into the verge and go under there.
+ * Same space, same main profile over the tread as rootGeometry (land.js obstacleAt's), laid on the tread's own hollow (`dish`, the
+ * usual one in this space), which the wheel's surface has under it too: the wheel meets what is seen.
+ * Colours are linear, for the material to break up with the bark's light and dark (uv.x under 0: soil, plain).
+ */
+export function rootGeometry2() {
+  const pos = [];
+  const uv = [];
+  const colr = [];
+  const idx = [];
+  const rng = makeRng(311);
+  const wob = (ph, x) => Math.sin(x * 2.1 + ph) * 0.6 + Math.sin(x * 4.7 + ph * 1.7) * 0.28 + Math.sin(x * 11.3 + ph * 2.9) * 0.12;
+  const WORN = [0.32, 0.215, 0.122];
+  const BARK = [0.115, 0.076, 0.045];
+  const DEEP = [0.05, 0.033, 0.02];
+  const SOIL = [0.21, 0.13, 0.062];
+  const dish = (x) => 0.058 * Math.min(1, Math.abs(x) / 0.88) ** 1.6 + 0.016 * smoothstep(1.2, 1.8, Math.abs(x));
+  const mix3 = (a, b, k) => a.map((n, i) => n + (b[i] - n) * k);
+  /** A lofted root through points [x, top, z, radius]: an uneven oval, half sunk. */
+  const tube = (path, seg, ph) => {
+    const base = pos.length / 3;
+    path.forEach(([x, top, z, r], i) => {
+      const a0 = path[Math.max(i - 1, 0)];
+      const a1 = path[Math.min(i + 1, path.length - 1)];
+      const l = Math.hypot(a1[0] - a0[0], a1[2] - a0[2]) || 1;
+      const nx = -(a1[2] - a0[2]) / l; // across the root, over the ground
+      const nz = (a1[0] - a0[0]) / l;
+      const worn = smoothstep(1.05, 0.65, Math.abs(x));
+      for (let j = 0; j <= seg; j++) {
+        const a = (j / seg) * Math.PI * 2;
+        const up = -Math.cos(a);
+        const knot = 1 + 0.13 * Math.sin(a * 2 + ph + x * 3) + 0.07 * Math.sin(a * 3 - x * 7 + ph);
+        const side = Math.sin(a) * r * (1.4 + 0.12 * Math.sin(x * 6 + ph)) * knot;
+        const y = dish(x) + top - r * 0.86 + up * r * 0.86 * (up > 0 ? 1 : knot); // (its top is the profile's, exactly)
+        pos.push(x + nx * side, y, z + nz * side);
+        uv.push(((j / seg) * 2 * Math.PI * r) / ROOT_TILE + 0.01, x / ROOT_TILE + z);
+        const back = smoothstep(0.35, 0.92, up + 0.12 * Math.sin(x * 17 + a * 3));
+        const c = mix3(mix3(DEEP, BARK, smoothstep(-0.35, 0.45, up)), WORN, back * (0.25 + 0.75 * worn));
+        colr.push(...c);
+      }
+    });
+    for (let i = 0; i < path.length - 1; i++) {
+      for (let j = 0; j < seg; j++) {
+        const a = base + i * (seg + 1) + j;
+        const b = a + seg + 1;
+        idx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+  };
+  /** Dirt heaped along a path, sunk under the ground at its rim: `h` of the root's height, `w` m to either side. */
+  const soil = (path, h, w, lift) => {
+    const base = pos.length / 3;
+    const across = [-1, -0.55, -0.2, 0.2, 0.55, 1];
+    for (const [x, top, z, r] of path) {
+      const end = smoothstep(1.3, 0.85, Math.abs(x));
+      for (const q of across) {
+        const reach = r + w * (0.75 + 0.45 * Math.sin(x * 5.3 + q * 2) + 0.2 * Math.sin(x * 12.7 + q * 5));
+        const y = Math.abs(q) === 1 ? -0.035 : (top * h + lift) * end * (Math.abs(q) < 0.3 ? 1 : 0.72 + 0.28 * Math.sin(x * 9.1 + q * 4)) - 0.035 * (1 - end);
+        pos.push(x, dish(x) + y, z + q * reach);
+        uv.push(-1, 0);
+        const k = 0.86 + rng() * 0.22;
+        colr.push(...SOIL.map((n) => n * k * (0.8 + 0.2 * Math.abs(q))));
+      }
+    }
+    const n = across.length;
+    for (let i = 0; i < path.length - 1; i++) {
+      for (let j = 0; j < n - 1; j++) {
+        const a = base + i * n + j;
+        idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n);
+      }
+    }
+  };
+  const line = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+  // the main one: from a trunk somewhere off -x, thinning toward +x
+  const main = line(46, (f) => {
+    const x = -1.95 + 3.75 * f;
+    const w = Math.abs(x) / ROOT_B;
+    const on = ROOT_TOP * (1 - w ** 4); // the profile the wheel rides
+    const off = 0.036 + 0.014 * Math.sin(x * 7.3) - 0.13 * smoothstep(1.35, 1.8, Math.abs(x)); // in the verge it stays just out of the ground, then goes under
+    const k = smoothstep(0.8, 1.0, w);
+    return [x, on + (off - on) * k, 0.1 * wob(0.8, x) + 0.05 * x * Math.abs(x), 0.092 - 0.044 * f + 0.009 * Math.sin(x * 8.7)];
+  });
+  const mainAt = (x) => main[Math.round(((x + 1.95) / 3.75) * 45)];
+  tube(main, 10, 0.4);
+  soil(main.filter((p) => Math.abs(p[0]) < 1.4), 0.5, 0.13, 0.02);
+  // [leaves the main one at x, ends at x, how far along the trail by then, radius, top, its own bends, up and down through the dirt]
+  for (const [xa, xb, dz, r, top, ph, dip] of [[-0.8, 1.75, 0.34, 0.052, 0.052, 2.2, 0.012], [-0.3, 1.5, -0.32, 0.038, 0.036, 4.4, 0.016], [0.45, -1.7, 0.36, 0.034, 0.032, 1.1, 0.016], [-1.2, 0.15, -0.36, 0.036, 0.034, 5.3, 0.014]]) {
+    const z0 = mainAt(xa)[2];
+    const path = line(22, (f) => {
+      const x = xa + (xb - xa) * f;
+      const w = Math.min(Math.abs(x) / ROOT_B, 1.2);
+      const t = top * (1 - 0.35 * w ** 4) + dip * Math.sin(x * 5.1 + ph) - 0.1 * smoothstep(0.8, 1, f);
+      return [x, Math.min(t, top + 0.012), z0 + dz * Math.sqrt(f) * (1 - 0.15 * f) + 0.035 * wob(ph, x * 1.4) * f, r * (1.15 - 0.65 * f)];
+    });
+    tube(path, 7, ph);
+    soil(path.slice(2, -3), 0.5, 0.07, 0.012);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+/** The bark photo's own light and dark on a root's colours, never its green: `x` its luminance over this. */
+export const ROOT_BARK = 0.09;
+
 /** The roots' material: the trees' bark photos (already downloaded), shrinking at range like the props. */
 function rootMaterial(bark, range) {
   const ported = kit.on && kit.rootMaterial(bark, range);
@@ -219,8 +331,15 @@ function rootMaterial(bark, range) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SHRINK_PARS}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed *= owShrink(instanceMatrix[3].xyz);');
+    if (LOOK2 && bark?.map) {
+      // (soil has uv.x under 0: no bark on it, nor its bumps)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_fragment>', `{ float owBark = dot(texture2D(map, vMapUv).rgb, vec3(0.3333)) / ${ROOT_BARK.toFixed(3)};
+    diffuseColor.rgb *= vMapUv.x < 0.0 ? 1.0 : clamp(0.45 + 0.55 * owBark, 0.4, 1.5); }`)
+        .replace('#include <normal_fragment_maps>', 'if (vNormalMapUv.x > 0.0) {\n#include <normal_fragment_maps>\n}');
+    }
   };
-  mat.customProgramCacheKey = () => 'ow-root';
+  mat.customProgramCacheKey = () => 'ow-root' + (LOOK2 ? '-look2' : '');
   return mat;
 }
 
@@ -268,6 +387,7 @@ vec2 owGroundWind(vec3 origin, float bend) {
 `;
 
 // Scanned props pack roughness into the blue channel of their normal map.
+const v3s = (c) => `vec3(${c.map((n) => n.toFixed(3)).join(', ')})`;
 const PACKED_NORMAL = THREE.ShaderChunk.normal_fragment_maps.replace(
   'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
   'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;\n\tmapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );',
@@ -289,13 +409,25 @@ const PETAL_KNEE = /* glsl */ `
 // LOOK2 (docs/features/clear-light.md "Second look pass: the ground"): a card stood on the ground on a ruler-straight foot; it now starts at
 // ragged heights in the sward, darker where the blades crowd. And the Valley plants' stalks and leaves, baked dull and grey,
 // stood in the meadow as black weeds: whatever in their photo is leaf (as green as anything else in it, and not pale) takes the grass's own green.
-export const CARD2 = { root: [0.3, 0.55], full: 0.5, /* (how dark at the root: a tuft, a flower card, whose leaves are all low) */ foot: 0.085, leaf: [1.75, 2.1, 0.62] };
+// With distance it goes over to the colour of the ground it stands on (vOwFade, over `fade` m: no root shadow, no blade against blade, a
+// deeper ragged foot), or the field ended in a front of pale flat-bottomed strips that rode along with the player.
+// (`far`: the grass photo's mean, which the tint makes the ground's; a leaf's, the meadow's own.)
+export const CARD2 = {
+  root: [0.3, 0.55], full: 0.5, /* (how dark at the root: a tuft, a flower card, whose leaves are all low) */ foot: 0.085, leaf: [1.65, 1.75, 0.78],
+  fade: [12, 42], far: [[0.31, 0.31, 0.31], [0.15, 0.14, 0.062]], blend: 0.85, footFar: 2.4,
+};
+/** LOOK2: what a layer's shader is told of where its instance stands, by its cell: x how open (no canopy dapple there), y how burnt. */
+const SITE_VERTEX = '\nattribute vec2 aSite;\nvarying vec2 vOwSite;';
 const CARD_FOOT = `
-  if (vOwH < ${CARD2.foot} * (0.55 + 0.3 * sin(vOwU * 43.0) + 0.3 * sin(vOwU * 101.0 + 1.0))) discard;`;
+  owNoCanopy = vOwSite.x;
+  if (vOwH < ${CARD2.foot} * (1.0 + ${CARD2.footFar.toFixed(1)} * vOwFade) * (0.55 + 0.3 * sin(vOwU * 43.0) + 0.3 * sin(vOwU * 101.0 + 1.0))) discard;`;
 const CARD_LEAF = `
   { float owG = max(diffuseColor.r, diffuseColor.b);
     float owLeaf = smoothstep(0.86, 1.0, diffuseColor.g / (owG + 0.001)) * (1.0 - smoothstep(0.16, 0.3, max(owG, diffuseColor.g)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${CARD2.leaf.map((n) => n.toFixed(2)).join(', ')}) * (0.032 + min(diffuseColor.g, 0.1)), owLeaf); }`;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${CARD2.leaf.map((n) => n.toFixed(2)).join(', ')}) * (0.032 + min(diffuseColor.g, 0.1)), owLeaf);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${v3s(CARD2.far[1])}, owLeaf * vOwFade * ${CARD2.blend}); }`;
+const CARD_FADE = `
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${v3s(CARD2.far[0])}, ${CARD2.blend} * vOwFade);`;
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
@@ -307,7 +439,7 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     if (tiles) shader.uniforms.uTiles = tiles;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;${LOOK2 ? '\nvarying float vOwU;' : ''}${tiles ? `\nattribute float aTile;\nuniform vec4 uTiles[${MAX_TILES}];` : ''}`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;${LOOK2 ? '\nvarying float vOwU;\nvarying float vOwFade;' + SITE_VERTEX : ''}${tiles ? `\nattribute float aTile;\nuniform vec4 uTiles[${MAX_TILES}];` : ''}`)
       // an atlas card (the Valley meadow plants, meadowcards.js): the instance's tile, the plant's bounds in it
       .replace('#include <uv_vertex>', tiles ? '#include <uv_vertex>\n  { vec4 owT = uTiles[int(aTile + 0.5)]; vMapUv = mix(owT.xy, owT.zw, uv); }' : '#include <uv_vertex>')
       .replace(
@@ -319,13 +451,13 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
     transformed *= owShrink(o);
     transformed.xz += owGroundWind(o, uv.y * uv.y * ${sway.toFixed(2)});
     transformed += owPushLocal(transformed, uv.y * uv.y); // grass and flowers lie down under the board
-    vOwH = uv.y;${LOOK2 ? '\n    vOwU = uv.x + 0.37 * float(gl_VertexID / 4);' : ''}
+    vOwH = uv.y;${LOOK2 ? '\n    vOwU = uv.x + 0.37 * float(gl_VertexID / 4);\n    vOwSite = aSite;\n    vOwFade = smoothstep(' + CARD2.fade.map((n) => n.toFixed(1)).join(', ') + ', distance(o.xz, cameraPosition.xz));' : ''}
   }
 `,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vOwH;${LOOK2 ? '\nvarying float vOwU;' : ''}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>${LOOK2 ? CARD_FOOT + (tiles ? CARD_LEAF : '') : ''}\n  diffuseColor.rgb *= ${LOOK2 ? `mix(${CARD2.root[tiles ? 1 : 0].toFixed(2)}, 1.0, smoothstep(0.0, ${CARD2.full.toFixed(2)}, vOwH))` : 'mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH))'};${tiles && CLEAR_LIGHT ? PETAL_KNEE : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying float vOwH;${LOOK2 ? '\nvarying float vOwU;\nvarying float vOwFade;\nvarying vec2 vOwSite;' : ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${LOOK2 ? CARD_FOOT + (tiles ? CARD_LEAF : CARD_FADE) : ''}\n  diffuseColor.rgb *= ${LOOK2 ? `mix(mix(${CARD2.root[tiles ? 1 : 0].toFixed(2)}, 0.95, vOwFade), 1.0, smoothstep(0.0, ${CARD2.full.toFixed(2)}, vOwH))` : 'mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH))'};${tiles && CLEAR_LIGHT ? PETAL_KNEE : ''}`)
       .replace('#include <color_fragment>', vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
     patchLeafLighting(shader);
   };
@@ -351,6 +483,17 @@ const CUT_GLSL = /* glsl */ `
     #endif
   }`;
 
+/** LOOK2: a rock, log or stump in a burn (aSite.y): no moss left, soot up its sides, ash lying on what faces up. Of its photo's own light: [scorched, sooty], ash (linear). */
+export const BURNT = { stone: [[0.66, 0.63, 0.6], [0.24, 0.232, 0.225]], ash: [0.17, 0.164, 0.156], lie: 0.62 };
+const BURNT_GLSL = `
+  if (vOwSite.y > 0.0) {
+    float owL = dot(diffuseColor.rgb, vec3(0.3333));
+    float owSoot = smoothstep(0.32, 0.68, owNoise(vWPos.xz * 1.3 + vWPos.y * vec2(0.9, 1.7)) * 0.7 + owNoise(vWPos.xz * 5.1 + vWPos.y * 3.7) * 0.3 - 0.12 * vOwTop);
+    vec3 owBare = owL * mix(${v3s(BURNT.stone[0])}, ${v3s(BURNT.stone[1])}, owSoot);
+    owBare = mix(owBare, ${v3s(BURNT.ash)} * (0.45 + 5.0 * owL), ${BURNT.lie} * smoothstep(0.5, 0.95, vOwTop));
+    diffuseColor.rgb = mix(diffuseColor.rgb, owBare, vOwSite.y);
+  }`;
+
 /**
  * Material for a scanned prop. `plant` props (ferns, grass) are real leaf geometry: they
  * sway, glow when backlit and are tinted per instance; the rest are plain PBR solids.
@@ -364,14 +507,14 @@ function propMaterial({ col, nrm, cut = null }, range, plant) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}${plant && CLEAR_LIGHT ? 'varying float vOwRoot;\n' : ''}`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}${plant && CLEAR_LIGHT ? 'varying float vOwRoot;\n' : ''}${LOOK2 ? SITE_VERTEX + (plant ? '' : '\nvarying float vOwTop;') : ''}`)
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `
   #include <begin_vertex>
   {
     vec3 o = instanceMatrix[3].xyz;
-    transformed *= owShrink(o);${plant && CLEAR_LIGHT ? '\n    vOwRoot = position.y;' : ''}
+    transformed *= owShrink(o);${plant && CLEAR_LIGHT ? '\n    vOwRoot = position.y;' : ''}${LOOK2 ? '\n    vOwSite = aSite;' + (plant ? '' : '\n    vOwTop = normalize(mat3(instanceMatrix) * (normal / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)))).y;') : ''}
     ${plant ? 'float owUp = clamp(position.y * 3.0, 0.0, 1.0);\n    transformed.xz += owGroundWind(o, owUp * owUp * 0.5);\n    transformed += owPushLocal(transformed, owUp);' : ''}
   }
 `,
@@ -405,12 +548,17 @@ function propMaterial({ col, nrm, cut = null }, range, plant) {
         .replace('#include <common>', '#include <common>\nuniform float uCutGrow;')
         .replace('#include <map_fragment>', `#include <map_fragment>${CUT_GLSL}`);
     }
+    if (LOOK2) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec2 vOwSite;${plant ? '' : '\nvarying float vOwTop;'}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n  owNoCanopy = vOwSite.x;${plant ? '' : BURNT_GLSL}`);
+    }
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
   if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
   else if (COVER) mat.normalScale.setScalar(COVER.rock.normal);
-  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' + (CLEAR_LIGHT ? '-root' : '') + (cut ? '-cut' : '') : 'ow-prop-solid');
+  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' + (CLEAR_LIGHT ? '-root' : '') + (cut ? '-cut' : '') : 'ow-prop-solid') + (LOOK2 ? '-look2' : '');
   return mat;
 }
 
@@ -496,13 +644,19 @@ function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5, 
 
 class Layer {
   /** `colors`: tinted per instance. Tinted layers are the plants, which are also ranked (see SHRINK_PARS). */
-  constructor(geometry, material, cap, { castShadow = false, colors = true, tiles = false } = {}) {
+  constructor(geometry, material, cap, { castShadow = false, colors = true, tiles = false, site = false } = {}) {
     this.mesh = new THREE.InstancedMesh(geometry, material, cap);
     this.tile = null; // an atlas card's tile per instance (aTile)
     if (tiles) {
       this.tile = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
       this.tile.setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute('aTile', this.tile);
+    }
+    this.site = null; // LOOK2: how open and how burnt it is where an instance stands (aSite, SITE_VERTEX), its cell's
+    if (site && LOOK2) {
+      this.site = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2);
+      this.site.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('aSite', this.site);
     }
     this.ranked = colors;
     if (colors) {
@@ -571,6 +725,7 @@ class Layer {
       if (part.tiles) this.tile.array.set(all ? part.tiles : part.tiles.subarray(0, room), this.n);
       else this.tile.array.fill(0, this.n, this.n + room);
     }
+    if (this.site) for (let k = this.n; k < this.n + room; k++) this.site.setXY(k, part.open, part.burn);
     this.n += room;
   }
   /** Upload what was pushed (only the used part of each buffer). */
@@ -578,7 +733,7 @@ class Layer {
     const mesh = this.mesh;
     mesh.count = this.nVisible;
     mesh.visible = this.n > 0;
-    for (const a of [mesh.instanceMatrix, mesh.instanceColor, this.rank, this.tile]) {
+    for (const a of [mesh.instanceMatrix, mesh.instanceColor, this.rank, this.tile, this.site]) {
       if (!a || !this.n) continue;
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.n * a.itemSize);
@@ -656,6 +811,8 @@ const PROP_KINDS = {
 const ALBEDO_LIFT = { dead_tree_trunk: 1.9, ...(LOOK2 ? { grass_medium_01: 1.8 } : {}) };
 // LOOK2: how much deeper a scattered rock is bedded, as a share of its height (on top of the 0.08 of its width it always was).
 const ROCK_BED = 0.22;
+// LOOK2: spots tried a cell by the water for a bunch of stones or a sedge on its edge (_shoreline).
+const SHORE_TRIES = 12;
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
 // The mushroom trip's field (tripplan.js, mushrooms.js): how far its mushrooms are drawn (a multiple of the cover range,
@@ -762,16 +919,16 @@ export class GroundCover {
     textures.grassCard.colorSpace = THREE.SRGBColorSpace;
     textures.grassCard.anisotropy = 2;
     if (KIT === 'pixar') this._addLayer('grass', new Layer(grassGeometry(), toonCoverMaterial('card', range, 0.5), Math.round(26000 * d)), range.value); // the Pixar style: tufts of blades
-    else this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
+    else this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d), { site: true }), range.value);
     // the flower cards draw from an atlas: tile 0, the whole procedural daisy texture, until the Valley
     // meadow plants arrive (addMeadowCards; meadowcards.js), then a baked plant per instance
     this.tiles = { value: Array.from({ length: MAX_TILES }, () => new THREE.Vector4(0, 0, 1, 1)) };
     this.meadow = null; // { kinds, tiles } once the Valley cards are in
     // (5600 a frame at full density: 5000 until a mushroom field's flowers, tripFlowers, filled 90% of it at Ultra)
     if (KIT === 'pixar') this._addLayer('flowers', new Layer(toonFlowerGeometry(), toonCoverMaterial('card', range, 0.35, true), Math.round(5600 * d)), range.value);
-    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5600 * d), { tiles: true }), range.value);
+    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5600 * d), { tiles: true, site: true }), range.value);
     const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
-    this._addLayer('roots0', new Layer(rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
+    this._addLayer('roots0', new Layer(LOOK2 && textures.bark?.map ? rootGeometry2() : rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
   }
 
   /**
@@ -854,7 +1011,7 @@ export class GroundCover {
           built.set(key, mat);
         }
         const cap = Math.round((spec.cap * (spec.plant ? this.q.coverDensity : 1)) / spec.meshes.length) + 8;
-        this._addLayer(`${kind}${i}`, new Layer(m.geometry, built.get(key), cap, { castShadow: !!spec.shadow, colors: !!spec.plant }), reach);
+        this._addLayer(`${kind}${i}`, new Layer(m.geometry, built.get(key), cap, { castShadow: !!spec.shadow, colors: !!spec.plant, site: true }), reach);
       });
       this.variants[kind] = spec.meshes.length;
     }
@@ -998,7 +1155,8 @@ export class GroundCover {
       if (LOOK2) {
         // the colour of the ground it stands on (terrain.js meadowTone), give or take a blade; the same two draws
         const k = clamp(meadowTone(v.x, v.z) + (dry - 0.5) * 0.5, 0, 1);
-        return col.setRGB(0.35 + k * 0.25, 0.5 + k * 0.1, 0.09 + k * 0.07).multiplyScalar(0.92 + rng() * 0.34);
+        const g = smoothstep(GROUND2.wood[1], GROUND2.wood[2], open); // (mossy under trees, as the ground there)
+        return col.setRGB(0.3 + g * (0.06 + k * 0.3), 0.42 + k * 0.15 * g, 0.09 + g * (0.04 + k * 0.09)).multiplyScalar(0.92 + rng() * 0.34);
       }
       return col.setRGB(0.3 + dry * 0.3, 0.46 + dry * 0.16, 0.1 + dry * 0.07).multiplyScalar(0.85 + rng() * 0.5);
     };
@@ -1416,9 +1574,68 @@ export class GroundCover {
       }
     }
 
+    if (LOOK2 && V.rock && !trip && !field) this._shoreline(x0, z0, clear, v, q, e, s, put, () => { thinned = false; grow = growH = 1; }, col);
+
     const cell = { solids: new Float32Array(solids), tops: new Float32Array(tops), cy: groundHeight(x0 + CELL / 2, z0 + CELL / 2), mush: mush.length ? new Float32Array(mush) : null };
-    for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), tiles: p.tiles && new Float32Array(p.tiles), n: p.mats.length / 16 };
+    for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), tiles: p.tiles && new Float32Array(p.tiles), n: p.mats.length / 16, open: smoothstep(0.5, 0.85, open), burn: LOOK2 ? burnAt(x0 + CELL / 2, z0 + CELL / 2) : 0 };
     return cell;
+  }
+
+  /**
+   * LOOK2: stones and sedge along a waterline (docs/features/clear-light.md "Banks"): the water meets the bank in one long clean cut. Its own
+   * stream of numbers (nothing else moves); no stone over 0.5 m stands on the dry side, where a bigger one would have to be solid.
+   */
+  _shoreline(x0, z0, clear, v, q, e, s, put, whole, col) {
+    if (Math.abs(waterAt(x0 + CELL / 2, z0 + CELL / 2)) > CELL * 0.75 + 3) return;
+    const rng = makeRng(hash2i(Math.floor(x0 / CELL), Math.floor(z0 / CELL), 6421));
+    const D = 0.5;
+    for (let i = 0; i < SHORE_TRIES; i++) {
+      // a random spot by the water, slid onto its edge
+      let x = x0 + rng() * CELL;
+      let z = z0 + rng() * CELL;
+      const kind = rng();
+      const bunch = 1 + Math.floor(rng() * rng() * 5);
+      const sd = waterAt(x, z);
+      if (Math.abs(sd) > 3) continue;
+      const gx = (waterAt(x + D, z) - sd) / D;
+      const gz = (waterAt(x, z + D) - sd) / D;
+      const g = Math.hypot(gx, gz);
+      if (!(g > 0.3)) continue;
+      x -= (gx / g) * sd;
+      z -= (gz / g) * sd;
+      if (kind > 0.8) {
+        // a clump of sedge on the lip
+        const o = 0.3 + rng() * 0.5;
+        const sc = 1.3 + rng() * 1.2;
+        const yaw = rng() * 6.283;
+        const pick = Math.floor(rng() * this.variants.grass3d);
+        const b = 0.85 + rng() * 0.3;
+        x += (gx / g) * o;
+        z += (gz / g) * o;
+        if (Math.abs(waterAt(x, z) - o) > 0.35 || dirtDistance(x, z, nearestTrail(x, z, _nt) || _nt) < TRAIL_HALF_WIDTH + 0.7) continue;
+        whole();
+        v.set(x, groundHeight(x, z) - 0.02, z);
+        q.setFromAxisAngle(UP, yaw);
+        s.set(sc, sc * 1.1, sc);
+        put(`grass3d${pick}`, col.setRGB(0.5 * b, 0.62 * b, 0.24 * b));
+        continue;
+      }
+      for (let j = 0; j < bunch; j++) {
+        const along = (rng() - 0.5) * (0.5 + bunch * 0.45);
+        const out = (rng() - 0.62) * 1.1; // (+ up the bank, - into the water)
+        const size = (0.16 + rng() * rng() * 0.75) * (out > 0 ? 0.62 : 1);
+        const k = Math.floor(rng() * this.variants.rock);
+        const [ya, yb, yc] = [rng(), rng(), rng()];
+        const px = x + (gx * out - gz * along) / g;
+        const pz = z + (gz * out + gx * along) / g;
+        if (dirtDistance(px, pz, nearestTrail(px, pz, _nt) || _nt) < TRAIL_HALF_WIDTH + 0.5 + size || skillDistance(px, pz) < 0.4 || landmarkDistance(px, pz) < 0.5 || cabinDistance(px, pz) < 1) continue;
+        const sc = size / this.rockSpan[k];
+        v.set(px, groundHeight(px, pz) - this.rockSize[k][1] * sc * 0.3, pz);
+        q.setFromEuler(e.set((ya - 0.5) * 0.5, yb * 6.283, (yc - 0.5) * 0.5));
+        s.set(sc, sc * 0.85, sc);
+        put(`rock${k}`);
+      }
+    }
   }
 
   /** The cap tops (x, y, z triples) in the cells within SPORE_CELLS of (cx, cz), nearest cells first; `done` false while some are still to be made. */
