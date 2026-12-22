@@ -48,12 +48,12 @@ import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialise
 import { Stoke, Odometer, SWITCH_MULT, SIDE_TRAIL_MULT as SIDE_MULT, distText, pointsText, readFrame, newFrame } from './stoke.js';
 import { findAt, findsOn, hintFor } from './world/finds.js';
 import { FindMeshes } from './world/findmeshes.js';
-import { skillLocal } from './world/skillplan.js';
+import { skillLocal, trailSkills } from './world/skillplan.js';
 import { Workshop, restAngle } from './workshop.js';
 import { musicTarget } from './menumusic.js';
 import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin, rehydrateSkin, skinClosed } from './rider/skin.js';
-import { memwins, memwinsOn } from './memwins.js';
+import { drawUnseen, memwins, memwinsOn, packRide, unpackRide } from './memwins.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
 import { boardRest } from './rider/stepoff.js';
@@ -80,7 +80,7 @@ import { Rescue } from './world/rescue.js';
 import { RideOver } from './rideover.js';
 import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
-import { formatStart, nextOccurrence, parseStart, randomStart, startFor, startList, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
+import { featureAt, formatStart, nextOccurrence, parseStart, randomStart, startFor, startList, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, parseFriends, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 import { BEATS, HELP, TUT, PLAY, playgroundAt, playgroundSpot, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
 
@@ -211,6 +211,7 @@ const DEFAULT_RIDER = 'rootbeer';
 const RIDER_KEY = 'tf-rider-pick';
 const FRIENDS_KEY = 'tf-friends';
 const START_KEY = 'tf-start'; // (sessionStorage only, across a reload: a checkpoint is never the default next visit)
+const RESUME_KEY = 'tf-resume'; // (sessionStorage, read once) the ride a lost WebGPU device cut off (memwins.js packRide)
 const RODE_KEY = 'tf-rode'; // set once a ride has started: the title screen then opens on its last step
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
 if (KIT === 'pixar') BUILT_IN.clear(); // (the Pixar style: the mannequin is a character built like the others)
@@ -219,7 +220,8 @@ const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt
 
 async function boot() {
   const canvas = document.getElementById('view');
-  const gpu = await openGpu(canvas, params, quality); // the WebGPU renderer (docs/features/webgpu-port.md); null with ?backend=classic: the WebGL one, below
+  let gpuLost = (plan) => plan === 'stop' && hud.loadFailed('the device keeps resetting the graphics'); // (while loading; a ride's own is set once there is one)
+  const gpu = await openGpu(canvas, params, quality, (plan) => gpuLost(plan)); // the WebGPU renderer (docs/features/webgpu-port.md); null with ?backend=classic: the WebGL one, below
   // Shader patches must be installed before any material compiles.
   if (!gpu) installShaderPatches(quality, { headlight: HEADLIGHT });
 
@@ -393,7 +395,16 @@ async function boot() {
   const tripGo = params.has('tripgo') && !TUTORIAL ? trailTrips(0, 1e6)[0] : null;
   if (tripGo) startS = Math.max(0, tripGo.g + (params.get('tripgo') === '' ? -100 : +params.get('tripgo') || 0));
   if (TUTORIAL) startPick = { kind: 'start', n: 0 };
-  if (startPick.kind !== 'start' && !params.get('z') && !tripGo) {
+  // The ride a lost WebGPU device cut off (gpuLost, below): from where it was, whatever the address says
+  let resume = null;
+  try {
+    resume = TUTORIAL ? null : unpackRide(sessionStorage.getItem(RESUME_KEY), Date.now());
+    sessionStorage.removeItem(RESUME_KEY);
+  } catch {
+    /* storage may be unavailable */
+  }
+  if (resume) startS = resume.s;
+  else if (startPick.kind !== 'start' && !params.get('z') && !tripGo) {
     // (Random: this ride's spot is drawn now, the next ride's when it is reset: freshRide; `spot` is the draw)
     const st = startPick.kind === 'random' ? randomStart(Math.random, homeS) : startFor(startPick.kind, startPick.n, homeS);
     if (st) startS = st.s;
@@ -1307,8 +1318,34 @@ async function boot() {
     hud.race(false);
   }
 
+  // A lost WebGPU device (src/gpu/index.js): the page loads again; the ride is kept for it, and its last step says so
+  let gpuDead = false; // (lost again and again: nothing is drawn, and the page is not loaded again by itself)
+  gpuLost = (plan) => {
+    if (state === 'riding') pause();
+    if (plan === 'stop') gpuDead = true;
+    hud.showMenu(true, gpuDead ? 'This device keeps resetting the graphics. A lower detail may help. Tap Resume to load the page again.' : 'The device reset the graphics: loading again\u2026');
+    if (TUTORIAL || section || !(sim.distance > 0)) return;
+    saveStoke();
+    try {
+      sessionStorage.setItem(RESUME_KEY, packRide({ s: trailS(), distance: sim.distance, battery: sim.battery, health: health.value, time: rideTime, points: stoke.points }, Date.now()));
+      sessionStorage.setItem('tf-launched', '1'); // (not the launch page)
+    } catch {
+      /* storage may be unavailable: from the start, then */
+    }
+  };
+  /** start(): the fresh ride it just began is the one that was cut off. (Its metres so far are saved already: saveStoke.) */
+  function takeUpRide() {
+    sim.distance = resume.distance || 0;
+    sim.battery = resume.battery ?? 1;
+    health.value = resume.health ?? health.value;
+    rideTime = resume.time || 0;
+    stoke.points = resume.points || 0;
+    resume = null;
+  }
+
   /** Start riding from the menu, or resume from pause. */
   function start() {
+    if (gpuDead) return location.reload(); // (gpuLost kept the ride)
     // (not inside a respawn's or a fresh ride's fade: a Resume tap or P there would flip the state mid-teleport)
     if (respawning || state === 'riding' || state === 'workshop' || state === 'over' || picks.pending > 0) return;
     if (state === 'menu') {
@@ -1323,6 +1360,7 @@ async function boot() {
       health.reset();
       lowPending = false;
       rideTime = 0;
+      if (resume) takeUpRide();
       segments.reset(trailS(), sim.distance); // (a segment the board stands in is not timed this time)
       segToast = null;
       if (controls === 'redwood') hud.toast('Redwood (Easy): top speed 25 mph, no nosedive', 3200);
@@ -1364,6 +1402,7 @@ async function boot() {
     hud.showMenu(true, TUTORIAL || section ? 'Paused — tap Resume (or press P) to continue.' : 'Paused · ' + stokeLine()); // (this ride's points and distance, the lifetime odometer: stoke.js)
     sound.setPaused(true);
     if (workshopPrebuild === 'held') prebuildWorkshop();
+    warmWorld();
   }
   document.getElementById('start').addEventListener('click', start);
 
@@ -1590,9 +1629,85 @@ async function boot() {
     };
     later(step);
   }
-  Promise.all([propsDone, cardsDone, voicesDone, timberDone])
-    .catch(() => {})
-    .then(() => prebuildWorkshop());
+  const extrasDone = Promise.all([propsDone, cardsDone, voicesDone, timberDone]).catch(() => {});
+  extrasDone.then(() => prebuildWorkshop());
+  // The new renderer builds a material's shader in the frame that first draws it (about twice the JavaScript WebGLRenderer
+  // takes). What the title screen's view does not show is drawn once behind it, a step in each idle moment (memwins.js
+  // drawUnseen): the plants that came late, a mushroom field's ground, then the first of each thing along the trail, built
+  // where it stands and let go again. Never while riding: a pause picks it up again.
+  const warm = { on: !!gpu && !TUTORIAL && !params.has('nowarm'), left: null, busy: false };
+  // one empty triangle with a ground tile's attributes ({ name: size }) makes the same pipeline as a real tile, without building the land there
+  const TRIP_TILE = { position: 3, normal: 3, aLand: 4, aBerm: 4, aTrip: 1 }; // (terrain.js buildTileGeometry)
+  function emptyGround(material, attributes) {
+    const geo = new THREE.BufferGeometry();
+    for (const [name, n] of Object.entries(attributes)) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+    const tile = new THREE.Mesh(geo, material);
+    tile.receiveShadow = true;
+    return tile;
+  }
+  function* warmSteps() {
+    const seen = (groups) => drawUnseen(renderer, scene, camera, groups, post ? post.sceneRT : null);
+    yield seen([cover.group, forest.group]);
+    yield seen(findMeshes.slots.map((slot) => slot.g)); // (hidden until a find is near)
+    for (const [material, attributes] of [[terrain.tripMaterial, TRIP_TILE], [ruts.material, { position: 3, color: 3, aLand: 4, aBerm: 4, normal: 3 }]]) {
+      if (!material) continue;
+      const tile = emptyGround(material, attributes); // (the ruts': ruts.js buildStrip)
+      const done = seen([tile]);
+      tile.geometry.dispose();
+      yield done;
+    }
+    // [what draws it, the place it is first met, what else it draws there]. The place is looked for a step, built and drawn a step
+    // (in one go: a module lets go of what is far from the camera at its next update)
+    const cam = camera.clone();
+    const met = [
+      [structures, 'mountain'],
+      [landmarks, 'landmark'],
+      [landmarks, 'landmark', 2], // (a mast: its stays are lines, its lights points)
+      [landmarks, 'landmark', 3], // (a power line)
+      [water, 'ford'],
+      [skills, 'skill'],
+      [greatLakes, 'lake', 0, [shared.uTime.value, sim]],
+      [destinations, 'dest'],
+    ];
+    for (const [m, kind, n = 0, args = []] of met) {
+      // (the skills are picked one place after another, each slow the first time: a place a step)
+      if (kind === 'skill') for (let k = 0; !trailSkills(0, k * PLACE_PERIOD).length && k < 20; k++) yield;
+      const s = featureAt(kind, n);
+      yield;
+      if (s == null) continue;
+      cam.position.set(trailX(s), 0, s);
+      m.update(cam, ...args);
+      while (m === destinations && m.job) m.update(cam); // (it builds in steps; to the end here: the frame's own update would drop it as far off)
+      const done = seen([m.group]);
+      m.update(camera, ...args);
+      yield done;
+    }
+  }
+  function warmWorld() {
+    if (!warm.on || warm.busy) return;
+    warm.busy = true;
+    warm.left ||= warmSteps();
+    const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1000 }) : setTimeout(f, 200));
+    const step = () => {
+      if (state !== 'menu' && state !== 'paused') return void (warm.busy = false); // (riding: pause() asks again)
+      try {
+        const t0 = performance.now();
+        let r = warm.left.next();
+        while (!r.done && !r.value && performance.now() - t0 < 4) r = warm.left.next(); // (nothing drawn: on to the next)
+        if (r.done) warm.on = warm.busy = false;
+        else Promise.resolve(r.value).then(() => later(step), failed);
+      } catch (e) {
+        failed(e);
+      }
+    };
+    // (whatever is left is built when it is first seen, as without this)
+    const failed = (e) => {
+      warm.on = warm.busy = false;
+      console.warn('warm-up stopped:', e);
+    };
+    later(step);
+  }
+  extrasDone.then(warmWorld);
   // The Times screen (times.js): the segments' best and last times, over the title screen (or the pause screen)
   const timesPanel = new TimesPanel(() => closeTimes());
   let timesOpen = false;
@@ -2009,6 +2124,7 @@ async function boot() {
       return;
     }
     startPick = pick;
+    resume = null; // (somewhere else picked: a fresh ride)
     refreshMenu();
     respawning = true;
     hud.fade(true);
@@ -2420,14 +2536,16 @@ async function boot() {
   /** Compile `objects` (and every caster's depth material among them) as they will be drawn: a promise, or done now if `sync`. */
   function warmPrograms(objects, sync) {
     if (gpu) {
-      if (sync) return Promise.resolve(); // (compile is compileAsync on this renderer: the frame that shows them, behind the loading screen or the fade, builds them)
-      // compileAsync reads the target, the lights and the fog itself, but looks only at what is visible when it is called;
-      // the shadow pass takes its nodes from the material seen: no depth material to swap in
-      const shut = objects.filter((o) => !o.visible);
-      for (const o of shut) o.visible = true;
-      const jobs = objects.map((o) => renderer.compileAsync(o, camera, scene));
-      for (const o of shut) o.visible = false;
-      return Promise.all(jobs);
+      // (memwins.js drawUnseen: both passes, into the target the game draws into; three's compileAsync leaves the shadow pass out
+      // and what the camera does not see. Riding, a thing a frame: turning its material into a shader is JavaScript)
+      const seen = (list) => drawUnseen(renderer, scene, camera, list, post ? post.sceneRT : null);
+      if (sync) return seen(objects);
+      return (async () => {
+        for (const o of objects.flatMap((g) => (g.children.length ? g.children : [g]))) {
+          await new Promise((next) => requestAnimationFrame(next));
+          await seen([o]);
+        }
+      })();
     }
     const prev = renderer.getRenderTarget();
     const jobs = [];
@@ -2462,7 +2580,7 @@ async function boot() {
     const list = [forest.altGroup, ...(cover.twins ? cover.buildTripTwins() : []), ...cover.tripMeshes()];
     if (env.tripSkyMesh) list.push(env.tripSkyMesh);
     // the field's coloured ground (terrain.js tripTerrainVariant): its program warmed with the rest, not on the frame its first tile shows
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), terrain.tripMaterial);
+    const ground = gpu ? emptyGround(terrain.tripMaterial, TRIP_TILE) : new THREE.Mesh(new THREE.PlaneGeometry(1, 1), terrain.tripMaterial);
     ground.receiveShadow = true;
     list.push(ground);
     return { list, done: () => ground.geometry.dispose() };
@@ -2611,6 +2729,7 @@ async function boot() {
   const blurScale = params.has('speedblur') ? Math.max(0, +params.get('speedblur') || 0) : 1;
   const blurDbg = { force: null }; // test hook (__tf.blurDbg.force = 0.5): skips the follow
   function render(dt) {
+    if (gpu) renderer.updateFrame(dt); // (three draws a shadow map once a frame, and only its own animation loop ends one: two draws in one task, as the tools do, shared the first one's shadows)
     const target = state === 'riding' && !sim.crashed && !rider.fall.active && !respawning ? Math.min(1, speedBlurTarget(sim.v) * blurScale) : 0;
     const blur = blurDbg.force ?? blurFollow.update(target, dt);
     if (post) post.render(dt, clamp((Math.abs(sim.v) - 5) / 6, 0, 1), blur);
@@ -2975,7 +3094,7 @@ async function boot() {
     frames++;
     if (frames === 2) {
       hud.doneLoading();
-      hud.showMenu(state === 'menu');
+      hud.showMenu(state === 'menu', resume ? 'The device reset the graphics. Tap Let\'s ride to go on from where you were.' : undefined);
     }
     const done = maxFrames && frames >= maxFrames;
     if (!maxFrames || done) window.__ready = true;
@@ -3229,6 +3348,7 @@ async function boot() {
   // the pop-in meter (tools/popmeter.cjs) runs present()'s steps one at a time and draws between them
   Object.assign(window.__tf, { env, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
+  window.__tf.warm = { steps: () => (warm.left ||= warmSteps()), get done() { return !warm.on; }, now() { const left = [...(warm.left || warmSteps())]; warm.on = false; return Promise.all(left); } }; // (the new renderer's warm-up: all that is left of it, at once)
   window.__tf.riders = { built, picks, files: riderFiles }; // rider loading (riderload.js): built characters per body, current picks, fetched files
   // memory wins (memwins.js): .state (on, bytes freed so far, lost / restores), .gl (down, restoring), .restore(phase) as the
   // context events call it, .regrowCheck() grows the trees again and throws unless every array still held is equal

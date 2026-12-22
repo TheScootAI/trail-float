@@ -20,8 +20,16 @@ import * as particles from './particles.js';
 import * as rider from './rider.js';
 import * as post from './post.js';
 import { shadowPlan } from '../world/env.js';
+import { installDevice, lostPlan } from '../memwins.js';
 
-const RELOADED = 'tf-gpu-lost'; // sessionStorage: when the page last loaded again for a lost device
+const LOST = 'tf-gpu-lost'; // sessionStorage: the last lost device, { at, n } (memwins.js lostPlan)
+const lastLost = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(LOST));
+  } catch {
+    return null;
+  }
+};
 
 /** The ported pieces, by the name the world modules ask for (`if (kit.on) return kit.<name>(...)`). */
 const ported = {
@@ -36,9 +44,13 @@ const ported = {
   },
 };
 
-/** The WebGPU renderer, ready to draw, with the kit switched on; null for the classic one. */
-export async function openGpu(canvas, params, quality) {
-  const want = params.get('backend');
+/**
+ * The WebGPU renderer, ready to draw, with the kit switched on; null for the classic one. `onLost(plan)`: its device is gone and
+ * nothing is drawn any more; plan 'again' or 'fallback': the page is loaded again when it returns, 'stop': it is not.
+ */
+export async function openGpu(canvas, params, quality, onLost = () => {}) {
+  const before = lastLost();
+  const want = params.get('backend') || (before && before.next && lostPlan(before, Date.now()).n > 1 ? before.next : null); // (lost twice in a minute: WebGL 2 this time)
   if (want === 'classic') return null;
   // (antialias off, as the classic renderer: post.js draws the ride into its own multisampled target; on the canvas it would cost memory)
   const renderer = new WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, forceWebGL: want === 'fallback' });
@@ -49,17 +61,22 @@ export async function openGpu(canvas, params, quality) {
 
   // what the game asks of a WebGLRenderer and this one spells otherwise
   renderer.capabilities = { getMaxAnisotropy: () => renderer.getMaxAnisotropy() };
-  // a lost device (or context, on the fallback): start the page again, but never in a loop
+  installDevice(renderer);
+  // a lost device (or context, on the fallback): three stops drawing, the page starts again (never in a loop: memwins.js lostPlan)
+  const stop = renderer.onDeviceLost;
   renderer.onDeviceLost = (info) => {
-    console.error('graphics device lost:', info.message || info.reason || info);
+    stop.call(renderer, info);
+    const { n, do: plan } = lostPlan(lastLost(), Date.now());
+    let kept = false;
     try {
-      const last = +sessionStorage.getItem(RELOADED) || 0;
-      if (Date.now() - last < 60000) return;
-      sessionStorage.setItem(RELOADED, String(Date.now()));
+      sessionStorage.setItem(LOST, JSON.stringify({ at: Date.now(), n, next: plan === 'fallback' ? 'fallback' : null }));
+      kept = true;
     } catch {
-      return; // (no storage to count in: stay down rather than loop)
+      /* no storage to count in: stay down rather than loop */
     }
-    location.reload();
+    const go = kept ? plan : 'stop';
+    onLost(go);
+    if (go !== 'stop') location.reload();
   };
   return renderer;
 }
