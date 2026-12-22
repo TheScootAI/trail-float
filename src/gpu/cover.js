@@ -1,10 +1,12 @@
-// The ground cover's materials (src/world/groundcover.js), in TSL. Done: the grass and flower cards. A function that returns
-// null has not been ported: the game falls back to the material beside the call, which three converts without its patches.
-import { DoubleSide } from 'three';
-import { vec3, vec4, float, mix, int, uv, texture, attribute, varying, uniformArray } from 'three/tsl';
-import { perMaterial } from './atmosphere.js';
+// The ground cover's materials (src/world/groundcover.js), in TSL: grass and flower cards, scanned props, roots, lupines. A
+// function that returns null: the game uses the material beside the call, which three converts without its patches.
+import { DoubleSide, NormalRGPacking } from 'three';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { vec3, vec4, float, mix, int, uv, texture, attribute, varying, uniformArray, normalMap, materialReference, positionGeometry, positionWorld, normalWorld, normalWorldGeometry } from 'three/tsl';
+import { perMaterial, ownMap } from './atmosphere.js';
 import { LeafMaterial, place, origin, owShrink, owGroundWind, owPushLocal } from './foliage.js';
 import { CLEAR_LIGHT } from '../styles.js';
+import { TIME } from '../timeofday.js';
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. `tiles`: an atlas ({ value: [Vector4] }), aTile picks. */
 export function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
@@ -35,9 +37,68 @@ export function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   mat.colorNode = vec4(out, photo.a);
   return mat;
 }
+
+// --- props, roots, lupines ---------------------------------------------------------------------------------------------------
+const reach = perMaterial('uRange', 'float');
+const shrunk = (ranked) => (p) => p.mul(owShrink(reach, ranked));
+const unshrunk = (p) => p; // the shadow pass: WebGLRenderer's plain depth material never shrank a rock (and the camera there is the sun's)
+/** How far up a plant this vertex is, 0 at the soil .. 1 from a third of a metre: how free it is in the wind and under the board. */
+const free = positionGeometry.y.mul(3).clamp(0, 1);
+const plantShape = (sway) => (p0) => {
+  const p = shrunk(true)(p0).toVar();
+  const w = owGroundWind(origin, free.mul(free).mul(sway));
+  p.addAssign(vec3(w.x, 0, w.y));
+  p.addAssign(owPushLocal(p, free));
+  return p;
+};
+/** A scan's normals: x and y in red and green (z rebuilt), its roughness in the blue. */
+const packedNormal = () => {
+  const n = normalMap(ownMap('normalMap'));
+  n.unpackNormalMode = NormalRGPacking;
+  return n;
+};
+/** The shadow map is looked up a bias along the surface's own normal, as WebGLRenderer does; three's node goes along the normal map's. */
+const smoothBias = () => positionWorld.add(normalWorldGeometry.sub(normalWorld).mul(TIME.shadowNormalBias));
+
 /** The roots across the tread, in the oaks' bark; shrinks at the end of its range (not ranked). */
-export const rootMaterial = (bark, range) => null;
-/** A scanned prop: `plant` ferns and grass (sway, leaf light, ranked, darker at the root), else rocks, logs, stumps. Roughness is in the normal map's blue. */
-export const propMaterial = ({ col, nrm }, range, plant) => null;
-/** Vertex-coloured plants (toonCoverMaterial 'plant'): Clear Light's lupines. */
-export const coverMaterial = (kind, range, sway) => null;
+export function rootMaterial(bark, uRange) {
+  const mat = new MeshStandardNodeMaterial({ map: bark?.map || null, normalMap: bark?.normalMap || null, roughnessMap: bark?.roughnessMap || null, roughness: 1, metalness: 0, vertexColors: true, color: bark?.map ? 0xffffff : 0x6b5a45 });
+  mat.name = 'ow-root';
+  mat.ow = { uRange };
+  mat.receivedShadowPositionNode = smoothBias();
+  return place(mat, shrunk(false), unshrunk);
+}
+
+/**
+ * A scanned prop: `plant` ferns and grass (sway, leaf light, ranked, darker at the root), else rocks, logs, stumps.
+ * The caller sets `color` afterwards (ALBEDO_LIFT): everything that differs between props is read from the drawn material.
+ */
+export function propMaterial({ col, nrm }, uRange, plant) {
+  const maps = { map: col, normalMap: nrm };
+  const mat = plant ? new LeafMaterial({ ...maps, side: DoubleSide }) : new MeshStandardNodeMaterial({ ...maps, roughness: 1, metalness: 0 });
+  mat.name = plant ? 'ow-prop-plant' : 'ow-prop-solid';
+  mat.ow = { uRange };
+  mat.normalNode = packedNormal(); // (a plant's too: with a normal map the GLSL's fronds do turn their normals on back faces)
+  mat.receivedShadowPositionNode = smoothBias();
+  let photo = ownMap().rgb.mul(materialReference('color', 'color'));
+  if (plant) {
+    place(mat, plantShape(0.5));
+    // Clear Light: darker where the fronds crowd at the root, so it sits in the ground
+    if (CLEAR_LIGHT) photo = photo.mul(mix(0.58, 1, varying(positionGeometry.y).smoothstep(0, 0.3)));
+  } else {
+    place(mat, shrunk(false), unshrunk);
+    mat.roughnessNode = ownMap('normalMap').b;
+  }
+  mat.colorNode = vec4(photo, 1);
+  mat.customProgramCacheKey = () => mat.name;
+  return mat;
+}
+
+/** Vertex-coloured plants (toonCoverMaterial 'plant'): Clear Light's lupines. Its other kinds are other styles': not ported. */
+export function coverMaterial(kind, uRange, sway) {
+  if (kind !== 'plant') return null;
+  const mat = new LeafMaterial({ vertexColors: true, side: DoubleSide });
+  mat.name = 'ow-cover-plant';
+  mat.ow = { uRange };
+  return place(mat, plantShape(sway));
+}
