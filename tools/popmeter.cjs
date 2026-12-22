@@ -165,6 +165,8 @@ async function main() {
       step(dt, speed) {
         t.run(dt, { speed, render: false });
         const out = { z: t.sim.z, x: t.sim.x, v: t.sim.v, d: {} };
+        // (twice on the new renderer: its first draw after a move has 4,000 px of leaves that the next, of the same state, has not)
+        if (!t.renderer.isWebGLRenderer) grab();
         let img = grab(); // everything as it was, from where the camera is now
         const keep = { before: null, after: null, stage: null, n: -1 };
         // the game calls each update once a frame: a step of dt is round(dt * 60) of them (streaming

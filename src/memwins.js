@@ -72,7 +72,7 @@ export function callUploads(renderer) {
     update.call(this, attribute, type);
     if (!first || !attribute.array) return;
     const Kind = attribute.array.constructor; // (after the upload: three may have widened it)
-    attribute.onUploadCallback();
+    attribute.onUploadCallback?.(); // (an interleaved one has none)
     if (!attribute.array) attribute.array = new Kind(0);
   };
 }
@@ -134,7 +134,7 @@ export function installDevice(renderer) {
 
 /**
  * Build the shaders and pipelines of things not seen yet, both passes, so that nothing is built in the frame they come into
- * view: draw `groups` (Object3Ds; one with no parent stands in `scene` for this draw only) once into `target`, the one the game draws its scene into, whose picture
+ * view: draw `groups` (Object3Ds; one not in `scene` yet, or part of such a one, stands in it for this draw only) once into `target`, the one the game draws its scene into, whose picture
  * the next frame covers. three's compileAsync leaves the shadow pass out and skips what the camera does not see.
  * The rest of the scene stays out by a layer of its own: only the groups and the lights are on it. Counts of 0 are fine (a
  * layer of plants with none about: its pipeline is made, nothing is drawn). The node materials are turned into shaders here
@@ -149,7 +149,8 @@ export function drawUnseen(renderer, scene, camera, groups, target) {
   const lights = [];
   scene.traverse((o) => o.isLight && (lights.push([o, o.layers.mask]), o.layers.enable(WARM_LAYER)));
   const things = [];
-  const guests = groups.filter((g) => !g.parent);
+  const top = (o) => (o.parent ? top(o.parent) : o);
+  const guests = [...new Set(groups.map(top))].filter((o) => o !== scene);
   for (const g of guests) scene.add(g);
   for (const g of groups) {
     for (let p = g; p; p = p.parent) if (!p.visible) things.push([p, p.layers.mask, false, p.frustumCulled]), (p.visible = true);

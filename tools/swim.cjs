@@ -117,6 +117,7 @@ const f = (p) => `${p[0].toFixed(2).padStart(6)} /${p[1].toFixed(2).padStart(6)}
           const d = cam.getWorldDirection(new cam.position.constructor());
           const from = [p.x + d.x * step, p.y + d.y * step, p.z + d.z * step];
           t.view(from, [from[0] + d.x, from[1] + d.y, from[2] + d.z]);
+          if (!t.renderer.isWebGLRenderer) grab(); // (its first draw after a move is not yet the second: popmeter.cjs)
           out.step = grab();
           return out;
         },

@@ -266,6 +266,10 @@ test('drawUnseen: only the groups and the lights are drawn, the pipelines asked 
   await drawUnseen(renderer, scene, camera, [guest], 'the game\'s');
   assert.deepEqual(drawn, [light, guest], 'not in the scene yet: in it for the draw');
   assert.equal(guest.parent, null);
+  const kit = new THREE.Group().add(new THREE.Mesh(), new THREE.Mesh());
+  await drawUnseen(renderer, scene, camera, [kit.children[1]], 'the game\'s');
+  assert.deepEqual(drawn, [light, kit.children[1]], 'one part of a kit that is not in the scene');
+  assert.equal(kit.parent, null);
   renderer.fails = true;
   assert.throws(() => drawUnseen(renderer, scene, camera, [hidden], 'the game\'s'), /lost/);
   assert.equal(JSON.stringify(as()), before);

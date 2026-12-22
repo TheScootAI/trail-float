@@ -137,6 +137,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
         cats: cats.map((c) => ({ name: c.name, from: +c.from.toFixed(1), to: +c.to.toFixed(1), fogFrom: +(100 * fog(c.from)).toFixed(1), fogTo: +(100 * fog(c.to)).toFixed(1), pxFrom: +pxPerM(c.from).toFixed(1), pxTo: +pxPerM(c.to).toFixed(1) })),
         step(dt, speed) {
           t.run(dt, { speed, render: false });
+          if (!t.renderer.isWebGLRenderer) grab(); // (its first draw after a move is not yet the second: popmeter.cjs)
           const base = grab();
           const out = {};
           for (const c of cats) {
