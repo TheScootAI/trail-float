@@ -40,8 +40,8 @@ const ported = {
 export async function openGpu(canvas, params, quality) {
   const want = params.get('backend');
   if (want === 'classic') return null;
-  // (no post chain yet: the renderer's own output pass does the tone mapping, and its frame buffer the antialiasing)
-  const renderer = new WebGPURenderer({ canvas, antialias: quality.msaa > 0, powerPreference: 'high-performance', stencil: false, forceWebGL: want === 'fallback' });
+  // (antialias off, as the classic renderer: post.js draws the ride into its own multisampled target; on the canvas it would cost memory)
+  const renderer = new WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, forceWebGL: want === 'fallback' });
   await renderer.init();
   Object.assign(kit, ported, { on: true });
   kit.backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'fallback';
