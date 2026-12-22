@@ -53,7 +53,7 @@ def render(out):
     def mix(a, b, k):
         return tuple(p + (q - p) * k for p, q in zip(a, b))
 
-    root, green, tip, straw = (0.05, 0.062, 0.018), (0.115, 0.17, 0.034), (0.27, 0.315, 0.085), (0.42, 0.36, 0.17)
+    root, green, tip, straw = (0.052, 0.05, 0.024), (0.12, 0.135, 0.055), (0.27, 0.262, 0.125), (0.46, 0.365, 0.19)
     # clumps on a jittered lattice (even cover, no bald holes), each leaning its own way
     side = round(math.sqrt(CLUMPS))
     for j in range(side):
@@ -64,14 +64,14 @@ def render(out):
             hue = random.random()
             lean = random.uniform(0, 2 * math.pi)
             shade = random.uniform(0.78, 1.18)
-            body = mix(green, (0.17, 0.185, 0.045), hue * 0.8)
+            body = mix(green, (0.19, 0.17, 0.075), hue * 0.8)
             for _ in range(random.randint(*BLADES)):
                 a = random.uniform(0, 2 * math.pi)
                 yaw = a if random.random() < 0.3 else lean + random.gauss(0, 0.75)
                 r = random.uniform(0, 0.09) * size
                 length = random.uniform(0.06, 0.17) * size
                 lift = random.uniform(0.03, 0.12) * size
-                dry = random.random() < 0.07
+                dry = random.random() < 0.05 + 0.4 * hue * hue
                 k = shade * random.uniform(0.75, 1.25)
                 b2, t2 = (mix(body, straw, 0.6), straw) if dry else (body, mix(tip, body, random.uniform(0, 0.7)))
 
