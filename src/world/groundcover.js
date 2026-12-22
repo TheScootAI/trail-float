@@ -815,6 +815,7 @@ const ALBEDO_LIFT = { dead_tree_trunk: 1.9, ...(LOOK2 ? { grass_medium_01: 1.8 }
 const ROCK_BED = 0.22;
 // LOOK2: spots tried a cell by the water for a bunch of stones or a sedge on its edge (_shoreline).
 const SHORE_TRIES = 16;
+const SHORE_DEEP = 0.24; // m of water: over physics.js WADE_DEPTH (0.22), where riding in is a wipe-out
 const _wl = { level: 0 };
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
@@ -1586,7 +1587,7 @@ export class GroundCover {
 
   /**
    * LOOK2: stones and sedge along a waterline (docs/features/clear-light.md "Banks"): the water meets the bank in one long clean cut. Its own
-   * stream of numbers (nothing else moves); no stone over 0.5 m stands on the dry side, where a bigger one would have to be solid.
+   * stream of numbers (nothing else moves); no stone over 0.5 m stands where a rider can be (SHORE_DEEP), as a bigger one would have to be solid.
    */
   _shoreline(x0, z0, clear, v, q, e, s, put, whole, col) {
     if (Math.abs(waterAt(x0 + CELL / 2, z0 + CELL / 2)) > CELL * 0.75 + 3) return;
@@ -1629,14 +1630,30 @@ export class GroundCover {
         const big = 0.5 + rng() * rng() * 2;
         const k = Math.floor(rng() * this.variants.rock);
         const [ya, yb, yc] = [rng(), rng(), rng()];
-        const px = x + (gx * out - gz * along) / g;
-        const pz = z + (gz * out + gx * along) / g;
-        const size = waterAt(px, pz, _wl) > 0 ? Math.min(big * 0.6, 0.48) : big;
+        let px = x + (gx * out - gz * along) / g;
+        let pz = z + (gz * out + gx * along) / g;
+        // nothing here is solid, so a big one stands only where all of it is in water a rider has gone down in (SHORE_DEEP):
+        // slid out to there, and small if the water is not deep enough within reach
+        const deep = (bx, bz) => waterAt(bx, bz, _wl) < 0 && _wl.level - groundHeight(bx, bz) > SHORE_DEEP;
+        const drowned = (o) => {
+          const cx = px - (gx / g) * o;
+          const cz = pz - (gz / g) * o;
+          const h = big * 0.4;
+          return deep(cx + (gx / g) * h, cz + (gz / g) * h) && deep(cx, cz) && deep(cx - (gz / g) * h, cz + (gx / g) * h) && deep(cx + (gz / g) * h, cz - (gx / g) * h) && deep(cx - (gx / g) * h, cz - (gz / g) * h);
+        };
+        let slide = -1;
+        for (let o = 0; big > 0.55 && slide < 0 && o < 2.6; o += 0.2) if (drowned(o)) slide = o;
+        const size = slide < 0 ? Math.min(big * 0.6, 0.48) : big;
+        if (slide > 0) {
+          px -= (gx / g) * slide;
+          pz -= (gz / g) * slide;
+        }
         if (dirtDistance(px, pz, nearestTrail(px, pz, _nt) || _nt) < TRAIL_HALF_WIDTH + 0.5 + size || skillDistance(px, pz) < 0.4 || landmarkDistance(px, pz) < 0.5 || cabinDistance(px, pz) < 1) continue;
         const sc = size / this.rockSpan[k];
         const tall = this.rockSize[k][1] * sc * 1.15;
-        // (bedded a quarter in the bank; in the water it stands half of itself out)
-        v.set(px, Math.max(groundHeight(px, pz) - 0.26 * tall, waterAt(px, pz, _wl) < 0 ? _wl.level - 0.5 * tall : -Infinity), pz);
+        // (bedded a quarter in the bank; in the water it stands half of itself out, its foot out of sight in the deep)
+        const bed = groundHeight(px, pz);
+        v.set(px, Math.min(Math.max(bed - 0.26 * tall, waterAt(px, pz, _wl) < 0 ? _wl.level - 0.5 * tall : -Infinity), slide < 0 ? bed - 0.04 * tall : bed + 0.3), pz);
         q.setFromEuler(e.set((ya - 0.5) * 0.5, yb * 6.283, (yc - 0.5) * 0.5));
         s.set(sc, sc * 1.15, sc);
         put(`rock${k}`);

@@ -41,7 +41,8 @@ for (const z of [0, 240, 1120, 2150, 3600]) for (let i = -3; i <= 3; i++) for (l
   }
 }
 delete me._shoreline;
-const { waterAt, dirtDistance, nearestTrail, TRAIL_HALF_WIDTH } = await import('./src/world/land.js');
+const { waterAt, groundHeight, dirtDistance, nearestTrail, TRAIL_HALF_WIDTH } = await import('./src/world/land.js');
+const wl = {};
 for (const z of [1560, 3600, 6255]) for (let i = -4; i <= 4; i++) for (let j = 0; j < 8; j++) {
   const at = [Math.floor(trailX(z) / 12) + i, Math.floor(z / 12) + j];
   const c = me._genCell(...at);
@@ -53,7 +54,7 @@ for (const z of [1560, 3600, 6255]) for (let i = -4; i <= 4; i++) for (let j = 0
     const m = c['rock' + k].mats.subarray(n * 16, n * 16 + 16);
     out.shore++;
     const wide = Math.hypot(m[0], m[1], m[2]) * me.rockSpan[k];
-    if (wide > 0.6 && waterAt(m[12], m[14]) > 0.05) out.shoreBig++;
+    if (wide > 0.6 && !(waterAt(m[12], m[14], wl) < 0 && wl.level - groundHeight(m[12], m[14]) > 0.22)) out.shoreBig++; // (physics.js WADE_DEPTH)
     if (dirtDistance(m[12], m[14], nearestTrail(m[12], m[14], { s: 0, d: 0 })) < TRAIL_HALF_WIDTH + 0.5) out.shoreOnTread++;
   }
 }
@@ -83,7 +84,7 @@ test('rocks bedded deeper: every collider and every top the physics holds a body
     assert.ok(Math.abs(h1 - h) < 1e-4 || Math.abs(h1 - h - (y - y1)) < 1e-4, `${h} -> ${h1}`);
   }
   assert.ok(deeper > 60, `${deeper} rocks bedded`);
-  // the stones along a waterline (_shoreline): looks only, off the tread, no big one on the dry side where it would have to be solid
+  // the stones along a waterline (_shoreline): looks only, off the tread, no big one where a rider can still be, as it would have to be solid
   assert.equal(off.shore, 0);
   assert.ok(on.shore > 40, `${on.shore} stones by the water`);
   assert.deepEqual([on.shoreSolid, on.shoreBig, on.shoreOnTread], [0, 0, 0]);
