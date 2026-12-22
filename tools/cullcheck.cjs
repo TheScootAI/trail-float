@@ -1,4 +1,4 @@
-// Culling check:  node tools/cullcheck.cjs [low|medium|high|ultra] [z]   (dev server on :5173)
+// Culling check:  node tools/cullcheck.cjs [low|medium|high|ultra] [z] [classic|fallback|webgpu]   (dev server on :5173, or $CULLURL)
 //
 // The forest and the ground cover only rebuild their instance buffers when the camera has
 // turned or moved past a margin. This rides a weaving line for four seconds and, every
@@ -6,11 +6,14 @@
 // anything that would be visible on screen must already be there (missingOnScreen: 0).
 // `fill` lists instance buffers more than half full; a full one drops whole cells.
 const { chromium } = require('playwright');
+const { argsFor, BACKENDS } = require('./shotset.cjs');
+const BACKEND = process.argv[4] || 'classic';
+if (!BACKENDS.includes(BACKEND)) throw new Error(`${BACKEND}: one of ${BACKENDS.join(', ')}`);
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ args: argsFor(BACKEND) });
   const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage();
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  await page.goto('http://localhost:5173/?play&frames=2&z=' + (process.argv[3] || 400) + '&q=' + (process.argv[2] || 'low'), { waitUntil: 'commit' });
+  await page.goto((process.env.CULLURL || 'http://localhost:5173/') + '?play&frames=2&backend=' + BACKEND + '&z=' + (process.argv[3] || 400) + '&q=' + (process.argv[2] || 'low'), { waitUntil: 'commit' });
   await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
   const r = await page.evaluate(async () => {
     const t = window.__tf, f = t.forest, cam = t.chase.camera;
@@ -51,7 +54,7 @@ const { chromium } = require('playwright');
         missing += miss; worst = Math.max(worst, miss); if (miss) log.push([k, miss, +t.sim.v.toFixed(1), +(t.chase.orbit||0).toFixed(2), +cam.position.distanceTo(t.cover.cullPos).toFixed(2)]);
       }
     }
-    return { frames, forestRebuilds: rebuilds, missingOnScreen: missing, worstFrame: worst, trees, byLayer, detail: detail.slice(0, 4), fill: Object.fromEntries(Object.entries(fill).filter(([k, v]) => v > 0.5).map(([k, v]) => [k, +v.toFixed(2)])) };
+    return { backend: t.backend, frames, forestRebuilds: rebuilds, missingOnScreen: missing, worstFrame: worst, trees, byLayer, detail: detail.slice(0, 4), fill: Object.fromEntries(Object.entries(fill).filter(([k, v]) => v > 0.5).map(([k, v]) => [k, +v.toFixed(2)])) };
   });
   console.log(JSON.stringify(r));
   await browser.close();
