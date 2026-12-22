@@ -115,6 +115,12 @@ dem, CX, CY, RES = terrain()
 floor = float(np.percentile(dem[int(CY) - 60:int(CY) + 60, int(CX) - 60:int(CX) + 60], 20))
 print('terrain', dem.shape, 'floor', floor, 'top', dem.max(), 'strip', W, H)
 
+# (the real floor is flat river meadow: low wooded ridges on it, whose crests stand out of the mist when the game looks down into a valley)
+flat = 1 - step01(20, 90, gaussian_filter(dem, 6) - floor)
+ridge = np.clip(1 - 1.5 * np.abs(noise(dem.shape, 95)) - 0.35 * np.abs(noise(dem.shape, 30)), 0, 1)
+dem += flat * (72 * ridge ** 1.5 + 7 * noise(dem.shape, 14) * ridge)
+del flat, ridge
+
 # --- what lies on it (true heights and slopes, not the stretched ones)
 gy, gx = np.gradient(dem, RES)
 slope = np.hypot(gx, gy)
@@ -130,7 +136,7 @@ patch = sum(noise(dem.shape, c) * w for c, w in ((90, .5), (34, .35), (12, .3), 
 north = -np.where(slope > 0.02, -gy / np.maximum(slope, 0.02), 0)  # +1 on a slope that faces north (gy: up toward the south)
 snow = step01(-0.25, 0.25, (dem - 2740) / 300 + hollow * 0.5 - np.clip(slope - 0.7, -0.2, 1.2) * 1.0 + north * 0.22 + patch * 0.22)
 trees = step01(-0.3, 0.45, (2690 - dem) / 210 - np.clip(slope - 0.62, 0, 1) * 2.2 - np.clip(hollow, 0, 3) * 0.2 + north * 0.35 + patch * 0.5)
-trees *= step01(-0.75, -0.1, (dem - floor - 25) / 90 + patch * 0.7)  # meadows on the valley floor
+trees *= step01(-0.75, -0.1, (dem - floor - 25) / 60 + patch * 0.6)  # meadows on the valley floor
 bare = 0.4 + 0.22 * step01(0.3, 0.6, slope + (dem - 2600) / 1500)  # grass and scree, up to rock
 what = np.maximum(bare * (1 - trees), 0) * (1 - snow) + snow
 
@@ -195,7 +201,7 @@ dist = np.geomspace(NEAR, R, 5600).astype(np.float32)
 rows = EMAX - (np.arange(H * SS) + 0.5) / (H * SS) * (EMAX - EMIN)
 tans = rows / np.sqrt(1 - rows * rows)
 NEAR_TREES = 14000.0
-HAZE, MIST, LOW = 42000, 6200, 3000  # m of level air that let 37% through: the whole sky's, the valley's (gone by the peaks), the valley floor's
+HAZE, MIST, LOW = 42000, 7500, 1100  # m of level air that let 37% through: the whole sky's, the valley's (gone by the peaks), the valley floor's
 
 
 def thick(zh, d, scale):
@@ -243,11 +249,11 @@ zh = tans[:, None] * d + UP
 az = ((np.arange(W * SS) + 0.5) / (W * SS) - 0.5) * 2 * math.pi
 rng = np.random.default_rng(5)
 banks = 0
-for size, share in ((2600, 0.55), (1100, 0.3), (450, 0.15)):
+for size, share in ((1700, 0.5), (700, 0.33), (300, 0.17)):
     g = rng.random((128, 128)).astype(np.float32)
     banks = banks + share * map_coordinates(g, [np.cos(az) * d / size % 128, np.sin(az) * d / size % 128], order=1, mode='grid-wrap')
-banks = 0.25 + 1.35 * step01(0.36, 0.64, banks)
-strip[..., 2] = 1 - np.exp(-thick(zh, d, 2100) / HAZE - thick(zh, d, 420) / MIST * (0.5 + 0.5 * banks) - thick(zh, d, 90) / LOW * banks)
+banks = 2.4 * step01(0.42, 0.6, banks)
+strip[..., 2] = 1 - np.exp(-thick(zh, d, 2100) / HAZE - thick(zh, d, 420) / MIST * (0.45 + 0.55 * np.minimum(banks, 1.4)) - thick(zh, d, 110) / LOW * banks)
 cover = strip[..., 3:]
 box = lambda a: a.reshape(H, SS, W, SS, -1).mean((1, 3))
 a = box(cover)

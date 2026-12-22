@@ -428,7 +428,7 @@ const LOOK_RANGES = (H) => /* glsl */ `  vec2 da = vec2(d.z, -d.x) * 0.15915494 
   vec3 lie = mix(mix(mix(${glcs(H.forest)}, ${glcs(H.grass)}, smoothstep(0.0, 0.4, land.g)), ${glcs(H.rock)}, smoothstep(0.4, 0.62, land.g)), ${glcs(H.snow)}, smoothstep(0.62, 1.0, land.g));
   float sd2 = sd * sd;
   lie *= ${glcs(H.dark)} * (0.5 + 0.9 * land.r) + ${glcs(H.lit)} * (land.r * (1.0 - 0.55 * sd2 * sd2)); // (toward the sun a slope shows its shaded side)
-  col = mix(col, mix(lie, haze, land.b), land.a * smoothstep(${H.rows[0]} + 0.002, 0.06, d.y)); // (all haze at the strip's foot, as the far ground is, and clearing upward)
+  col = mix(col, mix(lie, haze, land.b), land.a * smoothstep(${H.rows[0]} + 0.002, 0.03, d.y)); // (all haze at the strip's foot, as the far ground is, and clearing upward)
 `;
 /** A 1 x 1 fully clear texture: the far range's stand-in until ranges.webp is in (and for good if it fails). */
 const clearTexel = () => {

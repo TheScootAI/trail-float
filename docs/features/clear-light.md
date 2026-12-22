@@ -102,7 +102,7 @@ of it: an alpine wall under snow all the way round, one strip sampled by bearing
 - **Real ground.** `tools/ranges_dem.py` renders `public/assets/ranges2.webp` (6144 x 298, RGBA) from USGS elevation (public domain,
   Terrain Tiles on AWS): a full turn from the Sawtooth Valley, Idaho, 1.85 times as tall. It adds what the survey is too smooth
   for or does not hold: gullies running down the steep high faces, snow where it stays (high, in the gullies, not on the
-  steepest rock), forest under the tree line with single conifers on the near ridges, slides and meadows, and banks of mist.
+  steepest rock), forest under the tree line with single conifers on the near ridges, slides and meadows, low wooded ridges on the flat valley floor, and banks of mist.
 - **Channels**: R light (sun, open sky, cast shadows), G what lies there (0 forest, 0.4 grass, 0.62 rock, 1 snow), B the share of haze in
   front (distance, and the mist that lies in the valley: peaks are clear, feet are not), A the skyline.
 - **Drawn** by `LOOK_RANGES` in `env.js` and its TSL twin in `src/gpu/sky.js`, from one table, `HORIZON` (`env.js`): the colours of forest, grass, rock
@@ -114,5 +114,5 @@ of it: an alpine wall under snow all the way round, one strip sampled by bearing
   (`tests/lookranges.test.mjs` checks it). The slopes are lit from 27 degrees to the side of the real sun, so they are raked and not flat; toward the sun
   the shader takes up to 55% of that light away (backlit).
 - **Cost**: one texture read (as before) and about 30 fewer ALU operations' worth of sines: the two crag layers (12 `sin` a sky pixel) are gone. No draw call.
-  Download 316 KB instead of 179; texture memory 9.8 MB with mips instead of 4.
+  Download 310 KB instead of 179; texture memory 9.8 MB with mips instead of 4.
 - Until the strip is in, or if it fails, there is open haze and sky.

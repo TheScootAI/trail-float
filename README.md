@@ -543,7 +543,7 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 | `node tools/bake_valley_cards.mjs` | The meadow flower card atlas |
 | `blender -b --factory-startup --python tools/lupine.py` | The lupine clump, `public/assets/props/lupine.json` (Codex) |
 | `blender -b --factory-startup --python tools/ranges.py` | The far ranges strip, `public/assets/ranges.webp` (Codex) |
-| `python3 tools/ranges_dem.py` | The horizon from real terrain, `public/assets/ranges2.webp` (numpy, scipy, pillow; about 6 minutes and 3 GB of memory, 70 MB of tiles downloaded once) |
+| `python3 tools/ranges_dem.py` | The horizon from real terrain, `public/assets/ranges2.webp` (numpy, scipy, pillow; about 4 minutes and 3 GB of memory, 70 MB of tiles downloaded once) |
 | `node tools/voices.mjs <dir> <id> ...` | Voice sprites and `public/assets/voices/voices.json` from recorded takes |
 | `npm run build:artifact` | A build for hosts that wrap the page and serve only some file types |
 

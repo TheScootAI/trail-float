@@ -66,7 +66,7 @@ export function skyMaterial(ranges) {
       const land = tRanges.sample(uv).grad(vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y))).toVar();
       const lie = mix(mix(mix(rgb(H.forest), rgb(H.grass), land.g.smoothstep(0, 0.4)), rgb(H.rock), land.g.smoothstep(0.4, 0.62)), rgb(H.snow), land.g.smoothstep(0.62, 1));
       const light = rgb(H.dark).mul(land.r.mul(0.9).add(0.5)).add(rgb(H.lit).mul(land.r.mul(sd.pow(4).mul(-0.55).add(1))));
-      col.assign(mix(col, mix(lie.mul(light), haze, land.b), land.a.mul(d.y.smoothstep(H.rows[0] + 0.002, 0.06))));
+      col.assign(mix(col, mix(lie.mul(light), haze, land.b), land.a.mul(d.y.smoothstep(H.rows[0] + 0.002, 0.03))));
     } else if (CLEAR_LIGHT) {
       // (gradients from the view direction, not from atan across its wrap: no seam)
       const uv = vec2(az.mul(0.15915494).add(0.146), h.div(0.255)).toVar();
