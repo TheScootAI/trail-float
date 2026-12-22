@@ -50,7 +50,8 @@ class SunLightNode extends DirectionalLightNode {
         const nl = normalView.dot(dir).toVar();
         light = light.mul(nl.smoothstep(0, 0.08).mul(nl.mul(-5).exp()).mul(TIME.groundLift).mul(material.owGround).add(1)).toVar();
       }
-      if (TIME.rim > 0 && material.owRim !== 0) {
+      // (unlit materials run this too on this renderer; classic gives the edge to lit ones only)
+      if (TIME.rim > 0 && material.owRim !== 0 && !material.isMeshBasicMaterial && !material.isMeshBasicNodeMaterial) {
         const edge = normalView.dot(positionViewDirection).saturate().oneMinus();
         const toSun = positionViewDirection.negate().dot(dir).mul(0.6).add(0.4).saturate();
         const rim = edge.pow(3).mul(toSun.mul(toSun)).mul(TIME.rim / Math.PI).mul(material.owRim ?? 1);
