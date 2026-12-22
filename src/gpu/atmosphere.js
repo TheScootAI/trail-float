@@ -32,6 +32,14 @@ export function perMaterial(name, type) {
   if (!bags.has(key)) bags.set(key, reference(`material.ow.${name}.value`, type));
   return bags.get(key);
 }
+/**
+ * The drawn object's own material's texture (`map`, `normalMap`), in the shadow pass too: there three's materialReference looks
+ * at the shadow material, finds none and the build fails. Shared by every material of a family, as perMaterial is.
+ */
+export const ownMap = (name = 'map') => {
+  if (!bags.has(name)) bags.set(name, reference('material.' + name, 'texture'));
+  return bags.get(name);
+};
 
 export const owHash = /*@__PURE__*/ Fn(([p]) => {
   const p3 = p.xyx.mul(0.1031).fract().toVar();

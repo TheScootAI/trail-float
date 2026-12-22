@@ -34,6 +34,7 @@ const SHORT_RANGE = 330; // m: how far the landmarks no taller than a tree are k
 // the far mast (FAR_MAST wide, a little slimmer than the lattice: solid, it weighs more) is
 // drawn wider in proportion to its distance, so it holds the width it has on screen at FAT
 // (about 4 px at 844 x 390) all the way out. Nothing stands beside it to give the trick away.
+import { kit as port } from '../gpu/kit.js'; // (`kit` is a landmark's own box of parts here)
 import { KIT } from '../styles.js';
 const FAT = 170;
 const FAR_MAST = 2.0;
@@ -98,6 +99,7 @@ const farFog = (far) => /* glsl */ `
 #endif
 `;
 function patchFarFog(material, far) {
+  if (port.on) return port.farFog(material, far);
   material.onBeforeCompile = (shader) => {
     const before = shader.fragmentShader;
     shader.fragmentShader = before.replace('#include <fog_fragment>', farFog(far));
@@ -626,7 +628,7 @@ export class Landmarks {
     };
     this.lineMaterial = patchFarFog(new THREE.LineBasicMaterial({ color: new THREE.Color(0.07, 0.075, 0.08) }), far);
     this.rotorMaterial = this.materials.steel;
-    this.lightMaterial = new THREE.ShaderMaterial({
+    this.lightMaterial = port.on ? port.landmarkLightMaterial(0.9 / this.range) : new THREE.ShaderMaterial({
       vertexShader: LIGHT_VERT,
       fragmentShader: LIGHT_FRAG,
       defines: { FAR_DENSITY: (0.9 / this.range).toFixed(6) },
@@ -696,7 +698,7 @@ export class Landmarks {
       geo.setAttribute('aBlink', new THREE.BufferAttribute(blink, 3));
       geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
       geo.computeBoundingSphere();
-      entry.object.add(new THREE.Points(geo, this.lightMaterial));
+      entry.object.add(port.on ? port.sprites(geo, this.lightMaterial) : new THREE.Points(geo, this.lightMaterial));
     }
     if (rotors) {
       entry.rotors = rotors;

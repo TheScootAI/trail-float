@@ -11,6 +11,7 @@ import { TIME, ART } from '../timeofday.js';
 import { smoothstep } from '../util.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { lowPolyTree, TREE_METRICS } from './lowpoly.js';
+import { kit } from '../gpu/kit.js';
 import { memwins } from '../memwins.js';
 
 // Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
@@ -329,6 +330,8 @@ export function patchTree(shader, uniforms, leaf, lit) {
 const NEAR = ART ? ` * step( owH, smoothstep( ${ART.foliage.near[0].toFixed(1)}, ${ART.foliage.near[1].toFixed(1)}, distance( vWPos, cameraPosition ) ) * 1.02 )` : '';
 
 function makeLeafMaterial(map, alphaTest, uniforms) {
+  const ported = kit.on && kit.leafMaterial(map, alphaTest, uniforms);
+  if (ported) return ported;
   const mat = new THREE.MeshLambertMaterial({
     map,
     alphaTest: Math.min(alphaTest, 0.4),
@@ -355,6 +358,8 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
 }
 
 function makeBarkMaterial(src, uniforms, kind) {
+  const ported = kit.on && kit.barkMaterial(src, uniforms);
+  if (ported) return ported;
   const mat = new THREE.MeshStandardMaterial({
     map: src.map,
     normalMap: src.normalMap,
@@ -414,6 +419,8 @@ function makeDepthMaterial(uniforms, leafMap, alphaTest = 0, paperLeaf = false) 
  * a charred trunk (burnplan.js) by the same uBurnFrom rule.
  */
 function makePaperMaterial(uniforms, leaf, flat = true) {
+  const ported = kit.on && kit.paperTreeMaterial(uniforms, leaf, flat);
+  if (ported) return ported;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat });
   if (!leaf) mat.userData.burnFrom = { value: 1e9 };
   mat.onBeforeCompile = (shader) => {

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { Fauna } from './fauna.js';
 import { buildCritters, buildCritter, LAZY_CRITTERS, MAX_BONES } from './critters.js';
 import { nearestTrail, trailAhead, trailDX, trailX } from './land.js';
+import { kit } from '../gpu/kit.js';
 import { TIME } from '../timeofday.js';
 
 const MAX_SLOTS = 80; // animals on screen at once, all species together (was 48: the mushroom trip's herd; 72 awake at most there at Ultra's range)
@@ -41,6 +42,7 @@ mat4 owSkinMat() {
 `;
 
 function skinned(material, bones, depth) {
+  if (kit.on) return kit.herdMaterial(bones, { depth, glow: SHADE_GLOW });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBones = bones;
     let v = shader.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_GLSL).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (owSkinMat() * vec4(transformed, 1.0)).xyz;');

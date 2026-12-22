@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { lathe, paint, join, rgb, mixRgb, mulRgb } from '../toon/kit.js';
 import { MUSH_CAP, MUSH_KINDS, fieldAlong, giantShape } from './tripplan.js';
 import { hash2i, makeRng } from '../util.js';
+import { kit } from '../gpu/kit.js';
 import { shared } from './env.js';
 
 // [cap colour, under-cap (gills), stalk, glow 0..1, spots] per kind and look: the giants' colours (giantGeometry)
@@ -154,6 +155,8 @@ export const mushroomGeometries = (look) => Array.from({ length: MUSH_KINDS }, (
  * spots on a spotted cap (a pattern in the cap's own space, fixed to it), and kind 2's soft glow.
  */
 export function mushroomMaterial(range, shrinkPars, { flat = false } = {}) {
+  const ported = kit.on && kit.mushroomMaterial(range, { flat });
+  if (ported) return ported;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRange = range;
@@ -243,7 +246,7 @@ export class Spores {
         .replace('#include <color_fragment>', '#include <color_fragment>\n  { vec2 pc = gl_PointCoord - 0.5; float r = dot(pc, pc) * 4.0; if (r > 1.0) discard; diffuseColor.a *= vOwA * (1.0 - r); }');
     };
     mat.customProgramCacheKey = () => 'ow-spores';
-    this.points = new THREE.Points(g, mat);
+    this.points = kit.on ? kit.spores(g, this.strength, look) : new THREE.Points(g, mat);
     this.points.name = 'spores';
     this.points.frustumCulled = false;
     this.points.visible = false;

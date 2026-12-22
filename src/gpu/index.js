@@ -6,19 +6,29 @@ import { WebGPURenderer, PMREMGenerator } from 'three/webgpu';
 import { kit } from './kit.js';
 import { installFog } from './atmosphere.js';
 import { installLights } from './lights.js';
+import { hidden } from './standin.js';
 import { skyMaterial } from './sky.js';
-import { terrainMaterial, terrainVariant, tripTerrain } from './terrain.js';
+import * as terrain from './terrain.js';
+import * as trees from './trees.js';
+import * as impostors from './impostors.js';
+import * as cover from './cover.js';
+import * as water from './water.js';
+import * as trip from './trip.js';
+import * as herds from './herds.js';
+import * as landmarks from './landmarks.js';
+import * as particles from './particles.js';
+import * as rider from './rider.js';
+import * as post from './post.js';
 import { shadowPlan } from '../world/env.js';
 
 const RELOADED = 'tf-gpu-lost'; // sessionStorage: when the page last loaded again for a lost device
 
 /** The ported pieces, by the name the world modules ask for (`if (kit.on) return kit.<name>(...)`). */
 const ported = {
+  ...terrain, ...trees, ...impostors, ...cover, ...water, ...trip, ...herds, ...landmarks, ...particles, ...rider, ...post,
   PMREMGenerator,
   skyMaterial,
-  terrainMaterial,
-  terrainVariant,
-  tripTerrain,
+  hidden,
   /** Once the Environment is built: its fog and its sun belong to every material. */
   scene(scene, env) {
     installFog(scene);

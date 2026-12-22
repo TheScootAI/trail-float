@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Passersby } from './passersby.js';
 import { buildFolk } from './folk.js';
 import { SKIN_GLSL } from './wildlife.js';
+import { kit } from '../gpu/kit.js';
 import { TIME } from '../timeofday.js';
 
 const MAX_BONES = 20;
@@ -29,6 +30,7 @@ vec3 owPalette() {
 `;
 
 function skinned(material, bones, depth) {
+  if (kit.on) return kit.herdMaterial(bones, { depth, glow: SHADE_GLOW, palette: MAX_BONES * 4 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBones = bones;
     let v = shader.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_GLSL + (depth ? '' : PALETTE_GLSL)).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (owSkinMat() * vec4(transformed, 1.0)).xyz;');

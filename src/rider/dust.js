@@ -3,6 +3,7 @@
 
 import { PAPER_STYLE } from '../timeofday.js';
 import * as THREE from 'three';
+import { kit } from '../gpu/kit.js';
 import { KIT } from '../styles.js';
 
 const MAX = 90;
@@ -47,10 +48,8 @@ export class Dust {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
-    this.points = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({ size: KIT === 'pixar' ? 0.5 : PAPER_STYLE ? 0.16 : 0.42, map: PAPER_STYLE ? null : puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }), // (the low-poly style: small hard-edged flecks of paper, no soft puff)
-    );
+    const mat = new THREE.PointsMaterial({ size: KIT === 'pixar' ? 0.5 : PAPER_STYLE ? 0.16 : 0.42, map: PAPER_STYLE ? null : puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }); // (the low-poly style: small hard-edged flecks of paper, no soft puff)
+    this.points = kit.on ? kit.dust(geo, mat) : new THREE.Points(geo, mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
     scene.add(this.points);

@@ -17,6 +17,7 @@ import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInt
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
 import { ART } from '../timeofday.js';
+import { kit } from '../gpu/kit.js';
 import { treeLod } from '../quality.js';
 
 const CELL = 32;
@@ -222,6 +223,7 @@ export class Forest {
    * can be sliced over frames: setAlt), the last returns { atlas, tileInfo }.
    */
   *_bakeImpostors(renderer, protos, TILE_W, TILE_H) {
+    if (kit.on && !kit.impostors) return { atlas: { texture: null, dispose() {} }, tileInfo: [...protos, ...protos].map(() => ({ w: 1, h: 1, u0: 0, v0: 0, du: 1, dv: 1 })) }; // (not ported yet: src/gpu/impostors.js)
     const rows = Math.ceil(protos.length / ATLAS_COLS);
     // and a row of half-size tiles below them: each prototype charred (a burnt forest, burnplan.js), bark only
     const rt = new THREE.WebGLRenderTarget(TILE_W * ATLAS_COLS, TILE_H * rows + (TILE_H / 2) * Math.ceil(protos.length / (ATLAS_COLS * 2)), {
@@ -300,7 +302,8 @@ export class Forest {
       }
       // (a paper tree, lowpoly.js: its facets baked as lit from up and to the left, so a far tree is still folded)
       const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: p.flat !== false, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
-      if (!p.paper) leafMat.onBeforeCompile = (s) => {
+      if (kit.on && !p.paper) kit.bakeLeaf(leafMat);
+      else if (!p.paper) leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 ${UNPREMULTIPLY_GLSL}`);
       };
@@ -358,7 +361,7 @@ ${UNPREMULTIPLY_GLSL}`);
     });
     // The impostor is lit, shaded and fogged with the same shared GLSL as the meshes it
     // replaces (fog chunks from env.js, leaf lighting / sway / LOD fade from trees.js).
-    const mat = new THREE.ShaderMaterial({
+    const mat = kit.on ? kit.impostorMaterial(atlas.texture, tiles, sizes, treeLod(this.q, 1, CULL_MOVE).bandImp) : new THREE.ShaderMaterial({
       fog: true,
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),

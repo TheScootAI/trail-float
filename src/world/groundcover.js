@@ -25,6 +25,7 @@ import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 import { KIT, CLEAR_LIGHT } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex, PAPER } from './paper.js';
+import { kit } from '../gpu/kit.js';
 import { bladeTuft, flowerClump, lowPolyProps } from './lowpoly.js';
 
 const CELL = 12;
@@ -209,6 +210,8 @@ function rootGeometry(paper = false) {
 
 /** The roots' material: the trees' bark photos (already downloaded), shrinking at range like the props. */
 function rootMaterial(bark, range) {
+  const ported = kit.on && kit.rootMaterial(bark, range);
+  if (ported) return ported;
   const mat = new THREE.MeshStandardMaterial({ map: bark?.map || null, normalMap: bark?.normalMap || null, roughnessMap: bark?.roughnessMap || null, roughness: 1, metalness: 0, vertexColors: true, color: bark?.map ? 0xffffff : 0x6b5a45 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRange = range;
@@ -284,6 +287,8 @@ const PETAL_KNEE = /* glsl */ `
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
+  const ported = kit.on && kit.cardMaterial(map, { alphaTest, sway, range, tiles });
+  if (ported) return ported;
   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
@@ -322,6 +327,8 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
  * sway, glow when backlit and are tinted per instance; the rest are plain PBR solids.
  */
 function propMaterial({ col, nrm }, range, plant) {
+  const ported = kit.on && kit.propMaterial({ col, nrm }, range, plant);
+  if (ported) return ported;
   const params = { map: col, normalMap: nrm, side: plant ? THREE.DoubleSide : THREE.FrontSide };
   const mat = plant ? new THREE.MeshLambertMaterial(params) : new THREE.MeshStandardMaterial({ ...params, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
@@ -377,6 +384,8 @@ function propMaterial({ col, nrm }, range, plant) {
  * grass clumps in metres) or 'solid' (rocks, logs, stumps, mushrooms). Same shrink, wind and push as above.
  */
 function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
+  const ported = kit.on && kit.coverMaterial(kind, range, sway);
+  if (ported) return ported;
   const solid = kind === 'solid';
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: solid ? THREE.FrontSide : THREE.DoubleSide });
   const up = kind === 'card' ? 'clamp(position.y, 0.0, 1.0)' : 'clamp(position.y * 3.0, 0.0, 1.0)';
@@ -410,6 +419,8 @@ function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
  * flicker), darker at the root; 'flower' also takes the instance tint only on its blossom.
  */
 function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5, card = false } = {}) {
+  const ported = kit.on && kit.paperCoverMaterial(range, { plant, mode, sway });
+  if (ported) return ported;
   const blade = mode === 'blade' || mode === 'flower';
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !blade, side: plant ? THREE.DoubleSide : THREE.FrontSide });
   const stem = `vec3(${hex(PAPER.fern[1]).map((n) => n.toFixed(4)).join(', ')})`;

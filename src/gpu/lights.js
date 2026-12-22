@@ -2,18 +2,21 @@
 // installShaderPatches (src/world/env.js) does to three's light chunks. Registered on the light classes, so three uses
 // them wherever the scene has a DirectionalLight or a HemisphereLight.
 //
-// A material can say more about itself by plain properties, each a node, read here (all optional):
+// A material can say more about itself by plain properties, most of them nodes, read here (all optional):
 //   owNoCanopy  0..1: no canopy dapple past the real shadows (a vista's open valley)
 //   owOpen      0..1: how open the ground is (the dapple at a low sun)
 //   owGround    0..1: ground, which takes more of a grazing sun (sunset)
+//   owOneTap    true: one shadow-map tap instead of five (leaves and grass: nobody can tell)
 //   owRim       0..1: how much back-light edge it gets at a low sun (default 1)
 import { DirectionalLight, HemisphereLight } from 'three';
 import { DirectionalLightNode, HemisphereLightNode } from 'three/webgpu';
-import { Fn, If, float, mix, uniform, renderGroup, positionWorld, positionViewDirection, cameraPosition, normalView, normalWorld, diffuseColor } from 'three/tsl';
+import { Fn, If, float, mix, texture, uniform, renderGroup, positionWorld, positionViewDirection, cameraPosition, normalView, normalWorld, diffuseColor } from 'three/tsl';
 import { owCanopyShade } from './atmosphere.js';
 import { TIME } from '../timeofday.js';
 
 const fade = { from: uniform(1).setGroup(renderGroup), to: uniform(2).setGroup(renderGroup) }; // m from the camera: real shadows hand over to the dapple (env.js shadowPlan)
+
+const oneTap = Fn(({ depthTexture, shadowCoord }) => texture(depthTexture, shadowCoord.xy).compare(shadowCoord.z));
 
 class SunLightNode extends DirectionalLightNode {
   static get type() {
@@ -25,7 +28,7 @@ class SunLightNode extends DirectionalLightNode {
     let light = this.baseColorNode || this.colorNode;
     // (the Workshop's lights are not the ride's: only a light that casts, on something that receives, is shaded)
     if (this.light.castShadow && object.receiveShadow && this.shadowNode && this.light.isOwSun) {
-      const real = this.shadowNode;
+      const real = material.owOneTap ? this.shadowNode.context({ shadowFilter: oneTap }) : this.shadowNode;
       const shade = Fn(() => {
         const past = positionWorld.distance(cameraPosition).smoothstep(fade.from, fade.to).toVar();
         const s = float(1).toVar();

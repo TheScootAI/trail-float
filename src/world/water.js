@@ -12,6 +12,7 @@ import { waterAt, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './la
 import { COLORS, SKY_RISE, glc, glcs, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
 import { TIME, ART, PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
+import { kit } from '../gpu/kit.js';
 import { rollFar } from './vistaplan.js';
 
 const CELL = 32;
@@ -22,6 +23,7 @@ const FORD_SHORE = 0.4; // how deep a ford's riffle looks (as metres in from a s
 
 /** @param big true for a great lake's sheet (greatlake.js): calmer, paler far off, with the sun glittering on it */
 export function makeWaterMaterial(big = false) {
+  if (kit.on) return kit.waterMaterial(big);
   return new THREE.ShaderMaterial({
     defines: big ? { BIG_LAKE: 1 } : {},
     fog: true,

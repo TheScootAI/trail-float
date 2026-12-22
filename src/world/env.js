@@ -621,7 +621,7 @@ export class Environment {
       const quad = new THREE.PlaneGeometry(2, 2);
       for (let i = FAN_DIST.length - fans; i < FAN_DIST.length; i++) {
         const sheet = { dist: FAN_DIST[i], seed: 3.7 + i * 11.3, gain: FAN_GAIN[i], base: 0, gain0: FAN_GAIN[i] };
-        const mat = new THREE.ShaderMaterial({
+        const mat = kit.on ? kit.hidden() : new THREE.ShaderMaterial({ // (the port: post draws the fans, never these meshes)
           vertexShader: FAN_VERT,
           fragmentShader: FAN_FRAG,
           uniforms: { uTime: shared.uTime, uDist: { value: sheet.dist }, uBase: { value: 0 }, uSeed: { value: sheet.seed }, uGain: { value: sheet.gain } },
@@ -661,7 +661,7 @@ export class Environment {
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
       geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
       this.moteScale = { value: 30 };
-      this.motes = new THREE.Points(
+      this.motes = kit.on ? kit.motes(geo, this.moteScale, MOTE_BOX) : new THREE.Points(
         geo,
         new THREE.ShaderMaterial({ vertexShader: MOTE_VERT, fragmentShader: MOTE_FRAG, uniforms: { uTime: shared.uTime, uScale: this.moteScale }, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }),
       );
@@ -727,7 +727,7 @@ export class Environment {
   tripSky() {
     if (this.tripSkyMesh) return this.tripSkyMesh;
     const frag = tripSkyFrag();
-    const mat = new THREE.ShaderMaterial({
+    const mat = kit.on ? kit.tripSkyMaterial(PAPER_TIME) : new THREE.ShaderMaterial({
       vertexShader: SKY_VERT,
       fragmentShader: frag,
       uniforms: { uTime: shared.uTime, uMix: { value: 0 } },

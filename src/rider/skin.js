@@ -9,6 +9,7 @@
 // the pose solver (`dims`), so joints and bones coincide and the feet stay on the pads.
 
 import { PAPER_STYLE } from '../timeofday.js';
+import { kit } from '../gpu/kit.js';
 import { CLEAR_LIGHT } from '../styles.js';
 import { memwins, releaseAfterUpload, imageBytes } from '../memwins.js';
 import { papercraft } from '../world/lowpoly.js';
@@ -22,6 +23,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  * material's own colour (no glowing outline, the jacket stays black) and leaves textures and roughness alone.
  */
 function riderSkyLight(mat) {
+  if (kit.on) return kit.riderSkyLight(mat);
   if (mat.userData.owSky) return; // (a material shared by a second copy of the character)
   mat.userData.owSky = true;
   const prev = mat.onBeforeCompile;
