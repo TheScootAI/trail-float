@@ -109,3 +109,11 @@ export const KIT = styleOf(STYLE_NAME).kit;
 export const CLEAR_LIGHT = STYLE_NAME === DEFAULT_STYLE && (PAGE
   ? new URLSearchParams(location.search).get('clearlight') !== '0'
   : typeof process !== 'undefined' && !!process.env && process.env.CLEARLIGHT === '1');
+
+/**
+ * The second look pass on top of Clear Light (ferns, water, foliage, tread...). `?look=0` turns it off for this
+ * load (A/B). Off in Node unless LOOK2=1, so the shader hash tests keep hashing the unchanged text.
+ */
+export const LOOK2 = CLEAR_LIGHT && (PAGE
+  ? new URLSearchParams(location.search).get('look') !== '0'
+  : typeof process !== 'undefined' && !!process.env && process.env.LOOK2 === '1');
