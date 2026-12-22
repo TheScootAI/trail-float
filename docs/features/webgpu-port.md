@@ -94,10 +94,16 @@ They are frozen while packages run: a package that needs a change says so in its
 `node tools/shotset.cjs tools/webgpu_views.json --out DIR --backend webgpu|fallback|classic` takes the standard views;
 each line prints `[what drew it]`. `tools/shot.cjs` takes the backend from the URL. WebGPU runs on SwiftShader's Vulkan; the
 flags the other tools use give a WebGPU device whose canvas never shows, so the two get different browsers. The first run after
-`node_modules/.vite` is cleared can hang on Vite's re-optimising: run it again.
+`node_modules/.vite` is cleared can hang on Vite's re-optimising: run it again. Software WebGPU takes about 2 s a frame and
+`t.run` only queues it: both tools wait for the queue before the picture, but a loop of many `t.run` is as slow as that.
 
 The other tools that launch a browser (`gpucost`, `popmeter`, `fademeter`, `cullcheck`, `cpuframe`, `swim`, `soundlevel`)
 need `backend=classic` in their URL for now, and some read `WebGLRenderer` internals (package "device").
+
+Compare with classic's **default** picture, post and all, not with `?nopost`: the classic sky, water and impostors write
+linear light with no tone mapping of their own, so without post their colours are wrong there (far too dark and blue).
+
+Built `app.js`: 1,680 kB (534 kB gzipped) on `main`, 2,344 kB (717 kB) here while it carries both renderers.
 
 Headless SwiftShader says nothing about speed, and nothing about a real device's driver.
 

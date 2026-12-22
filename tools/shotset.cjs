@@ -117,6 +117,7 @@ async function shoot(browser, base, v, out, verbose, backend) {
       if (r !== undefined) say('result: ' + JSON.stringify(r).slice(0, +process.env.SHOT_RESULT || 600)); // (SHOT_RESULT=N: a longer result)
     }
     await page.waitForTimeout(v.wait ?? 300);
+    await page.evaluate(DRAIN);
     await page.screenshot({ path: file });
     const drawn = await page.evaluate('window.__tf ? window.__tf.backend || "classic" : "?"'); // (what really drew it: the renderer may have fallen back)
     console.log(`${file}   [${drawn}]   ${url}`);
@@ -127,6 +128,10 @@ async function shoot(browser, base, v, out, verbose, backend) {
     if (ctx) await ctx.close();
   }
 }
+
+/** Wait until WebGPU has drawn every frame asked for: software takes about 2 s for one, and a screenshot behind a
+ * `t.run` loop's queue of them times out. Nothing to wait for on WebGL. */
+const DRAIN = 'window.__tf?.renderer?.backend?.device?.queue.onSubmittedWorkDone().then(() => undefined)';
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -170,5 +175,5 @@ async function main() {
   }
 }
 
-module.exports = { viewUrl, viewScript, startVite, ARGS, ARGS_WEBGPU, BACKENDS, argsFor, backendOf };
+module.exports = { viewUrl, viewScript, startVite, ARGS, ARGS_WEBGPU, BACKENDS, argsFor, backendOf, DRAIN };
 if (require.main === module) main().catch((e) => (console.error(e.message), process.exit(1)));
