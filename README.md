@@ -469,6 +469,8 @@ Every module has a line in `CLAUDE.md`'s Layout.
   (autopilot), `?q=low|medium|high|ultra`, `?rider=<name>`, `?friends=trooper,gent` (`?friends=`
   for nobody), `?controls=redwood`, `?time=sunset`, `?style=<id>` (never saved),
   `?tutorial=1`, `?course=sidewinder`, `?nopost`, `?nosw` (built pages).
+- On the branch `webgpu-port` the game draws with WebGPU (`src/gpu/`, `docs/features/webgpu-port.md`: what is ported and
+  what is not); `?backend=fallback` is the same on WebGL 2, `?backend=classic` the old WebGL renderer.
   More with each feature above.
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.
@@ -486,7 +488,7 @@ guide lost nothing. `.claude/skills/` has `playtest`, `publish`, `add-scanned-as
 | --- | --- |
 | `tools/testsum.mjs` | the tests, a few lines out |
 | `tools/where.mjs <kind>` | where trail features are: count, spacing, first positions |
-| `tools/shotset.cjs` | a set of screenshots with its own Vite and browser |
+| `tools/shotset.cjs` | a set of screenshots with its own Vite and browser (`--backend webgpu`, `fallback` or `classic`; `tools/webgpu_views.json`: the port's standard views) |
 | `tools/ship.mjs` | test, build and list what to publish |
 | `tools/merge_branch.mjs` | merge a helper's branch, conflicts by line, test summary |
 | `tools/blender_up.sh` / `blender_down.sh` | start / stop headless Blender with the Blender MCP server (`docs/blender.md`) |

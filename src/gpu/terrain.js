@@ -8,7 +8,6 @@ import { live, SUN } from './atmosphere.js';
 import { shared, sunDir, LOW_SUN } from '../world/env.js';
 import { GROUND_LAYERS, TRIP_PALETTE, RAINBOW } from '../world/terrain.js';
 import { TRAIL_HALF_WIDTH } from '../world/land.js';
-import { RAINBOW_PERIOD, RAINBOW_PHASE, RAINBOW_ACROSS } from '../world/tripplan.js';
 import { CLEAR_LIGHT } from '../styles.js';
 
 /** height blend: the layer that stands proud wins, softened over a small depth */
@@ -38,7 +37,7 @@ function tripColour(col, { tread, ribbon, wall, edge, td, land }) {
   });
   If(g.greaterThan(0), () => {
     const across = land.w.div(edge).clamp(-1, 1);
-    const rb = cos(positionWorld.z.div(RAINBOW_PERIOD).add(across.mul(RAINBOW_ACROSS)).sub(vec3(...RAINBOW_PHASE)).mul(6.2831853)).mul(0.5).add(0.5).toVar();
+    const rb = cos(positionWorld.z.div(RAINBOW.period).add(across.mul(RAINBOW.across)).sub(vec3(...RAINBOW.phase)).mul(6.2831853)).mul(0.5).add(0.5).toVar();
     rb.assign(mix(rb, vec3(1), RAINBOW.white));
     rb.mulAssign(wall.mul(ribbon.oneMinus()).mul(-RAINBOW.wall).add(1));
     const [a, b, lo, hi] = RAINBOW.light;

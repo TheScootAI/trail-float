@@ -96,6 +96,8 @@ Tutorial entry line in CLAUDE.md, word for word:
 
 Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.".
 
+Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat".
+
 ## Moved: Headlight (from CLAUDE.md, verbatim)
 Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": a narrow beam aimed far out.
 

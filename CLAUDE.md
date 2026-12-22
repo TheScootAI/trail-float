@@ -29,6 +29,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | speed, pushback, TOP / BEST / sound / controls, camera views / camera lag / goofy / step off, quick stop / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `camera-lag.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | characters / motion on a straight / controller, rumble / GPU cost, thinning | `characters.md` / `rider-motion.md` / `controller.md` / `graphics-pass.md` |
 | the trail editor, `?section=` / Learn to ride (`tutorial.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` / `tutorial.md` |
+| the WebGPU port (`src/gpu/`, `?backend=`) | `webgpu-port.md` |
 | side trails / Stoke: points, odometer, finds / decisions | `side-trails.md` / `stoke.md` / `decisions.md` |
 
 **Open to-do from the owner: `docs/next.md`**. Also `docs/`: `conventions.md` (how we work), `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
@@ -111,6 +112,11 @@ src/
   timeofday.js  day or sunset: light presets
   boardstyle.js workshop.js  Workshop
   styles.js  art styles registry
+  gpu/
+    kit.js index.js  WebGPU port: switch; renderer
+    atmosphere.js lights.js foliage.js  shared TSL
+    sky.js terrain.js trees.js cover.js  ported
+    standin.js impostors.js water.js trip.js herds.js landmarks.js particles.js rider.js post.js  to port
   toon/
     kit.js trees.js props.js character.js  Cartoon, Pixar
   downloads.js adapt.js memwins.js  loading; load shedding; memory wins
@@ -368,6 +374,10 @@ Details: `time-of-day.md`.
 (the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `padnav.test`, `rumble.test`, `input.test`.
 Details: `controller.md`.
 
+### WebGPU port
+(branch `webgpu-port`; the owner: "Port it to webgpu on a new branch.  It is worth it") `src/gpu/`: node materials beside the GLSL ones, which stay the reference; `?backend=classic|fallback`. Original with Clear Light only.
+Details: `webgpu-port.md`.
+
 ### Board sensitivity, right stick steer
 (the owner: "I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity." Then: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved."; then "So here is the issue i have with the controller.  If i push up and to the right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should be the same.") `steerAxis()`, `steerStick`; `steersens.test`.
 Details: `workshop.md`, `controller.md`.
@@ -418,7 +428,7 @@ Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just
 Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial".
 Then, the bonk, nosedive, wobble and finish-card quotes: `docs/features/decisions.md` "Moved: tutorial".
 Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail".
-Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat".
+Playground (quotes: `decisions.md` "Moved: tutorial"): flat dirt inside the circle, things to bonk.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"). Add-to-Home-Screen hint on the launch page ("It is impossible to play in landscape in browser").
 Details: `tutorial.md`.
 
