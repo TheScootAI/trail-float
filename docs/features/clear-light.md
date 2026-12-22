@@ -91,3 +91,7 @@ On top of Clear Light, Original only, both renderers (`src/world/groundcover.js`
 - **HUD**: `.meta` and "MPH" are solid with a dark edge and halo (`index.html` `html[data-look]`, set by `main.js`); no layout change.
 - Cost: download +73 KB (fern 40 to 54 KB, grass 88 to 144 KB), no new texture, draw call or triangle; the cut-out materials
   discard, and four `groundHeight` calls (about 2 us each) per scattered rock when its cell is made.
+
+## Must not break (moved from CLAUDE.md)
+
+Must not break: `?clearlight=0` is the old look; Original's shader hash and placement unchanged; other styles never see it.

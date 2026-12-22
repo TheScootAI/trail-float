@@ -20,13 +20,15 @@ import { groundHeight, trailGreatLakes, waterAt, PLACE_PERIOD } from './land.js'
 import { birdAt, boatAt, lakeCollide, lakeCollideAbove, lakePlan, DECK, DOCK_HEAD, DOCK_LENGTH, DOCK_WIDTH } from './lakeplan.js';
 import { buildCabin } from './structures.js';
 import { makeWaterMaterial } from './water.js';
+import { waterDepth } from './watermirror.js';
 import { makeRng } from '../util.js';
-import { KIT } from '../styles.js';
+import { KIT, LOOK2 } from '../styles.js';
 
 const BUILD = 520; // a lake is built when the camera is within this of its middle along the route ...
 const DROP = 600; // ... and dropped beyond this
 const BLOCK = 8; // m: open water
 const FINE = 2; // m: along the shore
+const _w = { level: 0, depth: 0, ford: 0, shelf: 0 };
 
 /** One sheet over the whole lake: coarse where it is deep on every side, fine where the shore runs. */
 function buildSheet(p) {
@@ -36,7 +38,7 @@ function buildSheet(p) {
   const sd = (u, v) => waterAt(p.xc + p.side * u, p.s0 + v);
   const vert = (u, v, d) => {
     pos.push(p.xc + p.side * u, p.water, p.s0 + v);
-    shore.push(Math.min(d, 4));
+    shore.push(LOOK2 ? -Math.max(waterDepth(waterAt(p.xc + p.side * u, p.s0 + v, _w), _w), -4) : Math.min(d, 4)); // (LOOK2: less the metres of water over the bed)
     return pos.length / 3 - 1;
   };
   const quad = (a, b, c, d) => (p.side > 0 ? idx.push(a, c, b, b, c, d) : idx.push(a, b, c, b, d, c)); // (u runs the other way on the other side: keep the faces up)

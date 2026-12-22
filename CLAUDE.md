@@ -17,7 +17,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | mountains / Sidewinder, `course.js` / great lakes, straights / landmarks / signs | `mountains.md` / `sidewinder.md` / `great-lakes.md`, `straights.md` / `landmarks.md` / `signs.md` |
 | berms, bank, pump tracks / flow sections / steep drops / long steeps / grand hills / berm jumps | `berms-pump-tracks.md` / `flow-section.md` / `steep-drops.md` / `long-steeps.md` / `grand-hills.md` / `berm-jumps.md` |
 | skills / traffic / wildlife, Bigfoot / brush runs / long bridges | `skills.md` / `traffic.md` / `wildlife.md` / `brush.md` / `long-bridges.md` |
-| burnt forest / meadow cards / vistas, long views / boulders, splits, fords (`slowplan.js`) | `burnt-forest.md` / `valley-cards.md` / `vista.md` / `slowareas.md` |
+| water / burnt forest / meadow cards / vistas, long views / boulders, splits, fords (`slowplan.js`) | `water.md` / `burnt-forest.md` / `valley-cards.md` / `vista.md` / `slowareas.md` |
 | mushroom trip | `mushroom-trip.md` |
 | friends (`buddy.js`) / taunt / pile-ups, riders collide / voices, chatter | `friends.md` / `taunt.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day, sunset / Workshop, board colours / headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
@@ -130,7 +130,7 @@ src/
     trees.js forest.js  trees
     groundcover.js meadowcards.js  props, grass, flowers
     mushrooms.js  mushroom trip, drawn
-    water.js structures.js  water; structures
+    water.js watermirror.js structures.js  water, its mirror; structures
     lakeplan.js greatlake.js  great lakes
     paper.js treemetrics.js lowpoly.js  Low-poly
     ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
@@ -357,8 +357,7 @@ Details: `headlight.md`.
 
 ### Clear Light
 (the owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare what you did to what codex did"; then "combine mine with Codex's lupines and horizon".) Original only: warmer sun, warm tread, Codex's lupines and baked horizon. `env.js`, `groundcover.js`, `styles.js` `CLEAR_LIGHT`; `tests/clearlight.test.mjs`.
-Must not break: `?clearlight=0` is the old look; Original's shader hash and placement unchanged; other styles never see it.
-Details: `docs/features/clear-light.md`.
+Details, what must not break: `clear-light.md`. Water (`?look=0`: before; `watermirror.test`): `water.md`.
 
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.

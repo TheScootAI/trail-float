@@ -432,6 +432,8 @@ range are Codex's (Forest Light). Compare [the meadow](http://localhost:5173/?pl
   thrown far ahead (`?headlight=0`; `docs/features/headlight.md`).
 - The `*plan.js` modules say where each feature is and what shape (pure); `structures.js`,
   `greatlake.js`, `landmarks.js`, `signs.js`, `skills.js`, `ruts.js` and `water.js` draw them.
+- Water mirrors the real trees and banks round it without a second render: `watermirror.js` lays their
+  skyline into a small texture each frame and `water.js` reads it (`?look=0`: the old water).
 - Wildlife: `fauna.js` logic, `critters.js` models, `wildlife.js` draws them. Trail traffic:
   `passersby.js` logic, `folk.js` people and bikes, `traffic.js` draws them.
 
