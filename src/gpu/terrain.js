@@ -7,7 +7,7 @@ import { Fn, If, float, int, vec2, vec3, vec4, mix, smoothstep, step, dot, sin, 
 import { live, SUN } from './atmosphere.js';
 import { smoothBias } from './cover.js';
 import { shared, sunDir, LOW_SUN } from '../world/env.js';
-import { GROUND_LAYERS, TRIP_PALETTE, RAINBOW, SHORE } from '../world/terrain.js';
+import { GROUND_LAYERS, TRIP_PALETTE, RAINBOW, SHORE, GROUND2, MEADOW_TONE } from '../world/terrain.js';
 import { TRAIL_HALF_WIDTH } from '../world/land.js';
 import { CLEAR_LIGHT, LOOK2 } from '../styles.js';
 
@@ -68,13 +68,15 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
     const wxz = positionWorld.xz.toVar();
     const dx = dFdx(wxz).toVar();
     const dy = dFdy(wxz).toVar();
+    const d3x = LOOK2 ? dFdx(positionWorld).toVar() : null;
+    const d3y = LOOK2 ? dFdy(positionWorld).toVar() : null;
     const nzL = tNoise.sample(wxz.mul(0.012)).toVar();
     const nzM = tNoise.sample(wxz.mul(0.09)).toVar();
     const nzS = tNoise.sample(wxz.mul(0.73)).toVar();
 
     // --- where each layer belongs
     const td = mix(land.w.abs(), land.x.abs(), land.x.abs().smoothstep(4.5, 6.5)).toVar();
-    const edge = nzS.r.sub(0.5).mul(0.26).add(nzM.g.sub(0.5).mul(0.2)).add(TRAIL_HALF_WIDTH).toVar();
+    const edge = nzS.r.sub(0.5).mul(0.26 + (LOOK2 ? GROUND2.rag[0] : 0)).add(nzM.g.sub(0.5).mul(0.2 + (LOOK2 ? GROUND2.rag[1] : 0))).add(TRAIL_HALF_WIDTH).toVar();
     const far = positionWorld.distance(cameraPosition).toVar();
     const long = uFar.mul(far.smoothstep(300, 450)).toVar();
     const vista = berm.w.max(long).toVar();
@@ -95,7 +97,16 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
     const over = berm.x.min(0).add(1).toVar();
     const gravel = float(0).toVar();
     const wet = float(0).toVar();
+    const grit = float(0).toVar();
     if (LOOK2) {
+      // LOOK2's ground (terrain.js GROUND2 and the GLSL after it): a ragged edge, litter on the outer tread, granite's grit
+      grassy.mulAssign(berm.z.smoothstep(0.15, 0.6).oneMinus().mul(land.z.negate().smoothstep(1.3, 2.6).mul(-0.8).add(1)));
+      const on = smoothstep(edge.sub(GROUND2.band[0]), edge.add(GROUND2.band[1]), td).oneMinus().max(wall).toVar();
+      const litter = td.add(nzS.b.sub(0.5).mul(0.5)).smoothstep(0.25, 0.85).mul(nzM.a.mul(0.55).add(nzS.g.mul(0.45)).smoothstep(0.34, 0.6)).mul(grassy.mul(-0.6).add(1)).mul(wall.oneMinus()).mul(GROUND2.litter).toVar();
+      const floor = vec3(leafy.oneMinus().mul(grassy.oneMinus()), leafy.mul(grassy.oneMinus()), grassy).mul(on.oneMinus());
+      w.assign(vec4(floor.add(vec3(leafy.oneMinus(), leafy, 0).mul(litter.mul(on))), on.mul(litter.oneMinus())));
+      grit.assign(land.z.negate().smoothstep(1.3, 2.6).mul(nzM.r.mul(0.6).add(nzS.b.mul(0.4)).smoothstep(0.36, 0.56)));
+      w.assign(mix(w, vec4(0, 0, 0, 1), grit.mul(0.9)));
       If(berm.x.lessThan(0), () => {
         const rag = nzS.r.sub(0.5).mul(0.1).add(nzM.g.sub(0.5).mul(0.16)).toVar();
         gravel.assign(over.add(rag).smoothstep(...SHORE.gravel).oneMinus());
@@ -114,14 +125,16 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
         into[i].assign(maps[i].sample(wxz.add(par).mul(k)).grad(dx.mul(k), dy.mul(k)));
       });
     });
-    const heights = () => vec4(c[0].a, c[1].a, c[2].a, c[3].a);
+    const heights = LOOK2
+      ? () => vec4(c[0].a.add(c[0].g.sub(0.08).mul(1.4)), c[1].a.add(c[1].g.sub(0.08).mul(1.4)), c[2].a, c[3].a) // (a pale leaf or needle lies on top)
+      : () => vec4(c[0].a, c[1].a, c[2].a, c[3].a);
     read(cols, c);
     const b = heightBlend(w, heights()).toVar();
     if (quality.parallax) {
       // one refinement step near the camera: slide the lookup along the view ray by the height
       If(far.lessThan(16), () => {
         const v = cameraPosition.sub(positionWorld).normalize().toVar();
-        par.assign(v.xz.div(v.y.max(0.3)).mul(dot(b, heights()).sub(0.55)).mul(0.055).mul(far.smoothstep(9, 16).oneMinus()));
+        par.assign(v.xz.div(v.y.max(0.3)).mul(dot(b, vec4(c[0].a, c[1].a, c[2].a, c[3].a)).sub(0.55)).mul(0.055).mul(far.smoothstep(9, 16).oneMinus()));
         read(cols, c);
         b.assign(heightBlend(w, heights()));
       });
@@ -129,12 +142,40 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
     w.assign(b);
     read(nrms, n);
 
+    // LOOK2: the tread is where its dirt shows, packed down its middle, and steep ground is bare bank laid on from the side
+    const up = attribute('normal', 'vec3').normalize().toVar();
+    const pack = float(0).toVar();
+    const bank = float(0).toVar();
+    const bankC = vec3(0).toVar();
+    const bankN = vec3(0).toVar();
+    if (LOOK2) {
+      tread.assign(mix(b.w, tread, gravel.max(grit)));
+      pack.assign(ribbon.mul(td.add(nzM.b.sub(0.5).mul(0.34)).add(nzS.g.sub(0.5).mul(0.24)).smoothstep(...GROUND2.pack).oneMinus()));
+      const stone = float(0.62).sub(c[3].r.sub(c[3].b).div(c[3].r.add(0.001))).mul(8).clamp(0, 1).mul(dot(c[3].rgb, vec3(0.3333)).sub(0.05).mul(20).clamp(0, 1));
+      c[3].assign(vec4(mix(c[3].rgb, vec3(...GROUND2.dirt).mul(nzS.a.mul(0.5).add(0.35).add(dot(c[3].rgb, vec3(0.3333)).mul(4.2))), stone.mul(pack).mul(0.88)), c[3].a));
+      bank.assign(up.y.add(nzS.r.sub(0.5).mul(0.22)).add(nzM.b.sub(0.5).mul(0.2)).smoothstep(GROUND2.bank[1], GROUND2.bank[0]).oneMinus().mul(wall.oneMinus()).mul(gravel.oneMinus()).mul(tread.oneMinus()));
+      If(bank.greaterThan(0), () => {
+        const side = up.x.abs().add(nzS.b.sub(0.5).mul(0.3)).greaterThan(up.z.abs()).toVar();
+        const face = (v) => side.select(v.zy, v.xy).mul(0.45).toVar();
+        const [q, qx, qy] = [positionWorld, d3x, d3y].map(face);
+        const c0 = cols[0].sample(q).grad(qx, qy).toVar();
+        const n0 = nrms[0].sample(q).grad(qx, qy).xy.mul(2).sub(1).toVar();
+        bank.assign(bank.add(c0.a.sub(0.5).mul(0.9)).smoothstep(0.32, 0.62));
+        bankC.assign(c0.rgb.mul(c0.a.mul(0.9).add(0.45)));
+        bankN.assign(side.select(vec3(0, n0.y, n0.x), vec3(n0.x, n0.y, 0)));
+      });
+    }
+
     // --- colour
     const col = c[0].rgb.mul(b.x).add(c[1].rgb.mul(b.y)).add(c[2].rgb.mul(b.z)).add(c[3].rgb.mul(b.w).mul(vec3(1.82, 1.69, 1.48))).toVar();
+    if (LOOK2) {
+      col.assign(mix(col, bankC, bank));
+      b.assign(b.mul(bank.oneMinus()).add(vec4(bank, 0, 0, 0)));
+    }
     const offTread = tread.oneMinus().toVar();
     col.mulAssign(mix(nzL.g.mul(0.5).add(0.78), nzL.g.mul(0.12).add(0.96), b.w));
     col.assign(mix(col, col.mul(vec3(0.72, 0.7, 0.66)), nzM.r.smoothstep(0.55, 0.8).mul(offTread).mul(0.6)));
-    const shoulder = smoothstep(edge.sub(0.1), edge.add(0.25), td).mul(smoothstep(edge.add(0.5), edge.add(1.7), td).oneMinus()).mul(wall.oneMinus()).toVar();
+    const shoulder = smoothstep(edge.sub(0.1), edge.add(0.25), td).mul(smoothstep(edge.add(0.5), edge.add(1.7), td).oneMinus()).mul(wall.oneMinus()).mul(LOOK2 ? offTread : 1).toVar();
     col.mulAssign(shoulder.mul(-0.22).add(1));
     col.mulAssign(mix(vec3(1), vec3(0.7, 0.66, 0.62), wall.mul(ribbon.oneMinus()).mul(lip.oneMinus())).mul(lip.mul(0.3).add(1)));
     const worn = ribbon.mul(td.smoothstep(0, 0.5).oneMinus()).toVar();
@@ -143,7 +184,9 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
     if (CLEAR_LIGHT) {
       core.assign(ribbon.mul(td.add(nzM.b.sub(0.5).mul(0.22)).add(nzS.g.sub(0.5).mul(0.12)).smoothstep(0.2, 0.75).oneMinus()));
       col.mulAssign(mix(vec3(1), mix(vec3(1.08, 0.97, 0.82), vec3(1.18, 1.04, 0.84), core), b.w));
-      col.mulAssign(mix(vec3(1), mix(vec3(0.76, 0.84, 0.78), vec3(0.78, 1.04, 0.68), b.z), b.w.oneMinus().mul(wall.oneMinus())));
+      const [t0, t1, tk] = MEADOW_TONE;
+      const sward = LOOK2 ? mix(vec3(...GROUND2.lush), vec3(...GROUND2.dry), nzL.b.mul(tk).add(nzM.r.mul(1 - tk)).smoothstep(t0, t1)) : vec3(0.78, 1.04, 0.68);
+      col.mulAssign(mix(vec3(1), mix(vec3(0.76, 0.84, 0.78), sward, b.z), b.w.oneMinus().mul(wall.oneMinus())));
       col.mulAssign(shoulder.mul(nzS.b.mul(0.7).add(nzM.r.mul(0.5)).smoothstep(0.2, 0.55)).mul(-0.24).add(1));
       // the board's weight on the dirt
       const gap = positionWorld.sub(live(shared.uRider).xyz).toVar();
@@ -153,19 +196,31 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
         col.mulAssign(dot(q, q).mul(-2.2).exp().mul(gap.y.abs().smoothstep(0.08, 0.5).oneMinus()).mul(-0.38).add(1));
       });
     }
+    if (LOOK2) {
+      // loose grit on the tread's sides, duller than its packed middle, and damp here and there
+      col.assign(mix(col, vec3(dot(col, vec3(0.3333))).mul(vec3(1.24, 1, 0.68)), pack.oneMinus().mul(tread).mul(0.4)));
+      col.mulAssign(nzM.a.mul(0.7).add(nzS.a.mul(0.3)).smoothstep(0.48, 0.68).mul(-0.2).add(0.06).mul(tread).add(1));
+      col.mulAssign(berm.z.mul(tread).mul(td.add(nzS.b.sub(0.5).mul(0.5)).smoothstep(0.35, 0.95)).mul(-0.5).add(1)); // (soot)
+    }
     const granite = land.z.negate().smoothstep(1.3, 2.6).toVar();
-    col.assign(mix(col, vec3(dot(col, vec3(0.3333))).mul(vec3(1.02, 1, 0.95)).add(0.02), granite.mul(0.66).mul(offTread)));
-    col.mulAssign(granite.mul(tread).mul(0.2).add(1));
+    col.assign(mix(col, vec3(dot(col, vec3(0.3333))).mul(LOOK2 ? vec3(0.98, 0.8, 0.58).mul(grit.mul(-0.8).add(1.7)) : vec3(1.02, 1, 0.95)).add(LOOK2 ? 0 : 0.02), granite.mul(LOOK2 ? grit.mul(0.45).add(0.45) : 0.66).mul(offTread)));
+    col.mulAssign(granite.mul(tread).mul(LOOK2 ? 0.34 : 0.2).add(1));
     const burn = berm.z.mul(1.4).sub(0.25).add(nzM.g.sub(0.5).mul(0.5)).smoothstep(0, 1).mul(offTread).mul(LOOK2 ? gravel.mul(-0.7).add(1) : 1).toVar();
     If(burn.greaterThan(0), () => {
       const g = dot(col, vec3(0.3333)).toVar();
+      if (LOOK2) {
+        // black char, grey ash in drifts, scorched brown needles
+        const k = g.div(0.075).clamp(0, 3).pow(1.5).toVar();
+        const burnt = mix(vec3(0.017, 0.016, 0.0155).mul(k).add(vec3(0.006, 0.0058, 0.0058)), vec3(0.08, 0.036, 0.016).mul(k.mul(0.75).add(0.25)), nzM.a.mul(0.6).add(nzS.g.mul(0.4)).smoothstep(0.5, 0.66).mul(0.75));
+        col.assign(mix(col, mix(burnt, vec3(0.075, 0.072, 0.069).mul(k.mul(0.6).add(0.4)), nzM.b.mul(0.6).add(nzS.r.mul(0.4)).smoothstep(0.54, 0.74).mul(0.7)), burn));
+        return;
+      }
       const ash = nzM.b.mul(0.65).add(nzS.r.mul(0.45)).add(nzL.g.mul(0.2)).smoothstep(0.66, 0.9);
       const char = vec3(g).mul(vec3(0.17, 0.16, 0.15)).add(0.002);
       col.assign(mix(col, mix(char, vec3(g).mul(vec3(0.62, 0.6, 0.58)).add(0.015), ash.mul(0.45)), burn));
     });
     col.mulAssign(berm.z.mul(tread).mul(0.12).add(1));
     noCanopy.assign(vista);
-    const up = attribute('normal', 'vec3').normalize().toVar();
     If(vista.greaterThan(0), () => {
       const sward = vista.mul(b.z).mul(offTread);
       col.assign(mix(col, col.mul(vec3(0.8, 1.05, 0.62)).mul(nzL.g.mul(-0.24).add(1.06)), sward.mul(0.85)));
@@ -190,9 +245,12 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
     if (trip) tripColour(col, { tread, ribbon, wall, edge, td, land });
 
     const nb = n[0].xyz.mul(b.x).add(n[1].xyz.mul(b.y)).add(n[2].xyz.mul(b.z)).add(n[3].xyz.mul(b.w)).toVar();
-    const nxy = nb.xy.mul(2).sub(1).mul(1.25).mul(core.mul(-0.3).add(1));
+    const nxy = nb.xy.mul(2).sub(1).mul(1.25).mul(core.mul(-0.3).add(1)).toVar();
+    if (LOOK2) nxy.mulAssign(pack.mul(-0.6).add(1).mul(far.smoothstep(5, 45).mul(-0.7).add(1)).mul(bank.oneMinus()).mul(GROUND2.relief));
     // texture u runs along world +x and v along world +z
-    groundN.assign(up.add(vec3(nxy.x, 0, nxy.y)).normalize());
+    groundN.assign(up.add(vec3(nxy.x, 0, nxy.y)).add(LOOK2 ? bankN.mul(bank) : vec3(0)).normalize());
+    // LOOK2: a grazing sun: a stone's far side stays lit by this much, or the whole floor breaks into black specks
+    if (LOOK2) groundN.assign(groundN.add(SUN.mul(dot(up, SUN).mul(GROUND2.shade).sub(dot(groundN, SUN)).max(0))).normalize());
     groundRough.assign(nb.z.mul(worn.mul(-0.12).add(1)).clamp(0.35, 1));
     if (LOOK2) groundRough.assign(mix(groundRough, over.greaterThan(-0.01).select(float(0.66), float(0.95)), wet.mul(0.75)));
     return vec4(col, 1);

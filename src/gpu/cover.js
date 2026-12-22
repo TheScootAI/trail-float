@@ -2,11 +2,11 @@
 // function that returns null: the game uses the material beside the call, which three converts without its patches.
 import { DoubleSide, NormalRGPacking } from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, dot, fwidth, mix, int, uv, texture, attribute, varying, uniformArray, normalMap, materialReference, positionGeometry, positionWorld, normalWorld, normalWorldGeometry } from 'three/tsl';
+import { Fn, sin, vertexIndex, vec2, vec3, vec4, float, dot, fwidth, mix, int, uv, texture, attribute, varying, uniformArray, normalMap, materialReference, positionGeometry, positionWorld, normalWorld, normalWorldGeometry } from 'three/tsl';
 import { perMaterial, ownMap } from './atmosphere.js';
 import { LeafMaterial, place, origin, owShrink, owGroundWind, owPushLocal } from './foliage.js';
-import { CLEAR_LIGHT } from '../styles.js';
-import { PLANT_CUT } from '../world/groundcover.js';
+import { CLEAR_LIGHT, LOOK2 } from '../styles.js';
+import { PLANT_CUT, CARD2 } from '../world/groundcover.js';
 import { TIME } from '../timeofday.js';
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. `tiles`: an atlas ({ value: [Vector4] }), aTile picks. */
@@ -28,14 +28,26 @@ export function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
     at = varying(mix(t.xy, t.zw, uv()));
   }
   const photo = texture(map, at).onRenderUpdate(() => mat.map).toVar(); // (the flowers' atlas arrives later: addMeadowCards)
-  const col = photo.rgb.mul(mix(0.5, 1, up.smoothstep(0, 0.6))).toVar();
+  let bare = photo.rgb;
+  let alpha = photo.a;
+  if (LOOK2) {
+    // (groundcover.js CARD2: a ragged foot, and the Valley plants' leaves as green as the grass)
+    const u = varying(uv().x.add(float(vertexIndex.div(4)).mul(0.37)));
+    alpha = up.lessThan(sin(u.mul(43)).mul(0.3).add(sin(u.mul(101).add(1)).mul(0.3)).add(0.55).mul(CARD2.foot)).select(float(0), photo.a);
+    if (tiles) {
+      const m = photo.r.max(photo.b).toVar();
+      const leaf = photo.g.div(m.add(0.001)).smoothstep(0.86, 1).mul(m.max(photo.g).smoothstep(0.16, 0.3).oneMinus());
+      bare = mix(photo.rgb, vec3(...CARD2.leaf).mul(photo.g.min(0.1).add(0.032)), leaf);
+    }
+  }
+  const col = bare.mul(LOOK2 ? mix(CARD2.root[tiles ? 1 : 0], 1, up.smoothstep(0, CARD2.full)) : mix(0.5, 1, up.smoothstep(0, 0.6))).toVar();
   let out = col;
   if (tiles && CLEAR_LIGHT) {
     // a soft knee on the petals: whites come down most, dark leaves are untouched (groundcover.js PETAL_KNEE)
     const m = col.r.max(col.g).max(col.b).toVar();
     out = col.mul(m.greaterThan(0.42).select(m.sub(0.42).mul(0.33).add(0.42).div(m), float(1)));
   }
-  mat.colorNode = vec4(out, photo.a);
+  mat.colorNode = vec4(out, alpha);
   return mat;
 }
 
