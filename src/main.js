@@ -420,7 +420,7 @@ async function boot() {
   // (the roots across the tread wear the oaks' bark: already downloaded, see groundcover.js rootGeometry)
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture, bark: protos.find((p) => p.name === 'oakA')?.barkMat }, quality);
   cover.tripTurn = forest.tripTurn; // (and its mushrooms, rocks, stumps and logs: groundcover.js TWIN)
-  const water = new Water(scene, quality);
+  const water = new Water(scene, quality, forest, cover);
   const structures = new Structures(scene);
   const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)

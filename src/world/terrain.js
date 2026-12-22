@@ -3,10 +3,10 @@
 // hundreds of metres. Skirts hide the cracks between detail levels.
 
 import * as THREE from 'three';
-import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, waterAt, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
 import { ART } from '../timeofday.js';
-import { CLEAR_LIGHT } from '../styles.js';
+import { CLEAR_LIGHT, LOOK2 } from '../styles.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
 import { PAPER_STYLE } from '../timeofday.js';
@@ -25,6 +25,18 @@ const sunY = sunDir.y.toFixed(5);
 const FAR_VIEW = 1500; // ... and in a long view (vistaplan.js rollFar), out to where the trail is still seen (docs/features/vista.md, "Long views")
 
 const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
+const _wat = { level: 0 };
+/**
+ * LOOK2 (docs/features/water.md): the ground by water carries how high it stands over it, as aBerm.x = that height - 1
+ * (under 0; no berm is there, whose x is over 0), from 1 m up its bank down to 5 m under. 0 everywhere else.
+ */
+function shoreCode(x, z, h) {
+  const sd = waterAt(x, z, _wat);
+  if (!(sd < 10)) return 0;
+  // (past the rim the land may fall away lower than the water it holds back: dry, however low)
+  const over = sd > 1 ? Math.max(h - _wat.level, 0.15 + (sd - 1) * 0.07) : h - _wat.level;
+  return -Math.min(Math.max(1 - over, 0), 6) * (sd > 6 ? (10 - sd) / 4 : 1);
+}
 
 /** `trip`: the tile lies by a mushroom field (tripplan.js tripZone): it also carries aTrip, how coloured the ground is (fieldGround). */
 function buildTileGeometry(x0, z0, size, trip = false) {
@@ -86,7 +98,7 @@ function buildTileGeometry(x0, z0, size, trip = false) {
       land[k * 4 + 1] = openness(wx, wz);
       land[k * 4 + 2] = biome(wx, wz);
       land[k * 4 + 3] = signed[gj * G + gi];
-      berm[k * 4] = bermQ[gj * G + gi];
+      berm[k * 4] = LOOK2 && bermQ[gj * G + gi] === 0 ? shoreCode(wx, wz, h) : bermQ[gj * G + gi];
       berm[k * 4 + 1] = bermH[gj * G + gi];
       berm[k * 4 + 2] = burnAt(wx, wz);
       berm[k * 4 + 3] = 1 - vistaOpen(wx, wz);
@@ -144,6 +156,42 @@ export const GROUND_LAYERS = [
 ];
 
 /**
+ * LOOK2's shore (docs/features/water.md; shoreCode above): the ground goes over to gravel and mud just above the water and
+ * all the way down under it, dark and shiny where the water has wet it, and what lies deeper loses its red first. A thin
+ * broken line of bubbles where the water meets it. The twin: src/gpu/terrain.js.
+ */
+export const SHORE = {
+  gravel: [0.06, 0.3], // m over the water: all gravel below the first, the bank's own ground above the second
+  wet: [0.03, 0.17], // m over the water: soaked below the first, dry above the second
+  tint: [0.46, 0.52, 0.55], // the gravel beside the tread's pale dirt
+  dark: [0.4, 0.38, 0.36], // wet, of dry
+  sink: [1.7, 0.75, 0.95], // light lost a metre down, red green blue
+};
+const g3 = (c) => `vec3(${c.map((n) => n.toFixed(3)).join(', ')})`;
+const SHORE_LAYER_GLSL = /* glsl */ `
+    float owCode = max(-vBerm.x, 0.0);
+    float owOver = 1.0 - owCode; // m over the water, near it
+    float owPx = fwidth(owOver) + 0.0001;
+    float owGravel = 0.0;
+    float owWet = 0.0;
+    if (owCode > 0.0) {
+      float owRag = (nzS.r - 0.5) * 0.1 + (nzM.g - 0.5) * 0.16;
+      owGravel = 1.0 - smoothstep(${SHORE.gravel[0].toFixed(2)}, ${SHORE.gravel[1].toFixed(2)}, owOver + owRag);
+      owWet = 1.0 - smoothstep(${SHORE.wet[0].toFixed(2)}, ${SHORE.wet[1].toFixed(2)}, owOver + owRag * 0.5);
+      w = mix(w, vec4(0.0, 0.0, 0.0, 1.0), owGravel);
+    }`;
+const SHORE_COLOUR_GLSL = /* glsl */ `    if (owCode > 0.0) {
+      // (stones: the scan's own heights, the high ones paler)
+      col *= mix(vec3(1.0), ${g3(SHORE.tint)} * (0.55 + 0.95 * c3.a) * (0.8 + 0.4 * nzM.b), owGravel * (1.0 - ribbon));
+      col *= mix(vec3(1.0), ${g3(SHORE.dark)}, owWet);
+      col *= exp(-max(-owOver, 0.0) * ${g3(SHORE.sink)});
+      float owLap = owOver + 0.05 * (nzS.b - 0.5) - 0.008 * sin(uTime * 1.3 + 9.0 * nzL.r + 5.0 * nzM.b);
+      float owFoam = clamp((0.004 + 0.5 * owPx - abs(owLap)) / owPx, 0.0, 1.0) * min(1.0, 0.008 / owPx) * smoothstep(0.42, 0.62, nzS.g * 0.6 + nzM.g * 0.45) * smoothstep(0.93, 0.98, normalize(vOwN).y); // (where it is shallow: a ford, a beach)
+      col = mix(col, vec3(0.62, 0.66, 0.64), owFoam * 0.5);
+    }
+`;
+
+/**
  * Ground material: four photoscanned layers (Poly Haven, see tools/pack_ground.py)
  * chosen by biome, openness and distance to the trail, blended by their height maps so
  * pebbles poke through litter instead of cross-fading, with per-layer normal and
@@ -173,6 +221,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
     if (CLEAR_LIGHT) Object.assign(shader.uniforms, { uRider: shared.uRider, uRiderDir: shared.uRiderDir });
+    if (LOOK2) shader.uniforms.uTime = shared.uTime;
     GROUND_LAYERS.forEach((layer, i) => {
       shader.uniforms[`tCol${i}`] = { value: textures[layer.name].col };
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
@@ -188,7 +237,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       .replace(
         '#include <common>',
         /* glsl */ `#include <common>
-uniform sampler2D tNoise;${CLEAR_LIGHT ? '\nuniform vec4 uRider;\nuniform vec3 uRiderDir;' : ''}
+uniform sampler2D tNoise;${CLEAR_LIGHT ? '\nuniform vec4 uRider;\nuniform vec3 uRiderDir;' : ''}${LOOK2 ? '\nuniform float uTime;' : ''}
 uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
@@ -243,7 +292,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge${G ? ` + ${G.grassy.toFixed(2)}` : ''}), owLong);
     float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
     vec4 w = vec4((1.0 - leafy) * (1.0 - grassy), leafy * (1.0 - grassy), grassy, 0.0) * (1.0 - tread);
-    w.w = tread;
+    w.w = tread;${LOOK2 ? SHORE_LAYER_GLSL : ''}
 
     vec2 par = vec2(0.0);
     vec4 c0 = vec4(0.0), c1 = vec4(0.0), c2 = vec4(0.0), c3 = vec4(0.0);
@@ -305,7 +354,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     col *= 1.0 + 0.2 * granite * tread;
     // a burnt forest (world/burnplan.js): off the tread the floor is char, with drifts of pale grey ash;
     // the tread keeps its own dirt, so it reads all the better against it. A ragged edge from the noise.
-    float owBurn = smoothstep(0.0, 1.0, vBerm.z * 1.4 - 0.25 + (nzM.g - 0.5) * 0.5) * (1.0 - tread);
+    float owBurn = smoothstep(0.0, 1.0, vBerm.z * 1.4 - 0.25 + (nzM.g - 0.5) * 0.5) * (1.0 - tread)${LOOK2 ? ' * (1.0 - 0.7 * owGravel)' : ''};
     if (owBurn > 0.0) {
       float owG = dot(col, vec3(0.3333));
       float owAsh = smoothstep(0.66, 0.9, nzM.b * 0.65 + nzS.r * 0.45 + nzL.g * 0.2);
@@ -325,13 +374,13 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         col *= 1.0 + uFar * owVista * (2.2 * owLean * (1.0 - tread) + 0.3 * tread * smoothstep(200.0, 600.0, owFar));
       }
     }
-    diffuseColor.rgb *= col;
+${LOOK2 ? SHORE_COLOUR_GLSL : ''}    diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
     vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};${CLEAR_LIGHT ? '\n    nxy *= 1.0 - 0.3 * owCore; // (the packed core is smoother underfoot: fewer specks of shade in it)' : ''}
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
-    owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
+    owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${LOOK2 ? '\n    owGroundRough = mix(owGroundRough, owOver > -0.01 ? 0.66 : 0.95, owWet * 0.75);' : ''}${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
   }
 `,
       )
@@ -339,7 +388,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '') + (G && G.paint ? '-paint' : '') + (CLEAR_LIGHT ? '-clear' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '') + (G && G.paint ? '-paint' : '') + (CLEAR_LIGHT ? '-clear' : '') + (LOOK2 ? '-look2' : '');
   return mat;
 }
 

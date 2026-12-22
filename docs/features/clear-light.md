@@ -68,3 +68,7 @@ the sun at sunset above the far range, the meadow with both optional downloads m
 and lupines close up: before / after / Forest Light. Not verifiable here: frame rate, a real phone
 GPU, controller, motion in a real ride (shimmer was judged on stills only). The `phone-ride` autopilot ends in one of two
 positions from run to run with the flag on or off alike (frame timing), so it is not evidence either way.
+
+## Must not break (moved from CLAUDE.md)
+
+Must not break: `?clearlight=0` is the old look; Original's shader hash and placement unchanged; other styles never see it.
