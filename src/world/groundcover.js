@@ -411,10 +411,10 @@ const PETAL_KNEE = /* glsl */ `
 // stood in the meadow as black weeds: whatever in their photo is leaf (as green as anything else in it, and not pale) takes the grass's own green.
 // With distance it goes over to the colour of the ground it stands on (vOwFade, over `fade` m: no root shadow, no blade against blade, a
 // deeper ragged foot), or the field ended in a front of pale flat-bottomed strips that rode along with the player.
-// (`far`: the grass photo's mean, which the tint makes the ground's; a leaf's, the meadow's own.)
+// (`far`: the grass photo's mean, which the tint makes the ground's, less what a leaf gains by letting light through; a flower's leaves.)
 export const CARD2 = {
   root: [0.3, 0.55], full: 0.5, /* (how dark at the root: a tuft, a flower card, whose leaves are all low) */ foot: 0.085, leaf: [1.65, 1.75, 0.78],
-  fade: [12, 42], far: [[0.31, 0.31, 0.31], [0.15, 0.14, 0.062]], blend: 0.85, footFar: 2.4,
+  fade: [9, 36], far: [[0.19, 0.196, 0.215], [0.098, 0.096, 0.044]], blend: 0.88, footFar: 2.4,
 };
 /** LOOK2: what a layer's shader is told of where its instance stands, by its cell: x how open (no canopy dapple there), y how burnt. */
 const SITE_VERTEX = '\nattribute vec2 aSite;\nvarying vec2 vOwSite;';
@@ -484,7 +484,7 @@ const CUT_GLSL = /* glsl */ `
   }`;
 
 /** LOOK2: a rock, log or stump in a burn (aSite.y): no moss left, soot up its sides, ash lying on what faces up. Of its photo's own light: [scorched, sooty], ash (linear). */
-export const BURNT = { stone: [[0.66, 0.63, 0.6], [0.24, 0.232, 0.225]], ash: [0.17, 0.164, 0.156], lie: 0.62 };
+export const BURNT = { stone: [[1.25, 1.18, 1.1], [0.42, 0.405, 0.39]], ash: [0.19, 0.183, 0.174], lie: 0.7 };
 const BURNT_GLSL = `
   if (vOwSite.y > 0.0) {
     float owL = dot(diffuseColor.rgb, vec3(0.3333));
@@ -812,7 +812,8 @@ const ALBEDO_LIFT = { dead_tree_trunk: 1.9, ...(LOOK2 ? { grass_medium_01: 1.8 }
 // LOOK2: how much deeper a scattered rock is bedded, as a share of its height (on top of the 0.08 of its width it always was).
 const ROCK_BED = 0.22;
 // LOOK2: spots tried a cell by the water for a bunch of stones or a sedge on its edge (_shoreline).
-const SHORE_TRIES = 12;
+const SHORE_TRIES = 16;
+const _wl = { level: 0 };
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
 // The mushroom trip's field (tripplan.js, mushrooms.js): how far its mushrooms are drawn (a multiple of the cover range,
@@ -1601,18 +1602,18 @@ export class GroundCover {
       const gz = (waterAt(x, z + D) - sd) / D;
       const g = Math.hypot(gx, gz);
       if (!(g > 0.3)) continue;
-      x -= (gx / g) * sd;
-      z -= (gz / g) * sd;
-      if (kind > 0.8) {
+      x -= (gx / g) * (sd + 0.35); // (the ground goes under about there: waterAt's 0 is the lip)
+      z -= (gz / g) * (sd + 0.35);
+      if (kind > 0.68) {
         // a clump of sedge on the lip
-        const o = 0.3 + rng() * 0.5;
+        const o = 0.3 + rng() * 0.6; // (its blades lean out over the water)
         const sc = 1.3 + rng() * 1.2;
         const yaw = rng() * 6.283;
         const pick = Math.floor(rng() * this.variants.grass3d);
         const b = 0.85 + rng() * 0.3;
         x += (gx / g) * o;
         z += (gz / g) * o;
-        if (Math.abs(waterAt(x, z) - o) > 0.35 || dirtDistance(x, z, nearestTrail(x, z, _nt) || _nt) < TRAIL_HALF_WIDTH + 0.7) continue;
+        if (Math.abs(waterAt(x, z) + 0.35 - o) > 0.35 || dirtDistance(x, z, nearestTrail(x, z, _nt) || _nt) < TRAIL_HALF_WIDTH + 0.7) continue;
         whole();
         v.set(x, groundHeight(x, z) - 0.02, z);
         q.setFromAxisAngle(UP, yaw);
@@ -1621,18 +1622,21 @@ export class GroundCover {
         continue;
       }
       for (let j = 0; j < bunch; j++) {
-        const along = (rng() - 0.5) * (0.5 + bunch * 0.45);
-        const out = (rng() - 0.62) * 1.1; // (+ up the bank, - into the water)
-        const size = (0.16 + rng() * rng() * 0.75) * (out > 0 ? 0.62 : 1);
+        const along = (rng() - 0.5) * (0.5 + bunch * 0.6);
+        const out = (rng() - 0.62) * 1.2; // (+ up the bank, - into the water)
+        const big = 0.5 + rng() * rng() * 2;
         const k = Math.floor(rng() * this.variants.rock);
         const [ya, yb, yc] = [rng(), rng(), rng()];
         const px = x + (gx * out - gz * along) / g;
         const pz = z + (gz * out + gx * along) / g;
+        const size = waterAt(px, pz, _wl) > 0 ? Math.min(big * 0.6, 0.48) : big;
         if (dirtDistance(px, pz, nearestTrail(px, pz, _nt) || _nt) < TRAIL_HALF_WIDTH + 0.5 + size || skillDistance(px, pz) < 0.4 || landmarkDistance(px, pz) < 0.5 || cabinDistance(px, pz) < 1) continue;
         const sc = size / this.rockSpan[k];
-        v.set(px, groundHeight(px, pz) - this.rockSize[k][1] * sc * 0.3, pz);
+        const tall = this.rockSize[k][1] * sc * 1.15;
+        // (bedded a quarter in the bank; in the water it stands half of itself out)
+        v.set(px, Math.max(groundHeight(px, pz) - 0.26 * tall, waterAt(px, pz, _wl) < 0 ? _wl.level - 0.5 * tall : -Infinity), pz);
         q.setFromEuler(e.set((ya - 0.5) * 0.5, yb * 6.283, (yc - 0.5) * 0.5));
-        s.set(sc, sc * 0.85, sc);
+        s.set(sc, sc * 1.15, sc);
         put(`rock${k}`);
       }
     }

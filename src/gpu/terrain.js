@@ -190,7 +190,7 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
       core.assign(ribbon.mul(td.add(nzM.b.sub(0.5).mul(0.22)).add(nzS.g.sub(0.5).mul(0.12)).smoothstep(0.2, 0.75).oneMinus()));
       col.mulAssign(mix(vec3(1), mix(vec3(1.08, 0.97, 0.82), vec3(1.18, 1.04, 0.84), core), b.w));
       const [t0, t1, tk] = MEADOW_TONE;
-      const sward = LOOK2 ? mix(vec3(...GROUND2.wood[0]), mix(vec3(...GROUND2.lush), vec3(...GROUND2.dry), nzL.b.mul(tk).add(nzM.r.mul(1 - tk)).smoothstep(t0, t1)), land.y.smoothstep(GROUND2.wood[1], GROUND2.wood[2])) : vec3(0.78, 1.04, 0.68);
+      const sward = LOOK2 ? mix(vec3(...GROUND2.wood[0]), mix(vec3(...GROUND2.lush), vec3(...GROUND2.dry), nzL.b.mul(tk).add(nzM.r.mul(1 - tk)).smoothstep(t0, t1)), land.y.smoothstep(GROUND2.wood[1], GROUND2.wood[2]).mul(berm.x.negate().smoothstep(0, 0.7).mul(-0.8).add(1))) : vec3(0.78, 1.04, 0.68);
       col.mulAssign(mix(vec3(1), mix(vec3(0.76, 0.84, 0.78), sward, b.z), b.w.oneMinus().mul(wall.oneMinus())));
       col.mulAssign(shoulder.mul(nzS.b.mul(0.7).add(nzM.r.mul(0.5)).smoothstep(0.2, 0.55)).mul(-0.24).add(1));
       // the board's weight on the dirt
@@ -213,12 +213,12 @@ function build(spec, { vertexColors = false, trip = false } = {}) {
         const away = far.smoothstep(...GROUND2.field).mul(mead).toVar();
         const wide = tNoise.sample(wxz.mul(0.0031)).toVar();
         const side = nzM.a.sub(tNoise.sample(wxz.add(vec2(...SUN_XZ).mul(1.1)).mul(0.09)).a).toVar();
-        const tuft = nzM.a.mul(0.7).add(nzS.b.mul(0.3)).smoothstep(0.42, 0.6);
+        const tuft = nzM.a.mul(0.6).add(nzS.b.mul(0.4)).smoothstep(0.45, 0.55);
         col.mulAssign(mix(vec3(1), mix(vec3(0.82, 0.93, 0.92), vec3(1.2, 1.04, 0.88), wide.r.mul(0.75).add(nzL.r.mul(0.25)).smoothstep(0.38, 0.62)), away));
-        col.mulAssign(away.mul(tuft.mul(0.34).sub(0.19).add(side.clamp(-0.16, 0.16).mul(2.4))).add(1));
+        col.mulAssign(away.mul(tuft.mul(0.36).sub(0.18).add(side.clamp(-0.14, 0.14).mul(1.8))).add(1));
         const line = wide.g.sub(0.5).abs().div(GROUND2.willowW).add(nzM.r.sub(0.5).mul(2.2)).smoothstep(0.45, 1).oneMinus()
-          .mul(far.smoothstep(...GROUND2.willow)).mul(up.y.smoothstep(0.95, 0.985)).mul(land.x.abs().smoothstep(6, 14));
-        col.assign(mix(col, vec3(...GROUND2.willowC).mul(nzM.b.mul(1.3).add(0.55)).mul(side.clamp(-0.14, 0.14).mul(5).add(1)), line.mul(mead).mul(0.85)));
+          .mul(far.smoothstep(...GROUND2.willow)).mul(up.y.smoothstep(0.93, 0.975)).mul(land.x.abs().smoothstep(6, 14));
+        col.assign(mix(col, vec3(...GROUND2.willowC).mul(nzM.b.mul(1.3).add(0.55)).mul(side.clamp(-0.14, 0.14).mul(5).add(1)), line.mul(mead).mul(0.93)));
       });
     }
     const granite = land.z.negate().smoothstep(1.3, 2.6).toVar();
