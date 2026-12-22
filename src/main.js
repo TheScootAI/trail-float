@@ -30,7 +30,8 @@ import { lowPolyProps } from './world/lowpoly.js';
 import { buildPrototypes, texturesReady, buildPaperPrototype, TREE_DEFS, regrowTreeArrays } from './world/trees.js';
 import { TREE_METRICS } from './world/treemetrics.js';
 import { downloads, fileName } from './downloads.js';
-import { Water } from './world/water.js';
+import { Water, farRange } from './world/water.js';
+import { mirror } from './world/watermirror.js';
 import { Structures } from './world/structures.js';
 import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
@@ -346,6 +347,7 @@ async function boot() {
   const rangesDone = CLEAR_LIGHT ? loader.loadAsync(A + (LOOK2 ? 'ranges2.webp' : 'ranges.webp')).then((tex) => {
     tex.wrapS = THREE.RepeatWrapping;
     env.sky.material.uniforms.tRanges.value = tex;
+    farRange.value = tex; // (the lakes mirror them)
   }).catch(() => console.warn('far ranges unavailable')) : Promise.resolve();
   const grassCardTexture = KIT === 'lowpoly' ? null : loader.loadAsync(A + 'grass_card.webp'); // (the low-poly's grass is paper, not a card)
   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
@@ -426,6 +428,7 @@ async function boot() {
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture, bark: protos.find((p) => p.name === 'oakA')?.barkMat }, quality);
   cover.tripTurn = forest.tripTurn; // (and its mushrooms, rocks, stumps and logs: groundcover.js TWIN)
   const water = new Water(scene, quality, forest, cover);
+  const mirrorDone = LOOK2 ? mirror.learn(renderer, forest, !!gpu).catch((err) => console.warn('water mirror:', err)) : null; // (the trees as the lakes mirror them: read back from the billboards' pictures)
   const structures = new Structures(scene);
   const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
@@ -846,7 +849,7 @@ async function boot() {
   hud.progress(1, 'Meeting the riders');
   await Promise.all([riderDone, friendsDone]).catch((err) => console.warn('riders:', err));
   // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
-  if (params.has('frames')) await Promise.all([rangesDone, propsDone, lupinesDone, cardsDone, riderDone, timberDone, friendsDone]);
+  if (params.has('frames')) await Promise.all([rangesDone, propsDone, lupinesDone, cardsDone, riderDone, timberDone, friendsDone, mirrorDone]);
   bootDone = true; // (?slowriders delays only the picks made from here on)
 
   const dust = new Dust(scene);
@@ -2728,6 +2731,7 @@ async function boot() {
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
+    water.reflect(camera, sync); // (after the boats and the haze)
     if (w0) worldMs += performance.now() - w0;
     if (headlight) {
       // (eased over about a fifth of a second, so a fall or a respawn does not switch it like a lamp; a sync frame snaps)

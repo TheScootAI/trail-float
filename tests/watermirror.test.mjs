@@ -1,54 +1,102 @@
-// The water's mirror (src/world/watermirror.js, docs/features/water.md): a skyline laid by direction and distance is what a
-// flat sheet of water shows. Ridden with made-up lists: no forest, no renderer.
+// The water's mirror (src/world/watermirror.js, docs/features/water.md): the trees and banks painted by direction and slope are
+// what a flat sheet of water shows. Ridden with made-up lists: no forest, no renderer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WaterMirror, half, waterDepth, rippleTexture, MW, MH, MIRROR_SPAN, ROW0, ROW_STEP, RIPPLE_N, RIPPLE_RANGE } from '../src/world/watermirror.js';
+import { WaterMirror, shapeOf, slopeRow, rowSlope, waterDepth, rippleTexture, MW, MH, GAP_ROWS, MIRROR_SPAN, SW, SH, STRIDE, RIPPLE_N, RIPPLE_RANGE } from '../src/world/watermirror.js';
 
-const back = (h) => (((h >> 10) & 31) ? 2 ** (((h >> 10) & 31) - 15) * (1 + (h & 1023) / 1024) : 0) * (h & 0x8000 ? -1 : 1);
-const forest = { protos: [], cells: { peek: () => null } };
-const rowOf = (m) => Math.max(0, Math.floor(Math.log2(m / ROW0) / ROW_STEP));
-/** A mirror holding one list, laid from (0, 3, 0) looking along +z. */
-function laid(things, yaw = 0) {
+const EYE = 3; // m over the water
+const forest = { protos: [{ kind: 'conifer' }], tileInfo: [], cells: { peek: () => null } };
+/** A mirror holding one list, painted from (x, 3, 0) looking along +z. `at(a, s, c)`: the picture at angle a and slope s. */
+function laid(things, yaw = 0, x = 0) {
   const m = new WaterMirror();
   m._gather = () => (m.near = [new Float32Array(things.flat())]);
-  const n = m.update(forest, 0, 3, 0, yaw);
-  const at = (a, row, c = 0) => back(m.data[(row * MW + Math.round((a - m.view.value.z) / (MIRROR_SPAN / MW))) * 4 + c]);
-  return { m, n, at };
+  const n = m.update(forest, x, EYE, 0, yaw);
+  const texel = (a, r, c) => m.data[(r * MW + Math.round((a - m.view.value.z) / (MIRROR_SPAN / MW))) * 4 + c] / 255;
+  return { m, n, at: (a, s, c = 3) => texel(a, Math.floor(slopeRow(s)), c), gap: (a, s) => texel(a, MH + Math.floor(slopeRow(s, GAP_ROWS)), 0) };
 }
-const tree = (x, z, top, w = 3, shape = 0) => [x, z, top, w, shape, 1, 0, 0, 0, 0.3];
+const tree = (x, z, high, half = 3) => [x, z, 0, 0, 0, high, half, 1, 1, 1, 0];
+const bank = (z, high = 1, way = -1) => [0, z, high, 0, -1, 1, 60, way, 0, 1, 0]; // (120 m of it, running along x)
+const post = (x, z, high, half) => [x, z, 0, 0, -2, high, half, 0.5, 0.5, 0.5, 0];
 
-test('halves are halves', () => {
-  for (const v of [0, 1, 0.1, 0.337, 2.5, 60, -1]) assert.ok(Math.abs(back(half(v)) - v) <= Math.abs(v) / 900, `${v}`);
+test('the rows are slopes, there and back', () => {
+  for (const s of [0.01, 0.1, 0.5, 2]) assert.ok(Math.abs(rowSlope(slopeRow(s)) - s) < 1e-6);
+  assert.ok(slopeRow(4) < MH + 1);
 });
 
-test('a tree stands in the mirror as high as a flat sheet shows it, only from the water before it', () => {
-  const { n, at } = laid([tree(0, 60, 15)]);
-  assert.equal(n, 1);
-  for (const f of [4, 20, 40]) assert.ok(Math.abs(at(0, rowOf(f)) - 18 / 60) < 0.02, `from water ${f} m off`); // (the eye 3 m over the water sees its top 3 + 15 m up over 60)
-  assert.equal(at(0, rowOf(60) + 1), 0, 'nothing from the water beyond it');
-  assert.equal(at(0.3, 0), 0, 'nor beside it');
+test('a tree stands in the mirror as high as a flat sheet shows it, and tapers to its top', () => {
+  const { n, at } = laid([bank(58, 0.4), tree(0, 60, 15)]);
+  assert.equal(n, 2);
+  const s = (y) => (EYE + y) / 60; // (what stands y m over the water, 60 m off)
+  assert.ok(at(0, s(8)) > 0.8, 'its crown');
+  assert.ok(at(0, s(17.5)) < 0.1, 'sky over it');
+  assert.ok(at(0.2, s(8)) < 0.01, 'and beside it');
+  const wide = (y) => { let w = 0; for (let k = -40; k <= 40; k++) w += at(k * 0.004, s(y)); return w; };
+  assert.ok(wide(12.5) < wide(5) * 0.6, 'a spire: narrower the higher');
+  assert.ok(wide(2) < wide(5) * 0.5, 'and under its crown only the trunk');
 });
 
-test('behind a near tree the far ones are still mirrored in the far water', () => {
-  const { at } = laid([tree(0, 6, 20), tree(0, 80, 20)]);
-  assert.ok(at(0, 0) > 3, 'the near one, from the water at our feet');
-  assert.ok(Math.abs(at(0, rowOf(20)) - 23 / 80) < 0.02, 'the far one, from water past the near one');
+test('no cliffs: down the side of a tree no texel goes from all to nothing', () => {
+  const { at } = laid([bank(38), tree(0, 40, 15)]);
+  const step = MIRROR_SPAN / MW;
+  for (const y of [6, 8, 10, 12]) {
+    let most = 0;
+    for (let k = 3; k < 40; k++) most = Math.max(most, Math.abs(at(k * step, (EYE + y) / 40) - at((k + 1) * step, (EYE + y) / 40)));
+    assert.ok(most < 0.75, `${y} m up: ${most}`);
+  }
+});
+
+test('the nearer hides the further, and only from the water before it', () => {
+  const { at } = laid([bank(38, 0.5), bank(78, 4), tree(0, 80, 20)]);
+  assert.ok(at(0, 3.2 / 38, 1) > 0, 'the near bank');
+  assert.ok(at(0, 6 / 78, 3) > 0.9, 'the far one, in the water beyond the near one');
+  assert.ok(laid([tree(0, 80, 20)]).n === 0, 'a tree with no water before it is not painted');
 });
 
 test('a bank is a line: each direction meets it where it runs', () => {
-  const bank = (z, way = -1) => [0, z, 1, 30, 3, 1, 0, 0, way, 0]; // (60 m of it, running along x)
-  const { at } = laid([bank(40)]);
-  assert.ok(Math.abs(1 / at(0, MH, 1) - 40) < 0.5);
-  assert.ok(Math.abs(1 / at(0.5, MH, 1) - 40 / Math.cos(0.5)) < 0.5);
-  assert.ok(Math.abs(at(0, MH) - 4 / 40) < 0.01);
-  assert.equal(laid([bank(40, 1)]).at(0, MH), 0, 'and from behind it there is none');
+  const { at, gap } = laid([bank(40)]);
+  for (const a of [0, 0.5, -0.8]) {
+    const d = 40 / Math.cos(a);
+    assert.ok(at(a, (EYE + 0.5) / d) > 0.9, `${a}`);
+    assert.ok(at(a, (EYE + 1.4) / d) < 0.1, `over it, ${a}`);
+    assert.ok(Math.abs(gap(a, 0.3) - 3 / d / 0.3) < 0.05, 'how far off the water is, of how far the shore is');
+    assert.ok(gap(a, 3.1 / d) > 0.9, 'at its foot: all the way');
+  }
+  assert.equal(laid([bank(40, 1, 1)]).n, 0, 'and from behind it there is none');
 });
 
-test('turning the camera does not resample the trees', () => {
-  const a = laid([tree(5, 60, 15)], 0);
-  const b = laid([tree(5, 60, 15)], 0.2);
+test('a reed is a hair and a sail comes to a point', () => {
+  const reed = laid([post(0, 10, 2, 0.02)]);
+  assert.ok(reed.at(0, 0.4) > 0.1 && reed.at(0, 0.4) + reed.at(0.006, 0.4) + reed.at(-0.006, 0.4) < 0.9);
+  const sail = laid([post(0, 20, 6, -1.5)]);
+  assert.ok(sail.at(0.05, 3.5 / 20) > 0.9 && sail.at(0.05, 8 / 20) < 0.1 && sail.at(0, 7.5 / 20) > 0.3);
+});
+
+test('turning the camera does not resample the trees, and a step to the side moves them smoothly', () => {
+  const things = [bank(58), tree(5, 60, 15)];
+  const a = laid(things, 0);
+  const b = laid(things, 0.2);
   const step = MIRROR_SPAN / MW;
-  for (let k = 20; k < 45; k++) assert.ok(Math.abs(a.at(k * step, 2) - b.at(k * step, 2)) < 1e-3);
+  for (let k = 5; k < 30; k++) for (const s of [0.1, 0.2]) assert.ok(Math.abs(a.at(k * step, s) - b.at(k * step, s)) < 0.02);
+  // a frame of riding (0.27 m): 60 m off that is under a texel, so no texel may jump by more than its neighbours differ
+  const c = laid(things, 0, 0.27);
+  let worst = 0;
+  for (let k = 5; k < 40; k++) for (const s of [0.1, 0.15, 0.2]) {
+    const own = [-1, 0, 1].map((o) => a.at((k + o) * step, s));
+    const was = c.at(k * step, s);
+    worst = Math.max(worst, was - Math.max(...own), Math.min(...own) - was);
+  }
+  assert.ok(worst < 0.12, `${worst}`);
+});
+
+test("a shape is every size of its picture, its cover kept, and where each row begins and ends", () => {
+  const px = new Float32Array(SW * SH * 4);
+  for (let j = 0; j < SH; j++) for (let i = 8; i < 24; i++) px.set([0.04, 0.09, 0.01, 1], (j * SW + i) * 4);
+  const levels = shapeOf(px);
+  assert.equal(levels[0][(5 * SW + 10) * 4 + 1], 77, 'the root of the light');
+  const n = levels[0].length - SH * 2;
+  assert.deepEqual([levels[0][n], levels[0][n + 1]], [8, 24]);
+  assert.equal(levels[5][3], 128, 'a texel across: half of it covered');
+  assert.equal(STRIDE, tree(0, 0, 1).length);
 });
 
 test("the water's depth is the bed's (land.js groundHeight)", async () => {
