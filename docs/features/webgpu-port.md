@@ -28,8 +28,9 @@ physics, world generation and their tests are not touched. GPU-driven culling (c
 | the trip's paper trees, twins and sky | `trip.js` | **never built** |
 | light shafts, sun fans, bloom, speed blur, grade | `post.js` | **bypassed**: the renderer tone maps to the screen |
 
-**Other art styles**: Low-poly, Pixar and Cartoon are locked for players ("soon") and are not ported. Forced past the lock
-they lose every patched material on the WebGPU renderer; on this branch look at them with `?backend=classic` only.
+**Other art styles** are locked for players ("soon"; `?style=` is refused too) and are not ported. Forced past the lock on
+this renderer: **Low-poly does not start** (`tripTerrain` has no photos to build from), **Pixar's ground is black** and its
+animals and people are missing, **Cartoon** runs with the plain stand-ins (no toon shading). Use `?backend=classic` for them.
 
 ## Switches
 
@@ -61,6 +62,8 @@ When the last package is in and the owner has signed the picture off: delete the
 - Sun: `lights.js` replaces three's node for every `DirectionalLight`. On `env.sun` it does the shadow fade into the dapple
   and the low-sun ground lift and rim. A material talks to it by plain properties: `owNoCanopy`, `owOpen`, `owGround`,
   `owRim`, `owOneTap` (`lights.js` header).
+- The baked sky as diffuse light on every Lambert and Phong material: WebGLRenderer does this, three's node versions do not
+  (found by `--linear`: leaves were 15 to 18% too dark in the shade).
 - Sky fill: `HemisphereLight` without r188's reflection of it (what `installShaderPatches` turned off).
 
 **Shared helpers**: `live(holder)` a game uniform (`shared.uTime`) as a node; `perMaterial(name, type)` a number that differs
@@ -80,6 +83,8 @@ They are frozen while packages run: a package that needs a change says so in its
    `alphaTest > 0` the map's alpha times `colorNode.a`. So: `customDepthMaterial` and its GLSL are ignored; a dither goes in
    `opacityNode`, or in `maskNode` with `maskShadowNode = bool(true)`; never read `materialReference` in `colorNode` of a
    caster with an alpha test (it looks at the shadow material): `ownMap()`.
+   WebGLRenderer also cuts the shadow of an `alphaToCoverage` material at 0.5, not at its `alphaTest`; here say so yourself
+   (`trees.js` `uShadowCut`; crowns shaded a tenth more ground without it). `main.js` turns it on for leaves after they are made.
 5. At most 8 vertex buffers and 16 attributes a draw on WebGPU (the matrix is one buffer, four attributes). Use the one `M`.
 6. `normalNode` is in view space. Double-sided foliage must not flip on its back faces: `LeafMaterial` sees to it.
 7. Points are one pixel on WebGPU: make instanced quads.
@@ -100,8 +105,24 @@ flags the other tools use give a WebGPU device whose canvas never shows, so the 
 The other tools that launch a browser (`gpucost`, `popmeter`, `fademeter`, `cullcheck`, `cpuframe`, `swim`, `soundlevel`)
 need `backend=classic` in their URL for now, and some read `WebGLRenderer` internals (package "device").
 
-Compare with classic's **default** picture, post and all, not with `?nopost`: the classic sky, water and impostors write
-linear light with no tone mapping of their own, so without post their colours are wrong there (far too dark and blue).
+**The measure is `--linear`**: both renderers draw the scene into a half-float target, before any post, and the tool puts the
+same plain curve on both, without the HUD:
+
+```
+node tools/shotset.cjs tools/webgpu_views.json --linear --backend classic --out A
+node tools/shotset.cjs tools/webgpu_views.json --linear --backend webgpu  --out B
+node tools/imgdiff.mjs A B --out DIFF      # DIFF/*.png is the difference x4: what is ported is black
+```
+
+It takes the ride's scene, so `title` and `workshop` show the trail there: compare those two without it. `?nopost` is **not** a
+reference: the classic sky, water and impostors then reach the screen without tone mapping and the fog is mixed in after it,
+so the sky comes out dark blue and far hills nearly black. Do not edit `src/` while a set runs (Vite reloads the page).
+
+What it says today, bare ground alone (z 560, 1120, sunset 1040): mean difference 0.2 to 0.3 of 255 over 8 px blocks; what is
+left is grain in the ground photos. Sunlit ground under trees and leaves in the shade match to 0.2 on their mean; a weave shows
+there because the soft shadows' and the level-of-detail fades' dither falls on other pixels. The two port backends against each
+other: under 0.5 on the still views (more after a ride of several frames, where the dither moves).
+`?backend=classic` against `main`'s own build: 0.01 to 0.6.
 
 Built `app.js`: 1,680 kB (534 kB gzipped) on `main`, 2,344 kB (717 kB) here while it carries both renderers.
 
@@ -111,9 +132,10 @@ Headless SwiftShader says nothing about speed, and nothing about a real device's
 
 Independent: each owns the files named and no two share one. `atmosphere.js`, `lights.js`, `foliage.js`, `index.js`, `kit.js`,
 `main.js` belong to the coordinator. For all: read this file and the GLSL reference named, keep its numbers and names, day and
-sunset, both backends. **Accepted when** the named views beside `?backend=classic` show the piece the same by eye, the console
-has no new line, a shot after `t.run(9, { speed: 8 })` is clean, and `node tools/testsum.mjs original-shader clearlight docs`
-passes.
+sunset, both backends. **Accepted when** the piece is black, or near it, in the `--linear` difference (above) of the named
+views, those views look the same beside classic's default picture by eye, the console has no new line, a shot after
+`t.run(9, { speed: 8 })` is clean, and `node tools/testsum.mjs original-shader clearlight docs`
+passes, with the tests that name the files you edited (`grep -l <file> tests/*`: several read the source).
 
 | package | owns | ports | look at |
 | --- | --- | --- | --- |

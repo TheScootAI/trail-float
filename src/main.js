@@ -230,14 +230,16 @@ async function boot() {
   // after its upload (memwins, terrain.js) or lives only on the GPU (render targets) is refilled by restoreGraphics,
   // below. Lost while loading: the page loads again. ?memwins=0: no handler (the build as it was).
   const gl = { down: false, restoring: false, again: false, restore: null }; // down: lost, or restored and not refilled yet (no frame is drawn)
-  if (memwins.on && !gpu) {
+  if (memwins.on) {
     canvas.addEventListener('webglcontextlost', (e) => {
+      if (gpu) return; // (src/gpu/index.js starts the page again)
       e.preventDefault();
       memwins.lost++;
       gl.down = true;
       if (gl.restore) gl.restore('lost');
     });
     canvas.addEventListener('webglcontextrestored', () => {
+      if (gpu) return;
       if (!gl.restore) return location.reload(); // (lost while loading: start again)
       gl.restore('restored');
     });

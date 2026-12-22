@@ -38,9 +38,12 @@ const casting = (shape, crown) => (p0) => {
 export function leafMaterial(map, alphaTest, uniforms) {
   const mat = new LeafMaterial({ map, alphaTest: Math.min(alphaTest, 0.4), side: DoubleSide, vertexColors: true });
   mat.name = 'ow-leaf';
-  mat.ow = uniforms;
+  // WebGLRenderer cuts the shadow of a material with alphaToCoverage at 0.5, whatever its alphaTest; this one does not, and
+  // crowns shaded a tenth more ground. (Read when drawn: main.js turns alphaToCoverage on after the materials are made.)
+  mat.ow = { ...uniforms, uShadowCut: { get value() { return mat.alphaToCoverage ? 0.5 : 0; } } };
   place(mat, leaves, casting(leaves, TIME.crownShadow));
   const photo = ownMap();
+  mat.maskShadowNode = photo.a.greaterThanEqual(perMaterial('uShadowCut', 'float'));
   mat.colorNode = vec4(unpremultiply(photo), 1);
   // keep coverage as cards shrink with distance, then dither out into the next level. (Alpha goes in the opacity: the shadow
   // pass takes the map's own and the colour's, never this, so its cut-out has no dither.)

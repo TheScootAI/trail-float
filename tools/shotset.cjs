@@ -15,6 +15,8 @@
 //   wait      ms after the script, default 300
 //   backend   what draws it (default: --backend, else webgpu): 'webgpu', 'fallback' (the same renderer on WebGL 2) or
 //             'classic' (the old WebGL renderer); the browser gets the flags it needs, and each line prints [what drew it]
+//   linear    true (or --linear for all): the scene's own linear light, no post, no HUD, one plain curve: the same
+//             measure on every backend, to compare with tools/imgdiff.mjs (a page's ?nopost is not: docs/features/webgpu-port.md)
 // Without --base it starts Vite itself on a free port (and stops it); --base http://localhost:5173/
 // uses a running server. Prints only console errors / warnings, page errors, script results
 // and the PNG paths. Default --out is ./shots (relative to the current directory).
@@ -90,7 +92,7 @@ async function startVite() {
   throw new Error('vite did not answer in 30 s');
 }
 
-async function shoot(browser, base, v, out, verbose, backend) {
+async function shoot(browser, base, v, out, verbose, backend, linear) {
   const [w, h] = v.size || [844, 390];
   // touch: true emulates a phone's coarse pointer (pause button, speed picker, touch sticks show)
   const ctx = v.touch ? await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true }) : null;
@@ -118,6 +120,7 @@ async function shoot(browser, base, v, out, verbose, backend) {
     }
     await page.waitForTimeout(v.wait ?? 300);
     await page.evaluate(DRAIN);
+    if (v.linear || linear) await page.evaluate(LINEAR);
     await page.screenshot({ path: file });
     const drawn = await page.evaluate('window.__tf ? window.__tf.backend || "classic" : "?"'); // (what really drew it: the renderer may have fallen back)
     console.log(`${file}   [${drawn}]   ${url}`);
@@ -133,10 +136,42 @@ async function shoot(browser, base, v, out, verbose, backend) {
  * `t.run` loop's queue of them times out. Nothing to wait for on WebGL. */
 const DRAIN = 'window.__tf?.renderer?.backend?.device?.queue.onSubmittedWorkDone().then(() => undefined)';
 
+/** The scene into a half-float target on any backend, then sRGB of x / (1 + x) on a canvas over the page. */
+const LINEAR = `(async () => {
+  const t = window.__tf, r = t.renderer, W = innerWidth & ~31, H = innerHeight; // (a WebGPU row is a multiple of 256 bytes: 32 pixels)
+  const scene = t.terrain.group.parent;
+  let Target = null; // (three is not on the page: the sun's shadow map knows its class)
+  scene.traverse((o) => { if (o.isLight && o.shadow && o.shadow.map) Target ||= o.shadow.map.constructor; });
+  const rt = new Target(W, H, { type: 1016, samples: 0 });
+  const was = [r.getRenderTarget(), t.camera.aspect];
+  t.camera.aspect = W / H;
+  t.camera.updateProjectionMatrix();
+  r.setRenderTarget(rt);
+  r.clear();
+  r.render(scene, t.camera);
+  let px = new Uint16Array(W * H * 4);
+  if (r.isWebGLRenderer) r.readRenderTargetPixels(rt, 0, 0, W, H, px);
+  else { const a = await r.readRenderTargetPixelsAsync(rt, 0, 0, W, H); px = new Uint16Array(a.buffer, a.byteOffset, px.length); }
+  r.setRenderTarget(was[0]);
+  const half = (h) => { const e = (h >> 10) & 31, f = h & 1023; return h & 32768 ? 0 : e === 31 ? 65504 : e ? 2 ** (e - 15) * (1 + f / 1024) : f * 2 ** -24; };
+  const lut = new Uint8ClampedArray(65536).map((_, h) => { const x = half(h), y = x / (1 + x); return 255 * (y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055); });
+  const cv = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = cv.getContext('2d'), im = g.createImageData(W, H);
+  const topFirst = !!(r.backend && r.backend.isWebGPUBackend);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, j = ((topFirst ? y : H - 1 - y) * W + x) * 4;
+    for (let c = 0; c < 3; c++) im.data[i + c] = lut[px[j + c]];
+    im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  cv.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483647';
+  document.body.append(cv);
+})()`;
+
 async function main() {
   const argv = process.argv.slice(2);
   if (!argv.length || argv.includes('--help') || argv.includes('-h')) {
-    console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(0, 20).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(0, 22).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
     return;
   }
   const opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
@@ -166,7 +201,7 @@ async function main() {
       while (queue.length) {
         const v = queue.shift();
         const b = backendOf(v, run);
-        await shoot(browsers[argsFor(b)], base, v, out, argv.includes('--verbose'), b);
+        await shoot(browsers[argsFor(b)], base, v, out, argv.includes('--verbose'), b, argv.includes('--linear'));
       }
     }));
   } finally {

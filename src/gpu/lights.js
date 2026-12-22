@@ -9,8 +9,8 @@
 //   owOneTap    true: one shadow-map tap instead of five (leaves and grass: nobody can tell)
 //   owRim       0..1: how much back-light edge it gets at a low sun (default 1)
 import { DirectionalLight, HemisphereLight } from 'three';
-import { DirectionalLightNode, HemisphereLightNode } from 'three/webgpu';
-import { Fn, If, float, mix, texture, uniform, renderGroup, positionWorld, positionViewDirection, cameraPosition, normalView, normalWorld, diffuseColor } from 'three/tsl';
+import { DirectionalLightNode, HemisphereLightNode, IrradianceNode, MeshLambertNodeMaterial, MeshPhongNodeMaterial } from 'three/webgpu';
+import { Fn, If, float, mix, texture, uniform, renderGroup, positionWorld, positionViewDirection, cameraPosition, normalView, normalWorld, diffuseColor, pmremTexture, materialEnvIntensity } from 'three/tsl';
 import { owCanopyShade } from './atmosphere.js';
 import { TIME } from '../timeofday.js';
 
@@ -72,7 +72,19 @@ class SkyLightNode extends HemisphereLightNode {
   }
 }
 
+/** The scene's environment on Lambert and Phong materials, as diffuse light: WebGLRenderer gives it to them (r188), three's
+ * node versions do not, and leaves, grass and steel came out a third too dark in the shade. (Beside a light map of the
+ * material's own, of which the game has none; env.js bakes one environment, so its node is kept by the texture.) */
+const skies = new WeakMap();
+function lambertSky(builder) {
+  const map = builder.environmentNode && builder.environmentNode.value;
+  if (!map || builder.material.envMap) return null;
+  if (!skies.has(map)) skies.set(map, pmremTexture(map).context({ getUV: () => normalWorld, getTextureLevel: () => float(1) }).mul(Math.PI));
+  return new IrradianceNode(skies.get(map).mul(materialEnvIntensity));
+}
+
 export function installLights(plan) {
+  for (const M of [MeshLambertNodeMaterial, MeshPhongNodeMaterial]) M.prototype.setupLightMap = lambertSky;
   fade.from.value = plan.fade[0];
   fade.to.value = plan.fade[1];
   DirectionalLight.registerNode(SunLightNode);
