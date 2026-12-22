@@ -125,11 +125,31 @@ export function keepShaders(renderer) {
   };
 }
 
+/**
+ * Nothing is left out of a picture: three does not draw a thing whose pipeline was asked for ahead (drawUnseen) and is not
+ * finished, and says nothing. A mushroom field reached by Start at stood without its ground for seconds. A frame of the game
+ * waits for it instead, as WebGLRenderer does; drawUnseen's own picture, which nobody sees, leaves it out.
+ */
+export function neverSkip(renderer) {
+  const pipelines = renderer._pipelines;
+  const { backend } = renderer;
+  const isReady = pipelines.isReady;
+  pipelines.isReady = function (o) {
+    if (isReady.call(this, o)) return true;
+    const p = this.get(o).pipeline;
+    if (Object.hasOwn(this, 'updateForRender') || !p || backend.get(p).error) return false; // (warming, or it cannot be built: three has said why)
+    if (backend.isWebGPUBackend) backend.pipelineUtils.createRenderPipeline(o, null); // (the same again, now: the one asked for takes its place when it comes)
+    else backend._completeCompile(o, p); // (WebGL 2: wait for the link)
+    return isReady.call(this, o);
+  };
+}
+
 /** All of it: src/gpu/index.js, once the renderer is ready and before anything is drawn. */
 export function installDevice(renderer) {
   callUploads(renderer);
   dropWithGeometry(renderer);
   keepShaders(renderer);
+  neverSkip(renderer);
 }
 
 /**
@@ -138,10 +158,11 @@ export function installDevice(renderer) {
  * the next frame covers. three's compileAsync leaves the shadow pass out and skips what the camera does not see.
  * The rest of the scene stays out by a layer of its own: only the groups and the lights are on it. Counts of 0 are fine (a
  * layer of plants with none about: its pipeline is made, nothing is drawn). The node materials are turned into shaders here
- * and now (the caller's idle time); the driver's part runs beside the game: the promise is done when it is.
+ * and now (the caller's idle time); the driver's part runs beside the game: the promise is done when it is. `now`: the driver's
+ * part in line too, for what the very next frame shows (behind a fade or the loading screen).
  */
 export const WARM_LAYER = 30;
-export function drawUnseen(renderer, scene, camera, groups, target) {
+export function drawUnseen(renderer, scene, camera, groups, target, now = false) {
   const pipelines = renderer._pipelines;
   const jobs = [];
   const cam = camera.clone(); // (three draws a shadow map once a frame for each camera)
@@ -162,9 +183,11 @@ export function drawUnseen(renderer, scene, camera, groups, target) {
     });
   }
   const was = renderer.getRenderTarget();
-  pipelines.updateForRender = function (o) {
-    this.getForRender(o, jobs); // (with a list to put its promises on, three asks the driver for them asynchronously)
-  };
+  if (!now) {
+    pipelines.updateForRender = function (o) {
+      this.getForRender(o, jobs); // (with a list to put its promises on, three asks the driver for them asynchronously)
+    };
+  }
   try {
     renderer.updateFrame(0);
     renderer.setRenderTarget(target || renderer._getFrameBufferTarget());
