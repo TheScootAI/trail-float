@@ -175,3 +175,10 @@ of it: an alpine wall under snow all the way round, one strip sampled by bearing
   `?backend=fallback` after a change here. A bush's billboard has no dark skirt (`vUp`): its mesh has none.
 - Cost: no download, texture, draw call or triangle, the same atlas; one 512 x 1024 target with four samples while the atlas is baked (freed
   after). A billboard pixel costs a division more. In a fade band both levels are drawn where the dither drew one of them.
+
+## Second look pass: whites by day (`LOOK2`)
+
+White daisies and a white rail guard close up had a neon halo by day. The bloom began at 0.92 and sunlit white is 1.3 to 1.7 in the scene's
+own light (read from `post.sceneRT` at z 1240: daisies 1.6, HowLau's rail 1.5, pale stones 1.4; clouds at most 1.2; the board's
+white light bar 2.7). By day it now begins at 2 (`timeofday.js` `BLOOM_FROM`, read by `post.js` and `gpu/post.js`), so the light bar, the sun and its
+glint on water still glow. The guard's colour is as it was. A sunset and `?look=0` keep 0.92. The beam's half of this pass: `headlight.md`.

@@ -98,3 +98,12 @@ The owner, on a portrait phone: "Put the setting right above the color selection
 - On a tall screen (`max-aspect-ratio: 1/1`) the board tuning box (Pushback warning, Sensitivity) is moved into the panel, between the header and "Rail guards" (`placeTune` in `workshop.js`; it moves back on a wide screen, where it keeps its bottom-left corner).
 - `open()` raises a veil ("Loading the workshop…", a spinner) at once, builds the room one frame later (`_build`, so the veil is painted first) and takes the veil down after the room's first two drawn frames (the shaders compile in the first). Back works under it; a close during the load cancels the build (`_token`). `open(style, rider, true)` is the synchronous form for tests and `window.__tf.workshop.open()`.
 - Not verifiable here: how long the load really takes on a phone (no GPU).
+
+## The whole board on a phone (2026-12-22)
+
+On a phone held sideways the Board tuning box lay over the board's lower half and tail: the camera only made room for the colour
+panel. When the box starts above 70% of the screen's height (`LOW_TUNE`; 844 x 390, 932 x 430, 667 x 375, 568 x 320), the free space
+is what is left of the panel and above the box, and `fitBoard()` stands back just far enough for the board's outline (96 of its outermost
+points, found once) to fill it, with its middle in that space's middle, from any side the player turns it to. Zoomed in, the wheel comes to
+the middle, and never closer than before (0.56 m). No panel moved. Wider screens and a phone held upright are pixel for pixel as they were.
+At 667 and 568 wide the box itself still runs under the colour panel (its Sensitivity row is cut off): not touched. Test: `boardstyle.test`.

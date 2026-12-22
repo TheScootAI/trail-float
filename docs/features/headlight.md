@@ -122,6 +122,38 @@ What was tried before (sunset, High, 844 x 390, chase camera):
   which is what showed from behind; riding into the sun that pool was all there was (the owner's
   note above), so it was replaced by the beam described first.
 
+## Friends keep their colour (2026-12-22, `LOOK2`; `?look=0` is the beam above)
+
+At a sunset a friend 8 to 11 m ahead was a white ghost (Gent's pink coat, HowLau's grey shirt), a sign lost its brown, leaves
+went mint, and the beam lay on the trail as a pool with a sharp pointed tip. An upright face 10 m out got 28 of the lamp's light where the
+sunset's sun is 5.6. `TIME.headlight` keeps its reach, brightness and aim; `BEAM` (`timeofday.js`) is laid over it:
+
+- `most` 4: the most light on any surface, square on, eased into (`x / sqrt(1 + (x / most)^2)`). The lamp never outshines the sun.
+- `cap` 0.2: the most a surface may send back, by its colour's brightest channel, eased the same way, so all three channels go
+  down together and the hue stays. A pale coat, a sign, a white rail or a leaf meets it; dark bark hardly does. The ground has its own,
+  `ground` 0.6, so the beam still shows on the tread.
+- `near` 0.8 to 4.5 m from the lamp: it comes up over these metres (the pointed tip was where the cone met the ground).
+- `angle` 22, `penumbra` 1, the cone's falloff squared: the same core as 18 degrees at 0.7 (within 8% of it out to 9 degrees off the axis) and
+  a tail in place of an edge.
+
+No material was touched: it is one step in the spot loop, just before the material takes the light. WebGL: `board.js` `beamGLSL`,
+put in by `installBeam` after `installShaderPatches` (it needs the `directLight.visible` guard that puts in). WebGPU: `gpu/lights.js` `BeamLightNode`.
+Only the headlight takes it, not the Workshop's lamp: `decay < 1` in the GLSL (that lamp has 2), `light.isOwBeam` in TSL. Foliage is what has
+neither `owRim` nor `owGround`; it takes light from the side too, so its share is worked out that way.
+
+Measured (classic, High, 844 x 390, mean RGB; old beam / now / no headlight):
+
+| patch | old | now | none |
+| --- | --- | --- | --- |
+| Gent's coat, 11 m (z 1880) | 241 208 183 | 158 102 101 | 94 55 70 |
+| his black hair | 151 126 123 | 65 56 63 | 17 13 24 |
+| tread 3 to 5 m (z 3560, from above) | 217 168 103 | 193 136 81 | 155 93 55 |
+| tread 8 m | 185 128 81 | 179 123 76 | 155 95 58 |
+| tread past the friends | 166 107 61 | 166 107 60 | 163 104 58 |
+
+Cost: a few arithmetic steps on pixels inside the cone; no texture, draw call or program more. Tests: `headlight.test`.
+Not checked: a phone, a real GPU, the beam moving through a turn.
+
 ## Which materials take it
 
 Every `MeshStandardMaterial` and `MeshLambertMaterial` in the scene takes the spot from three's

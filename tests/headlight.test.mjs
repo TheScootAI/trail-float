@@ -2,6 +2,7 @@
 // forward and riding switch, at any heading, and off is intensity 0 with the light still there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import * as THREE from 'three';
 import { addHeadlight, aimHeadlight } from '../src/rider/board.js';
 import { WHEEL_R } from '../src/rider/dims.js';
@@ -69,4 +70,56 @@ test('off is intensity 0, never removed (a light is baked into every program)', 
   assert.equal(h.light.castShadow, false);
   aimHeadlight(h, 1, 1);
   assert.equal(h.light.intensity, TIME_PRESETS.sunset.headlight.intensity);
+});
+
+// LOOK2's beam (docs/features/headlight.md "Friends keep their colour"): friends, signs and leaves in the beam burnt out to white.
+const node = (code, env = {}) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, CLEARLIGHT: '', LOOK2: '', ...env }, cwd: new URL('..', import.meta.url), encoding: 'utf8' }).trim().split('\n').pop());
+const LOOK = { CLEARLIGHT: '1', LOOK2: '1' };
+
+test('the look pass only: ?look=0 has the old beam and the old glow; by day white does not glow', () => {
+  const code = "const t = await import('./src/timeofday.js'); console.log(JSON.stringify([t.BEAM, t.BLOOM_FROM]))";
+  assert.deepEqual(node(code), [null, 0.92]);
+  const [beam, from] = node(code, LOOK);
+  assert.ok(beam.cap > 0 && beam.most > 0);
+  assert.ok(from > 1.8 && from < 2.7, 'over sunlit white (1.3 to 1.7), under the light bar (2.7)');
+});
+
+test('the beam patch goes into the spot loop, right before the material takes the light', () => {
+  const [ok, warned, text] = node(`const THREE = await import('three'); const env = await import('./src/world/env.js'); const { pickQuality } = await import('./src/quality.js');
+    const { installBeam } = await import('./src/rider/board.js'); const { BEAM } = await import('./src/timeofday.js');
+    const w = []; console.warn = (...a) => w.push(a.join(' '));
+    env.installShaderPatches(pickQuality(new URLSearchParams('q=high')), { headlight: true });
+    const ok = installBeam(THREE.ShaderChunk, BEAM); console.log(JSON.stringify([ok, w, THREE.ShaderChunk.lights_fragment_begin]));`, LOOK);
+  assert.equal(ok, true);
+  assert.deepEqual(warned, []);
+  const at = text.indexOf('spotLight.decay < 1.0');
+  assert.ok(at > text.indexOf('getSpotLightInfo( spotLight,') && at < text.indexOf('if ( directLight.visible ) RE_Direct(', at));
+  assert.equal(text.split('spotLight.decay < 1.0').length, 2, 'once');
+  assert.ok(TIME_PRESETS.sunset.headlight.decay < 1, 'what tells the headlight from the Workshop lamp (decay 2)');
+});
+
+test('a friend 10 m out keeps their colour, the far trail its light, and the ground shows no tip', () => {
+  const beam = node("const t = await import('./src/timeofday.js'); console.log(JSON.stringify(t.BEAM))", LOOK);
+  const s = TIME_PRESETS.sunset.headlight;
+  const h = s.up + WHEEL_R;
+  const rad = Math.PI / 180;
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const reach = (d) => d ** -s.decay * Math.max(0, 1 - (d / s.distance) ** 4) ** 2;
+  const cone = (o, a) => smooth(Math.cos(o.angle * rad), Math.cos(o.angle * (1 - o.penumbra) * rad), Math.cos(a));
+  const ease = (x) => 1 / Math.sqrt(1 + x * x);
+  // what a surface sends back (its colour's brightest channel `c`), `face` square on, at d m and `a` off the axis: before, now
+  const old = (c, d, a, face) => (s.intensity * cone(s, a) * reach(d) * face * c) / Math.PI;
+  const now = (c, d, a, face, cap) => {
+    const e = s.intensity * cone(beam, a) ** 2 * smooth(...beam.near, d) * reach(d) * face;
+    const out = (c * e * ease(e / beam.most)) / Math.PI;
+    return out * ease(out / cap);
+  };
+  const coat = [old(0.8, 10, 0, 1), now(0.8, 10, 0, 1, beam.cap)];
+  assert.ok(coat[0] > 3 && coat[1] <= beam.cap && coat[1] > beam.cap * 0.8, `a pale coat 10 m out: ${coat}`);
+  assert.ok(now(0.03, 10, 0, 1, beam.cap) < 0.05, 'black hair stays black');
+  const dirt = (d) => [old, now].map((f) => f(0.35, Math.hypot(h, d), Math.atan(h / d) - Math.atan(h / s.aim), h / Math.hypot(h, d), beam.ground));
+  for (const d of [12, 20, 30, 40]) assert.ok(dirt(d)[1] > 0.9 * dirt(d)[0], `the trail ${d} m out keeps its light: ${dirt(d)}`);
+  // the brightest step between two spots half a metre apart: what drew the tip
+  const step = (i) => { let m = 0; for (let d = 1; d < 12; d += 0.1) m = Math.max(m, Math.abs(dirt(d + 0.5)[i] - dirt(d)[i])); return m; };
+  assert.ok(step(1) < 0.4 * step(0), `the edge is soft: ${step(0)} before, ${step(1)} now`);
 });
