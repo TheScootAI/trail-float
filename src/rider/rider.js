@@ -280,6 +280,11 @@ export class Rider {
     this.riseT = 1;
     this.from = Object.fromEntries(JOINTS.map((n) => [n, v()]));
     this.to = Object.fromEntries(JOINTS.map((n) => [n, v()]));
+    // where the rider really is (advance): the root's matrix and the joints as solved from the sim itself. `root` and `j`
+    // hold what is DRAWN, between two physics steps (draw); a fall starts from these, and `body` is what the friends, the
+    // pile-ups, the ambulance and the wildlife go by, so nothing drawn ever gets back into the ride (drawview.js)
+    this.body = v();
+    this.real = { m: new THREE.Matrix4(), j: Object.fromEntries(JOINTS.map((n) => [n, v()])) };
   }
 
   /**
@@ -365,9 +370,7 @@ export class Rider {
     // (the body carries on the way the board was travelling: after a crooked landing, 'sideways', that is not where the nose points)
     const sn = Math.sin(sim.moveYaw ?? sim.yaw);
     const cs = Math.cos(sim.moveYaw ?? sim.yaw);
-    const J = this.j;
-    const root = this.root;
-    root.updateMatrix();
+    const J = this.real.j;
     // how much of the board's speed each part of the body keeps
     const lower = { ankL: 1, ankR: 1, toeL: 1, toeR: 1, kneeL: 1, kneeR: 1, hipL: 1, hipR: 1, pelvis: 1 };
     let drop = 0;
@@ -419,7 +422,7 @@ export class Rider {
     const vy0 = sim.grounded ? Math.max(0, sim.vy) * 0.5 : sim.vy;
     this.ragdoll.start(
       (name, out) => {
-        _d.copy(J[name]).applyMatrix4(root.matrix);
+        _d.copy(J[name]).applyMatrix4(this.real.m);
         out.x = _d.x;
         out.y = _d.y;
         out.z = _d.z;
@@ -444,6 +447,12 @@ export class Rider {
    * @param colliders things the ragdoll can hit (trees, rocks)
    */
   update(sim, board, dt, colliders) {
+    this.advance(sim, board, dt, colliders);
+    this.draw(sim, board);
+  }
+
+  /** The frame's time passing (the springs, the arms, the fall) and the pose the sim itself is in: `real`, `body`. Then draw(). */
+  advance(sim, board, dt, colliders) {
     this.t += dt;
     if (this.loading || this._glow) this._shimmer();
     this.boardM.copy(board.userData.tilt.matrix); // base frame -> foot pads (see poseBoard)
@@ -454,9 +463,7 @@ export class Rider {
       this.fall.calm = this.ragdoll.energy < 0.06 ? this.fall.calm + dt : 0;
       this._jointsFromRagdoll();
     } else {
-      this.root.position.set(sim.x, sim.y, sim.z);
-      this.root.rotation.set(0, sim.yaw, 0);
-      this._varial(sim);
+      this._stand(sim);
       const mi = this._mi;
       mi.v = sim.v;
       mi.steer = sim.steer;
@@ -473,7 +480,50 @@ export class Rider {
       if (this.hold.w > 0) this._holdHands();
       if (this.rise > 0) this._rise(dt);
     }
+    this._keep();
+    for (const name of JOINTS) this.real.j[name].copy(this.j[name]);
+  }
+
+  /**
+   * Put the figure where it is drawn. @param seen the sim itself (the pose advance() left) or DrawView.at()'s view of it
+   * (drawview.js), the board already posed from the same: the pose is solved again from that, with no time passing.
+   * @param smooth draw a tumbling body between its own last two substeps
+   */
+  draw(seen, board, smooth = false) {
+    if (this.fall.active) {
+      if (smooth) {
+        for (const name of JOINTS) this.ragdoll.drawn(name, this.to[name]);
+        this._jointsFromWorld(this.to);
+      }
+    } else if (smooth) {
+      this.boardM.copy(board.userData.tilt.matrix);
+      this._stand(seen);
+      this._pose(seen, 0);
+      if (this.hold.w > 0) this._holdHands();
+      if (this.rise > 0) this._rise(0);
+    }
     this._place();
+  }
+
+  /** A hit stop (main.js): the pose holds as it is and goes along with the board, the real one with `sim`, the drawn with `seen`. */
+  carry(sim, seen) {
+    for (const s of [sim, seen]) {
+      this.root.position.set(s.x, s.y, s.z);
+      this.root.rotation.set(0, s.yaw, 0);
+      if (s === sim) this._keep();
+    }
+  }
+
+  _keep() {
+    this.root.updateMatrix();
+    this.real.m.copy(this.root.matrix);
+    this.body.copy(this.root.position);
+  }
+
+  _stand(sim) {
+    this.root.position.set(sim.x, sim.y, sim.z);
+    this.root.rotation.set(0, sim.yaw, 0);
+    this._varial(sim);
   }
 
   /**
@@ -850,7 +900,7 @@ export class Rider {
   /** Back on the board. @param rise seconds to ease up from where the body lies (0: at once, behind a fade) */
   endFall(rise = 0) {
     if (rise > 0 && this.fall.active) {
-      for (const name of JOINTS) this.from[name].copy(this.j[name]).add(this.root.position);
+      for (const name of JOINTS) this.from[name].copy(this.real.j[name]).add(this.body);
       this.rise = this.riseT = rise;
     } else this.rise = 0;
     this.fall.active = false;

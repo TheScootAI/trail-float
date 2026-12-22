@@ -157,6 +157,8 @@ a vertex-shader effect, nothing simulated, solid things do not move.
 **Game time vs wall time.** `update()` computes `simDt` (0 while paused) and passes it to
 everything time-driven. `tick()` advances the sim; `present()` streams the world. The
 debug hook `__tf.run()` calls the same two functions, so tests exercise the real loop.
+What is drawn is between the last two physics steps (`rider/drawview.js`): decide from `sim` and `rider.body`, draw from
+`seen` and `rider.root` (`docs/gotchas.md`, "Judder").
 
 **Global shader patches.** `installShaderPatches()` rewrites three's fog and light
 chunks once, before any material compiles. Every built-in material therefore has a

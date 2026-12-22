@@ -44,6 +44,7 @@ import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, VARIAL_SAFE_V, airPace, airStretch, AIR_STRETCH, PRELOAD_HOP } from './rider/physics.js';
+import { DrawView } from './rider/drawview.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle, UNLOCK_KEY, parseUnlocks, serialiseUnlocks, ALL_UNLOCKED, isUnlocked } from './boardstyle.js';
 import { Stoke, Odometer, SWITCH_MULT, SIDE_TRAIL_MULT as SIDE_MULT, distText, pointsText, readFrame, newFrame } from './stoke.js';
@@ -205,6 +206,7 @@ downloads.onChange = (d) => {
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 const FIXED_STEP = 1 / 120; // physics step (s)
+const SMOOTH = params.get('smooth') !== '0'; // draw between the last two physics steps (rider/drawview.js); ?smooth=0: the last one, as before (it judders)
 const MAX_DOWN_TIME = 6; // longest wait after a wipe-out before resetting (s)
 const SETTLED_DELAY = 0.9; // ...shortened to this once the rider has come to rest
 const FADE_MS = 380; // must outlast the #fade CSS transition (0.35 s)
@@ -1137,7 +1139,7 @@ async function boot() {
   let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
   let lipCheered = null; // ... and the one the player was last cheered down
   let pushbackSaid = false;
-  const bodyOf = (r, s) => (r.fall.active ? r.root.position : s); // where a rider is: on the board, or lying where they fell
+  const bodyOf = (r, s) => (r.fall.active ? r.body : s); // where a rider is: on the board, or lying where they fell
   /** The rut song or a conversation's line was cut off (chatter.js `songCut`): the sound stops mid-line, the subtitle goes with it. */
   function cutLine() {
     if (!chatter.songCut) return;
@@ -1793,8 +1795,8 @@ async function boot() {
         // let go: she turns round on the spot where she stands (her hips), her board swinging round under her
         help.phase = 'turn';
         help.t = 0;
-        help.pel.x = her.j.pelvis.x;
-        help.pel.z = her.j.pelvis.z;
+        help.pel.x = her.real.j.pelvis.x;
+        help.pel.z = her.real.j.pelvis.z;
         const sn = Math.sin(help.spot.yaw);
         const cs = Math.cos(help.spot.yaw);
         help.piv.x = help.spot.x + cs * help.pel.x + sn * help.pel.z;
@@ -2316,7 +2318,7 @@ async function boot() {
       n++;
       p.id = id;
       p.sim = sim;
-      p.body = r.fall.active ? r.root.position : null;
+      p.body = r.fall.active ? r.body : null;
     };
     put('player', sim, rider);
     friends.slots.forEach((slot, i) => slot.name && put(i, slot.buddy.sim, slot.rider));
@@ -2325,8 +2327,9 @@ async function boot() {
     pileup.step(dt, pileRiders.slice(0, n));
   }
 
-  /** Advance the sim and everything that follows it by dt seconds of game time. */
   let acc = 0;
+  const eye = new DrawView(sim); // the player's board between two physics steps (rider/drawview.js) ...
+  let seen = sim; // ... as this frame draws it: for what is only looked at (the board, the rider, the camera, the grass pushed aside); the sim itself when not smoothing
   let summited = 0; // slot of the last mountain whose lookout the rider reached
   let sidewound = 0; // the last Sidewinder toast shown (slot and stage)
   /**
@@ -2343,7 +2346,11 @@ async function boot() {
     // the build line: paused, where the board now is (as pause() shows it); otherwise the plain build
     document.getElementById('build').textContent = state === 'paused' ? BUILD_TEXT + ' · z ' + Math.round(trailS()) + ' m' : BUILD_TEXT;
   }
-  function tick(dt, inp) {
+  /**
+   * Advance the sim and everything that follows it by dt seconds of game time. `smooth`: draw it between the last two
+   * physics steps (the game's own frames); false: where the sim now is (window.__tf's stepping, the tools).
+   */
+  function tick(dt, inp, smooth = false) {
     acc += worldDt(dt, SCALE); // (the one place the world's pace is set: see SCALE)
     friends.raceHold = ambulance.holds; // (race mode pauses while the ambulance has the ride: buddy.js)
     // stepping off at a stop, and the quick stop (rider/stepoff.js; docs/features/step-off.md): decided before the board
@@ -2365,31 +2372,40 @@ async function boot() {
     friends.stepOffOn = state === 'riding';
     if (TUTORIAL) tutHelp(dt); // (step 1: Michelle holding Pixie's hands; before the friends' steps and the poses)
     while (acc >= FIXED_STEP) {
+      eye.before();
+      friends.before();
       sim.step(FIXED_STEP, inp);
-      friends.step(FIXED_STEP, sim, rider.fall.active ? rider.root.position : sim, pileup);
+      friends.step(FIXED_STEP, sim, rider.fall.active ? rider.body : sim, pileup);
       pileUps(FIXED_STEP);
+      eye.after();
+      friends.after();
       acc -= FIXED_STEP;
     }
+    const alpha = smooth ? acc / FIXED_STEP : 1; // (under 1: the loop above)
+    seen = eye.at(alpha);
     // stepped off: tipped onto the tail by REST; a quick stop's slam (physics.js QS_SCRAPE): the trailing end down on the
     // dirt (the slope's own angle plus REST, from the sim's pitch), until the foot takes over. Which end is the stop's
     // latched `end` (stepoff.js): riding switch the nose, slammed and then rested on, never sim.travelSign (it is +1
     // again at a standstill)
     const offW = rider.offW;
-    const slam = sim.qsSlam * (1 - offW);
+    const pose = (s) => poseBoard(board, s, boardRest(offW, s.qsSlam * (1 - offW), rider.offEnd, rider.offEnd < 0 ? REST_NOSE : REST, s.slope, s.pitch));
     // a bonk's hit stop (HIT_STOP): for a few wall-clock hundredths of a second the rider's body and the board's attitude
     // hold the pose they had as the release went off, while both still go where the sim is (nothing that is game state
     // waits: the sim, the friends, the traffic, the timers, the camera, the sound and the HUD all carry on)
     const holdPose = hitStop > 0 && !sim.crashed && !rider.fall.active;
     hitStop = holdPose ? Math.max(0, hitStop - dt) : 0;
     if (holdPose) {
-      board.position.set(sim.x, sim.y, sim.z);
-      board.rotation.y = sim.yaw;
-      rider.root.position.set(sim.x, sim.y, sim.z);
-      rider.root.rotation.set(0, sim.yaw, 0);
-    } else poseBoard(board, sim, boardRest(offW, slam, rider.offEnd, rider.offEnd < 0 ? REST_NOSE : REST, sim.slope, sim.pitch));
+      board.position.set(seen.x, seen.y, seen.z);
+      board.rotation.y = seen.yaw;
+      rider.carry(sim, seen);
+    } else {
+      pose(sim); // (the rider's real pose first, a fall starts from it; then both as they are drawn)
+      rider.advance(sim, board, dt, sim.colliders);
+      if (seen !== sim) pose(seen);
+      rider.draw(seen, board, smooth);
+    }
     if (sim.tailScrape > 0) chase.shake = Math.max(chase.shake, TAIL_SHAKE * sim.tailScrape); // (a tiny judder, no more)
-    if (!holdPose) rider.update(sim, board, dt, sim.colliders);
-    friends.update(dt);
+    friends.update(dt, alpha);
     if (TUTORIAL) chatter.queue.length = 0; // (no voices in the tutorial: its prompts speak for the friends)
     else listen(dt);
     if (ambulance.holds) {
@@ -2402,23 +2418,23 @@ async function boot() {
     if (stokeOn()) stepStoke(worldDt(dt, SCALE)); // (game time: stoke.js)
     if (sim.grounded) groundY = sim.y;
     animals(dt);
-    dust.update(sim, dt);
+    dust.update(sim, dt, seen);
     // look behind (camera.js lookBackPose, a hard cut): held RB / R1 or B, riding only, never in a fall or with the ambulance
     chase.others.length = 0; // (friends kept off the reversed arm: camera.js armClear)
-    for (const f of friends.slots) if (f.name) chase.others.push(f.buddy.sim);
+    for (const f of friends.slots) if (f.name) chase.others.push(f.seen);
     chase.lookBack = (lookDbg.force ?? input.lookBack) && state === 'riding' && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds;
     chase.box = ambulance.shown ? vanBox : null; // (the arm never swings into the van: camera.js armBox)
     if (chase.box) Object.assign(vanBox, { x: ambulance.x, z: ambulance.z, yaw: ambulance.yaw });
     chase.plain = state === 'menu'; // (the title screen's backdrop: always the Normal view, camera.js)
-    chase.update(sim, rider.focusPoint(sim, focus), input, dt);
+    chase.update(seen, rider.focusPoint(seen, focus), input, dt);
     shared.uTime.value += dt;
     // foliage gives way to the rider (PUSH_GLSL); the wake follows a moment behind
-    const push = Math.min(1, 0.4 + Math.abs(sim.v) / 6);
-    shared.uRider.value.set(sim.x, sim.y, sim.z, push);
+    const push = Math.min(1, 0.4 + Math.abs(seen.v) / 6);
+    shared.uRider.value.set(seen.x, seen.y, seen.z, push);
     const wake = shared.uWake.value;
-    if (wake.y < -1e3 || Math.hypot(wake.x - sim.x, wake.z - sim.z) > 12) wake.set(sim.x, sim.y, sim.z, push);
-    wake.set(damp(wake.x, sim.x, 5, dt), damp(wake.y, sim.y, 5, dt), damp(wake.z, sim.z, 5, dt), push);
-    shared.uRiderDir.value.set(Math.sin(sim.yaw) * sim.travelSign, 0, Math.cos(sim.yaw) * sim.travelSign);
+    if (wake.y < -1e3 || Math.hypot(wake.x - seen.x, wake.z - seen.z) > 12) wake.set(seen.x, seen.y, seen.z, push);
+    wake.set(damp(wake.x, seen.x, 5, dt), damp(wake.y, seen.y, 5, dt), damp(wake.z, seen.z, 5, dt), push);
+    shared.uRiderDir.value.set(Math.sin(seen.yaw) * sim.travelSign, 0, Math.cos(seen.yaw) * sim.travelSign);
     // the top of a mountain: say so once, at the lookout
     const here = placeAt(Math.round(sim.z / PLACE_PERIOD));
     if (here && here.type === 'mountain' && here.k !== summited && Math.hypot(sim.x - here.lx, sim.z - here.lz) < 9) {
@@ -2704,7 +2720,7 @@ async function boot() {
     signs.update(camera);
     ruts.update(camera);
     landmarks.update(camera);
-    skills.update(camera, sim, dt);
+    skills.update(camera, sync ? sim : seen, dt); // (a seesaw's plank is where the wheel drawn on it is; a sync frame may follow a respawn, before the next tick)
     findMeshes.update(dt, sim.z, takenFind);
     wildlife.update(camera);
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
@@ -2763,7 +2779,7 @@ async function boot() {
     }
   }
 
-  function update(dt) {
+  function update(dt, smooth = false) {
     // knocked out (the ambulance has the ride, before the Ride over screen): look around the fallen rider by mouse drag, touch
     // drag or the right stick (input.js lookAround; the owner: "When you are out of health and laying on the ground, you should be
     // able to rotate the camera around."). Riding, the sticks never move the camera.
@@ -2783,7 +2799,7 @@ async function boot() {
     const simDt = state === 'paused' ? 0 : dt;
     if (state === 'riding') {
       if (!ambulance.holds) rideTime += simDt;
-      tick(simDt, auto.on ? autopilot() : input);
+      tick(simDt, auto.on ? autopilot() : input, smooth);
       health.step(simDt, !ambulance.holds && !sim.crashed && !rider.fall.active && !respawning && Math.abs(sim.v) > REGEN_MIN_V); // (heals slowly while riding clean)
       // "Take it easy" once the rider is back up after the fall that took health under LOW (held while a subtitle shows)
       if (lowPending && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds && hud.toast(`Take it easy · ${health.shown}% health`, 2600)) lowPending = false;
@@ -2798,7 +2814,7 @@ async function boot() {
         chase.orbit += dt * 0.07;
         chase.orbitHold = 1;
       }
-      tick(simDt, autopilot(0));
+      tick(simDt, autopilot(0), smooth);
     }
     if (TUTORIAL) {
       tutPrompt();
@@ -3072,7 +3088,7 @@ async function boot() {
         liftView(lx, ly);
         restream = true;
       }
-      update(dt);
+      update(dt, SMOOTH);
     }
     padFrame(dt);
     const c1 = prof ? performance.now() : 0;
@@ -3106,7 +3122,7 @@ async function boot() {
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
     stoke, odometer: () => odometer, findMeshes, unlocks: () => unlocks, // (stoke.js, world/finds.js: points, odometer, finds)
-    section, ownerHill, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, destinations, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
+    section, ownerHill, sim, board, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, destinations, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
     /** what is drawing: 'webgpu', 'fallback' (its WebGL 2 backend) or 'classic' (the WebGL renderer) */
     backend: gpu ? kit.backend : 'classic',
     /** the art style this page was loaded in (styles.js) */
@@ -3155,9 +3171,12 @@ async function boot() {
       }
       return { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail, air: sim.airTime };
     },
-    /** n frames of the loop's own update (the input polled: drags, a pad, the knockout's look-around), then draw one */
-    loop(n = 1, dt = 1 / 60) {
-      for (let i = 0; i < n; i++) update(dt);
+    /**
+     * n frames of the loop's own update (the input polled: drags, a pad, the knockout's look-around), then draw one.
+     * `smooth`: between the last two physics steps, as the game draws (rider/drawview.js); else where the sim now is
+     */
+    loop(n = 1, dt = 1 / 60, smooth = false) {
+      for (let i = 0; i < n; i++) update(dt, smooth);
       render(dt);
       return state;
     },

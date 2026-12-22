@@ -70,7 +70,8 @@ export class Dust {
     this.col[i * 4 + 2] = (KIT === 'pixar' ? 0.4 : 0.3) * tone;
   }
 
-  update(sim, dt) {
+  /** @param at where the board is drawn (drawview.js): the puffs start there; how many is the sim's */
+  update(sim, dt, at = sim) {
     const speed = Math.abs(sim.v);
     if (sim.grounded && !sim.crashed && speed > 1.5) {
       const effort = Math.abs(sim.accel) * 0.5 + Math.abs(sim.latAccel) * 0.6 + (1 - sim.onTrail) * 4 + sim.landing * 30;
@@ -82,9 +83,9 @@ export class Dust {
         this.emit -= 1;
         const side = (Math.random() - 0.5) * 0.18;
         this.spawn(
-          sim.x - sn * 0.12 * dir + cs * side,
-          sim.y + 0.04,
-          sim.z - cs * 0.12 * dir - sn * side,
+          at.x - sn * 0.12 * dir + cs * side,
+          at.y + 0.04,
+          at.z - cs * 0.12 * dir - sn * side,
           -sn * dir * speed * 0.12 + (Math.random() - 0.5) * 0.6 - cs * sim.latAccel * 0.05,
           0.35 + Math.random() * 0.5,
           -cs * dir * speed * 0.12 + (Math.random() - 0.5) * 0.6 + sn * sim.latAccel * 0.05,
@@ -103,9 +104,9 @@ export class Dust {
         const side = (Math.random() - 0.5) * 0.22;
         const fleck = Math.random() < TAIL_FLECK;
         this.spawn(
-          sim.x - sn * TAIL_AT + cs * side,
-          sim.y + 0.02,
-          sim.z - cs * TAIL_AT - sn * side,
+          at.x - sn * TAIL_AT + cs * side,
+          at.y + 0.02,
+          at.z - cs * TAIL_AT - sn * side,
           -sn * (0.6 + speed * 0.25) + (Math.random() - 0.5) * 0.9,
           (fleck ? 0.9 : 0.4) + Math.random() * 0.7,
           -cs * (0.6 + speed * 0.25) + (Math.random() - 0.5) * 0.9,

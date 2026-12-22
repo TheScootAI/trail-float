@@ -144,7 +144,7 @@ src/
   rider/
     physics.js  BoardSim
     buddy.js friends.js  friends
-    dims.js board.js  board dims; model
+    dims.js board.js drawview.js  board
     rider.js idle.js skin.js  pose; straight motion; rig
     stepoff.js  step off, quick stop
     ragdoll.js merge.js dust.js  ragdoll; merge; dust

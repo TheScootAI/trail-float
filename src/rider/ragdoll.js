@@ -60,7 +60,8 @@ const _hit = { nx: 0, nz: 0, depth: 0 };
 export class Ragdoll {
   constructor() {
     this.p = new Float64Array(N * 3); // positions
-    this.q = new Float64Array(N * 3); // previous positions
+    this.q = new Float64Array(N * 3); // previous positions (they carry the velocity: friction and bounces move them)
+    this.o = new Float64Array(N * 3); // where each joint was before the last substep: for drawing between the two (drawn)
     this.r = new Float32Array(N);
     this.w = new Float32Array(N); // inverse mass
     JOINTS.forEach((n, i) => {
@@ -90,6 +91,7 @@ export class Ragdoll {
       this.q[i * 3 + 1] = this.p[i * 3 + 1] - t.y * SUBSTEP;
       this.q[i * 3 + 2] = this.p[i * 3 + 2] - t.z * SUBSTEP;
     }
+    this.o.set(this.p);
     this.cons.length = 0;
     for (const [a, b, k] of STICKS) {
       const d = this._dist(IDX[a], IDX[b]);
@@ -113,6 +115,7 @@ export class Ragdoll {
   step(dt, colliders) {
     this.acc += Math.min(dt, 0.05);
     while (this.acc >= SUBSTEP) {
+      this.o.set(this.p);
       this._substep(colliders);
       this.acc -= SUBSTEP;
       this.time += SUBSTEP;
@@ -226,6 +229,17 @@ export class Ragdoll {
       }
     }
     if (withFriction) this.energy = energy / (h * h * N); // mean squared speed
+  }
+
+  /** Where a joint is drawn: between its last two substeps by what is left over (drawview.js does the board's). A look only. */
+  drawn(name, out) {
+    const k = IDX[name] * 3;
+    const f = Math.min(1, this.acc / SUBSTEP);
+    const { o, p } = this;
+    out.x = o[k] + (p[k] - o[k]) * f;
+    out.y = o[k + 1] + (p[k + 1] - o[k + 1]) * f;
+    out.z = o[k + 2] + (p[k + 2] - o[k + 2]) * f;
+    return out;
   }
 
   get(name, out) {

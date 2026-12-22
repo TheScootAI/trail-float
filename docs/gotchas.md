@@ -241,3 +241,24 @@ and critters.js its pose from `a.id`, so it must be a number), and an instance s
 instance's normal by its scale: park a hidden instance out of sight instead). To find one, scan every attribute,
 `instanceMatrix` and `instanceColor` in the scene for non-finite numbers from a `shotset.cjs` script; hiding groups
 one at a time (`.visible = false`) narrows it.
+
+## Judder: a frame is not a whole number of physics steps (2026-12-22)
+
+At `SPEED_SCALE` 1.25 a 60 Hz frame holds 2.5 of the 1/120 s physics steps, so frames took 2 and 3 in turn: at a steady
+20 mph (shown) the board, the friends and the camera on them moved 0.13 m, 0.195 m, 0.13 m, a 30 Hz shake of the whole
+world (120 Hz: one frame in four moved twice as far). `src/rider/drawview.js`: a frame draws the state between the last
+two steps, by what is left in `tick()`'s accumulator. Physics and step size are untouched.
+
+- **What it costs**: the picture is a constant one step behind the clock, 8.3 ms of the riders' world, 6.7 ms on the wall
+  (it was anything from 0 to one step behind, which was the shake): on average half a step, 3.3 ms, more than before.
+  Not extrapolated: that is no later, but it overshoots on every landing, bonk, knock and fall.
+- **Decide from the sim, draw from the view.** `sim` and `rider.body` / `rider.real` (where the rider really is) are the
+  ride; `seen` (`slot.seen` for a friend) and `rider.root` / `rider.j` are the picture. Reading a drawn position into
+  anything that steps (friends, pile-ups, the ambulance, a fall's start) changes the ride with the frame rate.
+- **Teleports need no call**: a sim that is not where its last step left it (a respawn, a checkpoint), or that a step
+  moved over `SNAP_DIST`, is drawn as it is. A new field that `poseBoard`, `Rider._solve` or the camera reads and that
+  moves every step goes in `drawview.js` `LINEAR`; a phase that jumps back to 0 does not.
+- **The tools draw the sim itself**: `__tf.run`, `__tf.loop(n, dt)`. `__tf.loop(n, dt, true)` draws as the game does;
+  `?smooth=0` is the old picture, to compare.
+- People on foot, the animals and the ambulance step once a frame by the frame's own time: they never juddered. The
+  ragdoll has its own 1/180 s steps and is drawn between them the same way (`Ragdoll.drawn`).

@@ -7,6 +7,7 @@ import { makeBoard, poseBoard, setGuardColor } from './board.js';
 import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
 import { keepSlots } from '../riderload.js';
 import { GOOFY, offStyleOf, Rider } from './rider.js';
+import { DrawView } from './drawview.js';
 import { surfaceHeight } from '../world/land.js';
 import { TOUCH_GAP } from '../pileup.js';
 
@@ -53,6 +54,8 @@ export class Friends {
     while (this.slots.length < n) {
       const i = this.slots.length;
       const slot = { name: '', pin: null, buddy: new Buddy(i, this.colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i % JACKETS.length], seed: 7 + i * 6 }) };
+      slot.eye = new DrawView(slot.buddy.sim);
+      slot.seen = slot.buddy.sim; // (what was drawn last: update)
       slot.board.visible = slot.rider.root.visible = false;
       // a friend's board is small on screen and sits in its rider's shadow: eleven shadow draws saved each
       slot.board.traverse((o) => (o.castShadow = false));
@@ -193,8 +196,16 @@ export class Friends {
     separate(player, riding, undefined, pileup && pileup.enabled && pileup.collide ? TOUCH_GAP : 0, dt);
   }
 
-  /** Once per frame, after the steps: pose boards and bodies. */
-  update(dt) {
+  /** Round each physics step (drawview.js): what is drawn between two of them. */
+  before() {
+    for (const s of this.slots) if (s.name) s.eye.before();
+  }
+  after() {
+    for (const s of this.slots) if (s.name) s.eye.after();
+  }
+
+  /** Once per frame, after the steps: pose boards and bodies, `alpha` of the way through the last step (1: where the sims are). */
+  update(dt, alpha = 1) {
     for (const slot of this.slots) {
       if (!slot.name) continue;
       const r = slot.rider;
@@ -205,7 +216,10 @@ export class Friends {
       r.stepOff.enabled = this.stepOffOn;
       r.stepOff.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || r.fall.active || r.rise > 0 || r.peer > 0, thr: sim.thr, steer: sim.steer, jump: sim.jumpHeld });
       poseBoard(slot.board, sim, r.offW * this.rest);
-      r.update(sim, slot.board, dt, this.colliders);
+      r.advance(sim, slot.board, dt, this.colliders);
+      const seen = (slot.seen = slot.eye.at(alpha));
+      if (seen !== sim) poseBoard(slot.board, seen, r.offW * this.rest);
+      r.draw(seen, slot.board, alpha < 1);
     }
   }
 }
