@@ -5,7 +5,7 @@
 //
 // Colours are linear-sRGB working-space [r, g, b]; angles in degrees. Azimuth is measured from
 // +z (the way the trail runs) toward +x (the rider's LEFT when heading +z).
-import { STYLE_NAME, CLEAR_LIGHT } from './styles.js';
+import { STYLE_NAME, CLEAR_LIGHT, LOOK2 } from './styles.js';
 import { LOWPOLY } from './world/paper.js';
 
 export const TIME_KEY = 'tf-time';
@@ -331,3 +331,22 @@ export function styled(preset, style, name) {
 /** The time of day for this page, decided once when the module loads (before any shader is built). */
 export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
 export const TIME = styled(TIME_PRESETS[TIME_NAME], ART || PAPER_STYLE || (CLEAR_LIGHT ? CLEAR : null), TIME_NAME);
+
+/**
+ * The second look pass's beam (styles.js LOOK2; docs/features/headlight.md "Friends keep their colour"), over TIME.headlight
+ * (which keeps its reach, its brightness and its aim), or null. Two ceilings, each eased into: `most` is the most light it
+ * throws on a surface, square on (three's units; the sunset's sun is 5.6: the lamp never outshines it), and `cap` the most a surface may
+ * then send back, by its colour's brightest channel (`ground`: the trail's own, so the beam still shows on it): a pale coat, a
+ * sign or a leaf 10 m out no longer burns out to white, while the trail far out, at a grazing angle, gets what it did. Both are [near by, far off] and
+ * open up over `far` metres from the lamp: friends ride 5 to 12 m ahead, and what is lit down the trail is what the owner asked of the
+ * beam ("light the distance more"). `near`: it comes up over these metres from the lamp, and the cone's edge
+ * (`angle`, `penumbra`) fades over its whole width and is squared, so the ground shows no rim and no pointed tip.
+ */
+export const BEAM = LOOK2 ? { most: [4, 30], cap: [0.2, 0.6], ground: 0.6, near: [0.8, 4.5], far: [12, 26], angle: 22, penumbra: 1 } : null;
+
+/**
+ * How bright the picture must be to glow (post.js, gpu/post.js). By day sunlit white is 1.3 to 1.7 (daisies, a white rail
+ * guard, pale stones), so at 0.92 every white thing had a neon halo; LOOK2 starts above that, under the light bar's 2.7 and
+ * the sun. A sunset keeps its own: little there is white.
+ */
+export const BLOOM_FROM = LOOK2 && TIME_NAME === 'day' ? 2 : 0.92;

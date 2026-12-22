@@ -152,7 +152,7 @@ test('timeofday.js picks no style: styles.js is the one registry; the watercolou
   for (const gone of ['pickStyle', 'STYLE_NAMES', 'STYLE_NAME', 'STYLE', 'WATERCOLOR', 'STORYBOOK', 'WASH', 'WASH_RANGE', 'pickWash']) assert.equal(timeofday[gone], undefined, gone);
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("import { STYLE_NAME, CLEAR_LIGHT } from './styles.js';")); // (CLEAR_LIGHT: Original's own flag, decided in styles.js)
+  assert.ok(src.includes("import { STYLE_NAME, CLEAR_LIGHT, LOOK2 } from './styles.js';")); // (CLEAR_LIGHT, LOOK2: Original's own flags, decided in styles.js)
   assert.ok(!/'watercolor'|'storybook'|WATERCOLOR|STORYBOOK/.test(src.replace(/\/\/.*$/gm, '')), 'no watercolour or storybook knobs left');
   assert.equal(timeofday.OBJECTS, undefined, 'no OBJECTS: a kit is styles.js KIT');
   assert.ok(!/\bpickStyle\b|STYLE_NAMES|location\.search\)[^;]*style/.test(src.replace(/\/\/.*$/gm, '')), 'no second pick');

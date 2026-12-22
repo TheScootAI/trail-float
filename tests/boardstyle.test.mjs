@@ -128,6 +128,34 @@ test('the Workshop hero board: the riding board unchanged, same outline, tyre wi
   console.log(`# hero board:${h.meshes} meshes, ${h.tris} triangles, built in ${ms.toFixed(0)} ms (riding board ${r.meshes} / ${r.tris})`);
 });
 
+// On a phone held sideways the Board tuning box lay over the board's tail (docs/features/workshop.md "The whole board on a phone").
+test('Workshop framing: the board fits the free space from any side, and fills it', async () => {
+  const { fitBoard } = await import('../src/workshop.js');
+  const T = { x: 0.03, y: 1.06, z: 0.02 }; // (workshop.js TARGET)
+  const pts = [];
+  for (const x of [-0.38, 0.38]) for (const z of [-0.12, 0.12]) for (const y of [0, 0.06]) pts.push({ x: T.x + x, y: 0.93 + y + (x > 0 ? 0.24 : 0), z: T.z + z });
+  const H = 390, tanV = Math.tan((18 * Math.PI) / 180);
+  for (const [w, h] of [[349, 184], [200, 114], [440, 224]]) {
+    for (const yaw of [-1.2, -0.5, 0, 0.5, 1.2]) for (const pitch of [0.06, 0.3, 0.8]) {
+      const f = fitBoard(pts, yaw, pitch, w, h, H, tanV);
+      const cam = { x: f.d * Math.sin(yaw) * Math.cos(pitch), y: f.d * Math.sin(pitch), z: f.d * Math.cos(yaw) * Math.cos(pitch) };
+      let fill = 0;
+      for (const p of pts) {
+        const v = { x: p.x - T.x - cam.x, y: p.y - T.y - cam.y, z: p.z - T.z - cam.z };
+        const deep = -(v.x * cam.x + v.y * cam.y + v.z * cam.z) / f.d;
+        const right = v.x * Math.cos(yaw) - v.z * Math.sin(yaw);
+        const up = v.y * Math.cos(pitch) - (v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * Math.sin(pitch);
+        const k = H / 2 / tanV / deep;
+        const ex = Math.abs(right * k - f.x) / (w / 2), ey = Math.abs(up * k - f.y) / (h / 2);
+        assert.ok(ex < 1.02 && ey < 1.02, `${w} x ${h}, yaw ${yaw}, pitch ${pitch}: a corner is out (${ex.toFixed(2)}, ${ey.toFixed(2)})`);
+        fill = Math.max(fill, ex, ey);
+      }
+      assert.ok(fill > 0.95, `${w} x ${h}, yaw ${yaw}, pitch ${pitch}: it fills the space (${fill.toFixed(2)})`);
+    }
+  }
+  assert.ok(Math.abs(fitBoard(pts, 0.5, 0.3, 349, 184, H, tanV, 0.4).x) < 1e-9, 'zoomed right in, the wheel is in the middle');
+});
+
 test('board tuning: the pushback warning is on by default; only an explicit false turns it off; bad text is the default', () => {
   assert.equal(TUNE_KEY, 'tf-board-tune');
   const D = { pushbackWarning: true, ridersCollide: false };

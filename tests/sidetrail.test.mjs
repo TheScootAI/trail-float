@@ -22,6 +22,7 @@ import { boulderCollide, boulderCollideAbove, rockDistance } from '../src/world/
 import { deepestOverlap, deepestOverlapAbove } from '../src/util.js';
 import { blocked } from '../src/world/fauna.js';
 import { smoothstep, wrapAngle } from '../src/util.js';
+import { buildTileGeometry } from '../src/world/terrain.js';
 import { autopilotSteer, cruise, DT, MPH, ride } from './helpers.mjs';
 import { crew } from './pileup-crew.mjs';
 
@@ -714,4 +715,30 @@ test('beside each ledge the ground drops off on the side the hillside falls to: 
     setSideTrails();
   }
   sideDrops(t.a, t.b).forEach((d, i) => assert.ok(without[i] - with_[i] >= 0.3 * (d.h / 0.45), `beside the ledge at ${d.u.toFixed(0)} m the ground is ${(without[i] - with_[i]).toFixed(2)} m lower`));
+});
+
+test('the ground mesh draws dirt only where a tread is: no phantom path between the main trail and a side trail', () => {
+  // aLand.w goes through zero on the tread; anywhere else it is a line of dirt that is not there (terrain.js settleSigns)
+  const zero = (z0, size) => {
+    const out = { real: 0, phantom: 0 };
+    const x0 = Math.floor(trailX(z0) / size - 1) * size;
+    for (const x of [x0, x0 + size, x0 + 2 * size]) {
+      const land = buildTileGeometry(x, z0, size).attributes.aLand.array;
+      const V = 35;
+      for (let k = 0; k < V * V; k++) {
+        for (const n of [k % V < V - 1 ? k + 1 : k, k + V < V * V ? k + V : k]) {
+          if (land[k * 4 + 3] * land[n * 4 + 3] >= 0) continue;
+          if (land[k * 4] + land[n * 4] > (size / 32) * 1.3) out.phantom++;
+          else out.real++;
+        }
+      }
+    }
+    return out;
+  };
+  for (const t of trails.slice(0, 6)) {
+    for (const end of [t.a, t.b]) for (const size of [16, 32]) {
+      for (let z = Math.floor((end - 48) / size) * size; z < end + 48; z += size) assert.equal(zero(z, size).phantom, 0, `a ${size} m tile at z ${z}`);
+    }
+  }
+  assert.ok(zero(256, 256).real > 20, 'the far tiles still find the plain trail between vertices 8 m apart');
 });

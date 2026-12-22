@@ -28,7 +28,8 @@ const me = Object.assign(Object.create(GroundCover.prototype), {
   rockSize: rocks, rockSpan: rocks.map((s) => Math.max(s[0], s[2])), logLength: size.log_a[0], logRadius: size.log_a[1] / 2, stumpH: [size.stump_a[1], size.stump_b[1]],
 });
 const { GROUND_LAYERS } = await import('./src/world/terrain.js');
-const out = { LOOK2, ground: GROUND_LAYERS.map((l) => l.name), solids: [], tops: [], rocks: [] };
+const out = { LOOK2, ground: GROUND_LAYERS.map((l) => l.name), solids: [], tops: [], rocks: [], shore: 0, shoreSolid: 0, shoreBig: 0, shoreOnTread: 0 };
+me._shoreline = () => {}; // (the waterline's stones, on their own below)
 for (const z of [0, 240, 1120, 2150, 3600]) for (let i = -3; i <= 3; i++) for (let j = 0; j < 6; j++) {
   const c = me._genCell(Math.floor(trailX(z) / 12) + i, Math.floor(z / 12) + j);
   out.solids.push(...c.solids);
@@ -37,6 +38,24 @@ for (const z of [0, 240, 1120, 2150, 3600]) for (let i = -3; i <= 3; i++) for (l
     const m = c['rock' + k].mats.subarray(n * 16, n * 16 + 16);
     const up = Math.hypot(m[4], m[5], m[6]);
     out.rocks.push([k, m[12], m[13], m[14], up * rocks[k][1], m[5] / up]); // kind, foot (x, y, z), height, how upright
+  }
+}
+delete me._shoreline;
+const { waterAt, groundHeight, dirtDistance, nearestTrail, TRAIL_HALF_WIDTH } = await import('./src/world/land.js');
+const wl = {};
+for (const z of [1560, 3600, 6255]) for (let i = -4; i <= 4; i++) for (let j = 0; j < 8; j++) {
+  const at = [Math.floor(trailX(z) / 12) + i, Math.floor(z / 12) + j];
+  const c = me._genCell(...at);
+  me._shoreline = () => {};
+  const bare = me._genCell(...at);
+  delete me._shoreline;
+  if (c.solids.length !== bare.solids.length) out.shoreSolid++;
+  for (let k = 0; k < 6; k++) for (let n = bare['rock' + k] ? bare['rock' + k].n : 0; c['rock' + k] && n < c['rock' + k].n; n++) {
+    const m = c['rock' + k].mats.subarray(n * 16, n * 16 + 16);
+    out.shore++;
+    const wide = Math.hypot(m[0], m[1], m[2]) * me.rockSpan[k];
+    if (wide > 0.6 && !(waterAt(m[12], m[14], wl) < 0 && wl.level - groundHeight(m[12], m[14]) > 0.22)) out.shoreBig++; // (physics.js WADE_DEPTH)
+    if (dirtDistance(m[12], m[14], nearestTrail(m[12], m[14], { s: 0, d: 0 })) < TRAIL_HALF_WIDTH + 0.5) out.shoreOnTread++;
   }
 }
 console.log(JSON.stringify(out));
@@ -65,6 +84,10 @@ test('rocks bedded deeper: every collider and every top the physics holds a body
     assert.ok(Math.abs(h1 - h) < 1e-4 || Math.abs(h1 - h - (y - y1)) < 1e-4, `${h} -> ${h1}`);
   }
   assert.ok(deeper > 60, `${deeper} rocks bedded`);
+  // the stones along a waterline (_shoreline): looks only, off the tread, no big one where a rider can still be, as it would have to be solid
+  assert.equal(off.shore, 0);
+  assert.ok(on.shore > 40, `${on.shore} stones by the water`);
+  assert.deepEqual([on.shoreSolid, on.shoreBig, on.shoreOnTread], [0, 0, 0]);
 });
 
 test('the cut-out files: a real cut-out, the leaf colour all round it, small enough', async () => {
@@ -90,7 +113,7 @@ test('the cut-out files: a real cut-out, the leaf colour all round it, small eno
   }
 });
 
-test('the baked sward (tools/meadow_ground.py): both sizes there, green, with heights the ground can blend by', async () => {
+test('the baked sward (tools/meadow_ground.py): both sizes there, sage and straw (not a lawn), with heights the ground can blend by', async () => {
   for (const [dir, size, most] of [['', 1024, 1300e3], ['lite/', 512, 400e3]]) {
     const at = `${ROOT}public/assets/ground/${dir}meadow_`;
     const col = readFileSync(at + 'col.webp');
@@ -100,7 +123,7 @@ test('the baked sward (tools/meadow_ground.py): both sizes there, green, with he
     const { channels } = await sharp(col).stats();
     assert.equal((await sharp(col).metadata()).width, size);
     const [red, green, blue, height] = channels;
-    assert.ok(green.mean > red.mean && red.mean > blue.mean * 1.3, `${red.mean} ${green.mean} ${blue.mean}`);
+    assert.ok(Math.abs(green.mean - red.mean) < 12 && red.mean > blue.mean * 1.3, `${red.mean} ${green.mean} ${blue.mean}`);
     assert.ok(height.stdev > 30, `heights ${height.stdev}`);
   }
 });
