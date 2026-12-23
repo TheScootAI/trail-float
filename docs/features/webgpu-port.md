@@ -1,4 +1,4 @@
-# The WebGPU port (branch `webgpu-port`)
+# The WebGPU port
 
 The owner: "Port it to webgpu on a new branch.  It is worth it". (`webgpu-proto.md` had recommended against it; that is
 settled. Its CPU readout, its grass prototype and its headless flags still hold.)
@@ -7,6 +7,9 @@ settled. Its CPU readout, its grass prototype and its headless flags still hold.
 physics, world generation and their tests are not touched. GPU-driven culling (compute) comes after the look is ported.
 
 ## Where it stands (2026-12-23)
+
+**Live since 2026-12-23** (the owner: "Push your changes live"). The classic renderer stays in the bundle as the way back
+(`?backend=classic`); the cut-over below has not happened.
 
 **Nothing has been verified on a real GPU or phone.** Every check so far is headless Chromium drawing in software, which
 says nothing about speed or about a real device's driver.

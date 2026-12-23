@@ -471,7 +471,7 @@ Every module has a line in `CLAUDE.md`'s Layout.
   (autopilot), `?q=low|medium|high|ultra`, `?rider=<name>`, `?friends=trooper,gent` (`?friends=`
   for nobody), `?controls=redwood`, `?time=sunset`, `?style=<id>` (never saved),
   `?tutorial=1`, `?course=sidewinder`, `?nopost`, `?nosw` (built pages).
-- On the branch `webgpu-port` the game draws with WebGPU (`src/gpu/`, `docs/features/webgpu-port.md`: what is ported and
+- The game draws with WebGPU (`src/gpu/`, `docs/features/webgpu-port.md`: what is ported and
   what is not); `?backend=fallback` is the same on WebGL 2, `?backend=classic` the old WebGL renderer.
   More with each feature above.
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run

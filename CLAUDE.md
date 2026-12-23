@@ -375,7 +375,7 @@ Details: `time-of-day.md`.
 Details: `controller.md`.
 
 ### WebGPU port
-(branch `webgpu-port`; the owner: "Port it to webgpu on a new branch.  It is worth it") `src/gpu/`: node materials beside the GLSL ones, which stay the reference; `?backend=classic|fallback`. Original with Clear Light only.
+(the owner: "Port it to webgpu on a new branch.  It is worth it"; live: "Push your changes live") `src/gpu/` beside the GLSL reference; `?backend=classic|fallback`. Original only.
 Details: `webgpu-port.md`.
 
 ### Board sensitivity, right stick steer
