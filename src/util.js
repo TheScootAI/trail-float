@@ -223,3 +223,15 @@ export function castsInto(px, pz, reach, bx, bz, top, width, dx, dz, tanElev) {
   const r = reach + width;
   return ex * ex + ez * ez < r * r;
 }
+
+/**
+ * How high the view looks at a point of the picture, as a row to multiply (u, v, 1) by: over 0 is over the horizon (metres up per metre
+ * ahead). `down`: v runs down the picture (gpu/post.js; post.js: up).
+ */
+export function skyRow(cam, out, down = false) {
+  const m = cam.matrixWorld.elements;
+  const p = cam.projectionMatrix.elements;
+  const x = m[1] / p[0];
+  const y = (down ? -m[5] : m[5]) / p[5];
+  return out.set(2 * x, 2 * y, -x - y - m[9]);
+}

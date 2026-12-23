@@ -159,7 +159,7 @@ function mirrorWater(W, name) {
     const glint = float(0).toVar();
     If(dot(r, SUN).greaterThan(0.95), () => {
       const f = tRipple.sample(q.mul(1.13).sub(vec2(time.mul(0.21), 0))).level(pix.mul(290).log2().max(0)).rg.sub(0.5).mul(2 * RIPPLE_RANGE).mul(spread).toVar();
-      glint.assign(dot(r.add(vec3(f.x, 0, f.y).mul(2)).normalize(), SUN).max(0).pow(2200).mul(TIME.glint[0] * 1.6).mul(seen.a.oneMinus()));
+      glint.assign(dot(r.add(vec3(f.x, 0, f.y).mul(2)).normalize(), SUN).max(0).pow(2200).mul(TIME.glint[0] * 1.6).min(WATER.spark).mul(seen.a.oneMinus()));
     });
     // through it: the bed, as far as the water is clear, then the water's own colour
     const clear = depth.max(0).mul(-W.clear).mul(face.mul(face).oneMinus().mul(-0.5627).add(1).inverseSqrt().add(1)).exp().toVar();

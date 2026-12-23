@@ -13,6 +13,8 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
 import { TIME, ART, BLOOM_FROM } from './timeofday.js';
+import { LOOK2 } from './styles.js';
+import { skyRow } from './util.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -26,6 +28,11 @@ const RAYS_DIV = 2;
 // out; there only the sky within TIME.raySun (screen heights) of the sun is a source, so the
 // shafts stream from the sun between the trunks and nothing else glows. Nothing by day.
 const RAY_SUN = TIME.raySun > 0 ? ` * (1.0 - smoothstep(0.0, ${TIME.raySun.toFixed(2)}, length((uv - uSun) * vec2(uAspect, 1.0))))` : '';
+
+// LOOK2: and only what stands over the horizon is a source. The shafts are the sky's light; the sun's sparks on LOOK2's water are
+// as bright as the sun and a pixel or two high, and the march's few steps from a noisy start hit one or missed it, pixel by pixel:
+// rows of pale dots over the water, the stones and the bank (docs/features/water.md, "The sparks and the post chain").
+const RAY_SKY = LOOK2 ? ' * smoothstep(-0.02, 0.02, dot(vec3(uv, 1.0), uSky))' : '';
 
 // The grade's split tone. By day the gentle one the game has always had; a sunset's (TIME.grade)
 // is stronger: blue-teal shade, gold highlights, more colour, and darks pushed down a little.
@@ -55,7 +62,7 @@ const RAYS_FRAG = /* glsl */ `
   uniform sampler2D tScene;
   uniform vec2 uSun;
   uniform float uAspect;
-  varying vec2 vUv;
+${LOOK2 ? '  uniform vec3 uSky;\n' : ''}  varying vec2 vUv;
   ${NOISE_GLSL}
   void main() {
     vec2 delta = uSun - vUv;
@@ -68,7 +75,7 @@ const RAYS_FRAG = /* glsl */ `
       vec3 s = texture2D(tScene, clamp(uv, 0.001, 0.999)).rgb;
       float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
       // only very bright pixels (sun glow / lit sky) feed the shafts
-      acc += s * smoothstep(${TIME.rayLum[0].toFixed(2)}, ${TIME.rayLum[1].toFixed(1)}, l) * w * step(0.0, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0)${RAY_SUN};
+      acc += s * smoothstep(${TIME.rayLum[0].toFixed(2)}, ${TIME.rayLum[1].toFixed(1)}, l) * w * step(0.0, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0)${RAY_SUN}${RAY_SKY};
       w *= 0.955;
       uv += delta;
     }
@@ -348,7 +355,7 @@ export class Post {
       this.rays = new FullScreenQuad(
         new THREE.ShaderMaterial({
           defines: { RAY_SAMPLES: rays },
-          uniforms: { tScene: { value: this.sceneRT.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } },
+          uniforms: { tScene: { value: this.sceneRT.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 }, ...(LOOK2 ? { uSky: { value: new THREE.Vector3() } } : {}) },
           vertexShader: QUAD_VERT,
           fragmentShader: RAYS_FRAG,
           depthTest: false,
@@ -445,6 +452,7 @@ export class Post {
         this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
         u.uSun.value.set(this._v.x * 0.5 + 0.5, this._v.y * 0.5 + 0.5);
         u.uAspect.value = cam.aspect;
+        if (LOOK2) skyRow(cam, u.uSky.value);
         renderer.setRenderTarget(this.raysRT);
         this.rays.render(renderer);
       }

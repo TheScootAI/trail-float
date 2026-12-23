@@ -184,6 +184,11 @@ instead. **Rule: a depth-tested surface a fixed distance from the camera is a ha
 scene; give it a depth band** (the fix and its numbers: `time-of-day.md`, "Branches popping out of the
 beams").
 
+## The TV mast (2026-12-23)
+
+At about 91 m (rider near z 976) the mast turned from a solid striped pole into an open lattice in one frame. With `LOOK2` it is
+blended over 124 to 80 m, lattice in first and pole out after: `landmarks.md`, "From boxes to lattice". Pylons use the same switch.
+
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).

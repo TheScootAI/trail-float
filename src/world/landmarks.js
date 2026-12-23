@@ -25,9 +25,13 @@ import { unitBox as toonBox, unitRound as toonRound } from '../toon/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, landmarkAt, landmarkCollide, powerLineHeight, LANDMARK_PERIOD } from './land.js';
 import { shared, FOG_HAZE_GLSL, skyAirGlsl } from './env.js';
-import { makeRng } from '../util.js';
+import { makeRng, smoothstep } from '../util.js';
 
 const LOD_LATTICE = 95; // m: steel lattice is drawn member by member inside this, as solid boxes beyond
+// LOOK2: the one becomes the other over some metres: riding in, the lattice comes in round the solid boxes [from, to], and only
+// then they go [from, to], so the mast is never see-through. In one frame it was a pole and then a lattice (pop-in.md).
+const LATTICE_IN = [124, 102];
+const BOXES_OUT = [102, 80];
 const LOD_NEAR = 240; // m: fences, huts, stairs, dishes and guy wires are drawn inside this
 const SHORT_RANGE = 330; // m: how far the landmarks no taller than a tree are kept (the fog has them by then)
 // A mast 2.8 m wide is one pixel of a phone's screen at 500 m: no landmark at all. Beyond FAT
@@ -646,6 +650,8 @@ export class Landmarks {
       paint: new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }),
     };
     this.lineMaterial = patchFarFog(new THREE.LineBasicMaterial({ color: new THREE.Color(0.07, 0.075, 0.08) }), far);
+    this.fades = []; // steel that is let go of, each { lattice, far }: see _steelFade
+    this.far = far;
     this.rotorMaterial = this.materials.steel;
     this.lightMaterial = port.on ? port.landmarkLightMaterial(0.9 / this.range) : new THREE.ShaderMaterial({
       vertexShader: LIGHT_VERT,
@@ -660,6 +666,31 @@ export class Landmarks {
     this.near = []; // the landmarks drawn now (records), for the debug hook
   }
 
+  /**
+   * The steel of one landmark between its levels (LOOK2): blended, each level by its own opacity. Not the forest's share of the samples
+   * (trees.js owCover): the mast stands alone before a plain sky, where four samples are four small pops.
+   */
+  _steelFade() {
+    const make = () => {
+      const m = patchFarFog(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, transparent: true }), this.far);
+      if (port.on) m.outputNode = this.materials.steel.outputNode; // (the same nodes: one shader for all of them)
+      return m;
+    };
+    return this.fades.pop() || { lattice: make(), far: make() };
+  }
+
+  /** Draw one level of detail by the share `k` of it that shows. */
+  _show(meshes, k, fade) {
+    for (const o of meshes) {
+      o.visible = k > 0;
+      if (!fade) continue;
+      // (hidden it has the blended one too: the warm-up, main.js warmSteps, draws what is hidden and so builds that shader)
+      o.material = k < 1 ? fade : this.materials.steel;
+      o.renderOrder = k < 1 ? -1 : 0; // before all else that is blended: water, dust, its own lights
+    }
+    if (fade) fade.opacity = k;
+  }
+
   _range(lm) {
     if (lm.type === 'tvtower' || lm.type === 'turbines') return this.range;
     if (lm.type === 'powerline') return Math.min(this.range, 600);
@@ -669,7 +700,7 @@ export class Landmarks {
   _build(lm) {
     const kit = new Kit();
     const rotors = BUILD[lm.type](lm, kit);
-    const entry = { lm, object: new THREE.Group(), lattice: [], near: [], far: [], fat: null, rotors: null, rotorMesh: null };
+    const entry = { lm, object: new THREE.Group(), lattice: [], near: [], far: [], fat: null, rotors: null, rotorMesh: null, fade: null };
     // the short ones are never far enough off to need a second level of detail: one mesh a material
     const short = this._range(lm) === SHORT_RANGE;
     const merged = new Map(); // "material:lod" -> parts
@@ -702,6 +733,7 @@ export class Landmarks {
       entry.object.add(lines);
       if (lod === 'near') entry.near.push(lines); // (a GL line is a pixel wide at any distance, so the long wires stay)
     }
+    if (LOOK2 && entry.lattice.length) entry.fade = this._steelFade();
     if (kit.lights.length) {
       const n = kit.lights.length / 7;
       const pos = new Float32Array(n * 3);
@@ -735,6 +767,7 @@ export class Landmarks {
       if (o.isInstancedMesh) o.dispose();
       else if (o.geometry) o.geometry.dispose(); // (the rotor's geometry is shared: an instanced mesh, above)
     });
+    if (e.fade) this.fades.push(e.fade);
     this.built.delete(j);
   }
 
@@ -759,8 +792,9 @@ export class Landmarks {
       }
       this.near.push(lm);
       for (const o of e.near) o.visible = d < LOD_NEAR;
-      for (const o of e.lattice) o.visible = d < LOD_LATTICE;
-      for (const o of e.far) o.visible = d >= LOD_LATTICE;
+      const f = e.fade;
+      this._show(e.lattice, f ? 1 - smoothstep(LATTICE_IN[1], LATTICE_IN[0], d) : +(d < LOD_LATTICE), f && f.lattice);
+      this._show(e.far, f ? smoothstep(BOXES_OUT[1], BOXES_OUT[0], d) : +(d >= LOD_LATTICE), f && f.far);
       if (e.fat) e.fat.scale.set(Math.max(1, d / FAT), 1, Math.max(1, d / FAT));
       if (e.rotors) {
         const t = shared.uTime.value;

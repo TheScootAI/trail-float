@@ -16,6 +16,8 @@ import { Fn, If, Loop, float, ivec2, vec2, vec3, vec4, mat3, mix, step, dot, tex
 import { SUN, FOG_SUN, rgb, live, owHash, owNoise } from './atmosphere.js';
 import { sunDir, shared, FAN_BAND } from '../world/env.js';
 import { TIME, BLOOM_FROM } from '../timeofday.js';
+import { LOOK2 } from '../styles.js';
+import { skyRow } from '../util.js';
 import { BLUR_CLEAR, BLUR_REACH } from '../speedblur.js';
 
 const RAYS_DIV = 2; // the shafts' buffer is this many times smaller than the scene each way
@@ -36,7 +38,7 @@ function pass(name, node) {
 const target = () => new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
 
 // --- light shafts (RAYS_FRAG) --------------------------------------------------------------------------------------------
-function raysNode(tScene, uSun, uAspect, samples) {
+function raysNode(tScene, uSun, uAspect, uSky, samples) {
   return Fn(() => {
     const round = vec2(uAspect, 1);
     const delta = uSun.sub(uv()).toVar();
@@ -50,6 +52,7 @@ function raysNode(tScene, uSun, uAspect, samples) {
       // only very bright pixels (sun glow / lit sky) feed the shafts
       let k = dot(s, LUMA).smoothstep(TIME.rayLum[0], TIME.rayLum[1]).mul(w).mul(step(0, p.y)).mul(step(p.y, 1)).mul(step(0, p.x)).mul(step(p.x, 1));
       if (TIME.raySun > 0) k = k.mul(p.sub(uSun).mul(round).length().smoothstep(0, TIME.raySun).oneMinus());
+      if (LOOK2) k = k.mul(dot(vec3(p, 1), uSky).smoothstep(-0.02, 0.02)); // (the sky's light only: post.js RAY_SKY)
       acc.addAssign(s.mul(k));
       w.mulAssign(0.955);
       p.addAssign(delta);
@@ -243,7 +246,7 @@ export class Post {
     this.fans = null;
     const tScene = texture(this.sceneRT.texture);
     const uRays = uniform(0);
-    this.u = { rays: uRays, bloom: uniform(0), speed: uniform(0), speedBlur: uniform(0), aspect: uniform(size.x / Math.max(1, size.y)), sun: uniform(new Vector2()), rayAspect: uniform(1) };
+    this.u = { rays: uRays, bloom: uniform(0), speed: uniform(0), speedBlur: uniform(0), aspect: uniform(size.x / Math.max(1, size.y)), sun: uniform(new Vector2()), rayAspect: uniform(1), sky: uniform(new Vector3()) };
     let fan = null;
     if (this.fanEnv) {
       this.sceneRT.depthTexture = new DepthTexture(size.x, size.y);
@@ -256,7 +259,7 @@ export class Post {
     this.raysRT = null;
     if (quality.rays) {
       this.raysRT = target();
-      this.rays = pass('rays', raysNode(tScene, this.u.sun, this.u.rayAspect, quality.rays));
+      this.rays = pass('rays', raysNode(tScene, this.u.sun, this.u.rayAspect, this.u.sky, quality.rays));
     }
     const tRays = this.raysRT && texture(this.raysRT.texture);
     this.bloom = quality.bloom
@@ -385,6 +388,7 @@ export class Post {
         this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
         u.sun.value.set(this._v.x * 0.5 + 0.5, 0.5 - this._v.y * 0.5);
         u.rayAspect.value = cam.aspect;
+        skyRow(cam, u.sky.value, true);
       }
       if (rays > 0 || !this._raysMade) this._draw(this.rays, this.raysRT); // (once at the start whichever way we look: no pipeline is made mid-ride)
       this._raysMade = true;

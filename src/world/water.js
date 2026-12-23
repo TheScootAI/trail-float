@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { waterAt, groundHeight, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
 import { COLORS, SKY_RISE, HORIZON, glc, glcs, shared, makeNoiseTexture, skyBandGlsl, skyAirGlsl, farLandGlsl } from './env.js';
-import { TIME, ART, PAPER_STYLE } from '../timeofday.js';
+import { TIME, TIME_NAME, ART, PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 import { kit } from '../gpu/kit.js';
 import { rollFar } from './vistaplan.js';
@@ -40,6 +40,9 @@ export const WATER = {
   // that lean to the eye are the ones it sees), how much of each, and how far aside
   taps: [[-1.1, 0.16, 0.4], [-0.25, 0.3, -1], [0.65, 0.32, 1], [1.7, 0.22, -0.4]],
   glow: 0.5, // how much of the sky's glow round the sun is mirrored: all of it paled a sunset's orange toward white
+  // the most a spark is, times the sun's colour. By day just under where the bloom starts (timeofday.js BLOOM_FROM): white on screen all the
+  // same, where 14 fed the bloom a veil that jumped from frame to frame as sparks came and went. A sunset's are low already: as they were
+  spark: Math.min(TIME.glint[0] * 1.6, TIME_NAME === 'day' ? 2 : Infinity),
   blur: 0.9, // a roughness in slope (a wave turns what it mirrors by twice its own lean)
 };
 mirror.bankLight = WATER.bank;
@@ -228,7 +231,7 @@ ${WATER.taps.map(([k, w, x]) => `        seen += ${w.toFixed(3)} * owMirror(dir 
         if (dot(r, OW_SUN) > 0.95) {
           // (wavelets finer than the rest of it needs: a patch of sparks, not one white blot)
           vec2 f = (textureLod(tRipple, q * 1.13 - vec2(uTime * 0.21, 0.0), max(log2(pix * 290.0), 0.0)).rg - 0.5) * ${(2 * RIPPLE_RANGE).toFixed(1)} * spread;
-          glint = pow(max(dot(normalize(r + vec3(f.x, 0.0, f.y) * 2.0), OW_SUN), 0.0), 2200.0) * ${(TIME.glint[0] * 1.6).toFixed(1)} * (1.0 - seen.a);
+          glint = min(pow(max(dot(normalize(r + vec3(f.x, 0.0, f.y) * 2.0), OW_SUN), 0.0), 2200.0) * ${(TIME.glint[0] * 1.6).toFixed(1)}, ${WATER.spark.toFixed(1)}) * (1.0 - seen.a);
         }
         // through it: the bed, as far as the water is clear, then the water's own colour
         float water = max(vDepth, 0.0);

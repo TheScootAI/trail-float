@@ -139,3 +139,23 @@ test('the classic water declares every uniform its shader is given (one missing:
   const { status, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', src], { cwd: new URL('..', import.meta.url), env: { ...process.env, CLEARLIGHT: '1', LOOK2: '1' }, encoding: 'utf8' });
   assert.equal(status, 0, stderr);
 });
+
+test('the light shafts know what is over the horizon, whichever way v runs (util.js skyRow)', async () => {
+  const THREE = await import('three');
+  const { skyRow } = await import('../src/util.js');
+  const cam = new THREE.PerspectiveCamera(62, 844 / 390, 0.1, 1000);
+  cam.position.set(3, 40, 7);
+  for (const [to, roll] of [[[30, 30, 60], 0], [[-20, 47, 9], 0.2], [[3.5, 10, 12], -0.1]]) {
+    cam.lookAt(...to);
+    cam.rotateZ(roll);
+    cam.updateMatrixWorld(true);
+    const up = skyRow(cam, new THREE.Vector3());
+    const down = skyRow(cam, new THREE.Vector3(), true);
+    for (const [u, v] of [[0.1, 0.2], [0.5, 0.5], [0.9, 0.85]]) {
+      const ray = new THREE.Vector3(u * 2 - 1, v * 2 - 1, 0.5).unproject(cam).sub(cam.position);
+      const y = ray.y / -ray.clone().transformDirection(cam.matrixWorldInverse).z / ray.length(); // (metres up per metre ahead)
+      assert.ok(Math.abs(up.dot(new THREE.Vector3(u, v, 1)) - y) < 1e-5);
+      assert.ok(Math.abs(down.dot(new THREE.Vector3(u, 1 - v, 1)) - y) < 1e-5);
+    }
+  }
+});

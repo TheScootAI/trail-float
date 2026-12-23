@@ -54,11 +54,17 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
   heights in the view (`RISE`), the curve is cubed and the colour lost to is the sky's: `clear-light.md`, "Third look pass".
 - **Levels of detail.** Lattice member by member inside 95 m (`LOD_LATTICE`: at 150 m a 24 cm
   angle is half a pixel and the white bands vanished against the sky); fences, huts, dishes,
-  stairs and guy wires inside 240 m; beyond 95 m solid boxes of the same outline. Beyond 170 m
+  stairs and guy wires inside 240 m; beyond 95 m solid boxes of the same outline (`?look=0`; with `LOOK2` the one becomes the other
+  over 124 to 80 m: below). Beyond 170 m
   (`FAT`) the far mast is drawn wider in proportion to distance, so it holds about 4 px at
   844 x 390 all the way out: a real 2.8 m mast is one pixel at 500 m, which is no landmark.
   Its far white bands are grey (`FAR_WHITE`): lit white is the colour of the haze and the mast
   read as dashes. Wires are GL lines (a pixel wide at any distance).
+- **From boxes to lattice, never in one frame** (`LOOK2`; TV towers and pylons). Riding in, the lattice comes in round the solid
+  boxes (`LATTICE_IN`, 124 to 102 m), and only then the boxes go (`BOXES_OUT`, 102 to 80 m), so the mast is never see-through. Each
+  level has its own blended steel while it is between (`_steelFade`, `_show`), opaque steel before and after. Opacity and not the
+  forest's coverage in samples: a mast stands alone before a plain sky, where four samples are four small pops. Still in one frame:
+  the fences, dishes and guy wires at `LOD_NEAR` 240 m.
 - **Lights** are points that never shrink below 6 px (1/65 of the picture's height), never
   quite go out (so a still frame shows them) and dim with distance by themselves. The beacon on
   the antenna flashes every 2.4 s; the pairs down the mast are nearly steady.

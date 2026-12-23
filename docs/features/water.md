@@ -52,8 +52,25 @@ pixel chose between two rows. No softening of the reads helps when the data itse
   a few sparks. It is behind the trees, as the sparks are. Change the dome's glow (`SUN_GLOW`), change both waters.
 - `aShore` carries minus the metres of water over the bed (`waterDepth`, the bed of `land.js` `groundHeight`; the test checks
   they agree). Clear in the shallows, its own dark green deep down.
-- Sun sparks need one more read, only near the sun's direction, and never through a tree or a bank.
+- Sun sparks need one more read, only near the sun's direction, and never through a tree or a bank. At most `WATER.spark`: below.
 - Colours: `WATER` in `world/water.js`, linear, before `LIGHT`.
+
+## The sparks and the post chain
+
+Seen at the pond (z 5154, day, stopped, looking toward the glitter): rows of round pale dots over the water, the stones and the
+bank, and a pale veil that jumped from frame to frame. Taking only the sparks out of the shader took both away. Two causes:
+
+- **The dots were the light shafts** (`post.js`, `gpu/post.js`). Each pixel of their half-size buffer looks at 28 points on its way to
+  the sun, from a noisy start. A spark is as bright as the sun and a pixel or two high: a march hit it or missed it. The shafts
+  are the sky's light, so with LOOK2 only what stands over the horizon feeds them (`RAY_SKY`, `util.js` `skyRow`: one dot product
+  a step, no read). The sunset's even march (`raySmooth`) was tried first: it only turned the dots into soft blobs.
+- **The veil was the bloom.** A spark was up to 14 times the sun's colour. The screen shows near white from about 2; all of it
+  went into the bloom, and came and went with the sparks. By day `WATER.spark` 2 is the most a spark can be, which is just under where
+  the day's bloom starts (`BLOOM_FROM`). At 3 the veil was half as strong but jumped as before: the bloom takes all of a pixel or none.
+  The median brightness of the corner with the glitter, frame to frame in a pan: up to 10 before, 1 now, 1 with no sparks at all. A
+  sunset's sparks (4.8 times a dim orange) are as they were.
+
+A bright thing on the water has to be kept no brighter than it needs to look: the passes after it add up what the eye cannot see.
 
 ## The shore (terrain) and the fords
 
