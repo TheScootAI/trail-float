@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const water = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
+  "const { shared, skyAirGlsl, farLandGlsl } = await import('./src/world/env.js'); const { makeWaterMaterial } = await import('./src/world/water.js'); const m = makeWaterMaterial(true); console.log(JSON.stringify({ text: m.fragmentShader, sky: skyAirGlsl(), land: farLandGlsl(), air: m.uniforms.uAir === shared.uAir }));"],
+  { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8' }));
 const run = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
   "const m = await import('./src/world/env.js'); const { TIME_PRESETS } = await import('./src/timeofday.js'); console.log(JSON.stringify({ text: m.skyText(), H: m.HORIZON, sun: TIME_PRESETS.sunset }));"],
   { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8' }));
@@ -47,4 +50,12 @@ test('aerial perspective: up to a far treetop the range is haze, as the trees th
   assert.ok(share(top) > 0.85, `${share(top).toFixed(2)} of haze behind the last treetops`);
   assert.ok(share(0.18) < 0.3, `${share(0.18).toFixed(2)} of haze on the peaks`);
   assert.ok(on.text.includes('uAir') && on.text.includes('owSkyAir(d, fogC)'));
+});
+
+test('the water mirrors the same sky and the same haze on the range as the dome draws; `?look=0` does not', () => {
+  const w = water({ CLEARLIGHT: '1', LOOK2: '1' });
+  for (const part of [w.sky, w.land]) assert.ok(part.length > 200 && w.text.includes(part) && on.text.includes(part));
+  assert.ok(w.air, 'one density for both');
+  assert.ok(/owSkyAir\(to/.test(w.text) && /owFarLand\(land, to/.test(w.text));
+  assert.ok(!water({ CLEARLIGHT: '1', LOOK2: '' }).text.includes('owFarLand'));
 });

@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { waterAt, groundHeight, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
-import { COLORS, SKY_RISE, HORIZON, glc, glcs, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
+import { COLORS, SKY_RISE, HORIZON, glc, glcs, shared, makeNoiseTexture, skyBandGlsl, skyAirGlsl, farLandGlsl } from './env.js';
 import { TIME, ART, PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 import { kit } from '../gpu/kit.js';
@@ -39,6 +39,7 @@ export const WATER = {
   // what is mirrored, read four times up the picture: where (in smears; more of them higher: the waves
   // that lean to the eye are the ones it sees), how much of each, and how far aside
   taps: [[-1.1, 0.16, 0.4], [-0.25, 0.3, -1], [0.65, 0.32, 1], [1.7, 0.22, -0.4]],
+  glow: 0.5, // how much of the sky's glow round the sun is mirrored: all of it paled a sunset's orange toward white
   blur: 0.9, // a roughness in slope (a wave turns what it mirrors by twice its own lean)
 };
 mirror.bankLight = WATER.bank;
@@ -140,7 +141,7 @@ function makeMirrorWater(big) {
     fog: true,
     transparent: true,
     depthWrite: false,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tNoise: { value: makeNoiseTexture(256) }, tRipple: { value: rippleTexture() }, tMirror: mirror.uniform, tFar: farRange, uMirror: mirror.view, uTime: shared.uTime },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tNoise: { value: makeNoiseTexture(256) }, tRipple: { value: rippleTexture() }, tMirror: mirror.uniform, tFar: farRange, uMirror: mirror.view, uAir: shared.uAir, uTime: shared.uTime },
     vertexShader: /* glsl */ `
       attribute float aShore;
       varying float vDepth;
@@ -158,10 +159,12 @@ function makeMirrorWater(big) {
       uniform sampler2D tMirror;
       uniform sampler2D tFar;
       uniform vec4 uMirror;
+      uniform float uAir;
       uniform float uTime;
       varying float vDepth;
       #include <common>
       #include <fog_pars_fragment>
+      ${skyAirGlsl()}${farLandGlsl()}
       // the picture at an angle (radians on from its first) and a slope: the root of the light times the cover, and the cover
       vec4 owMirror(float a, float s) {
         return textureLod(tMirror, vec2(a * ${(1 / MIRROR_SPAN).toFixed(6)} + ${(0.5 / MW).toFixed(6)}, clamp(s / (s + ${KNEE.toFixed(2)}) * ${(TOP * MH).toFixed(3)}, 0.5, ${(MH - 0.5).toFixed(1)}) * ${(1 / ROWS).toFixed(6)}), 0.0);
@@ -193,16 +196,16 @@ function makeMirrorWater(big) {
         float rise = sqrt(turned * turned + 1.7 * rough * rough);
         float up = rise / sqrt(1.0 + rise * rise);
         vec3 level = normalize(vec3(r.x, 0.0, r.z));
-        vec3 sky = mix(${glc(COLORS.fog)}, ${glc(COLORS.zenith)}, pow(up, ${SKY_RISE}));${skyBandGlsl('sky', 'up')}
-        float scatter = owSunScatter(normalize(vec3(level.x, rise, level.z)));
-        sky = mix(sky, OW_FOG_SUN, scatter * (1.0 - pow(up, 0.7) * 0.6));
-        // the far mountains in it (env.js LOOK_RANGES), softer than they stand
+        // the sky's own colours and the far mountains in it, in the same haze (env.js skyAirGlsl, farLandGlsl), softer than they stand
+        vec3 to = normalize(vec3(level.x, rise, level.z)); // (to.y is up)
+        vec3 sky = owSkyAir(to, ${glc(COLORS.fog)});
         if (up < ${H.rows[1].toFixed(3)}) {
           vec4 land = textureLod(tFar, vec2(atan(r.x, r.z) * 0.15915494 + 0.5, (up - (${H.rows[0]})) / ${(H.rows[1] - H.rows[0]).toFixed(3)}), log2(6.0 + 1100.0 * rough + 14.0 * still));
-          vec3 lie = mix(mix(mix(${glcs(H.forest)}, ${glcs(H.grass)}, smoothstep(0.0, 0.4, land.g)), ${glcs(H.rock)}, smoothstep(0.4, 0.62, land.g)), ${glcs(H.snow)}, smoothstep(0.62, 1.0, land.g));
-          lie *= ${glcs(H.dark)} * (0.5 + 0.9 * land.r) + ${glcs(H.lit)} * land.r;
-          sky = mix(sky, mix(lie, mix(${glc(COLORS.fog)}, OW_FOG_SUN, scatter), land.b), land.a);
+          land = owFarLand(land, to, mix(${glc(COLORS.fog)}, OW_FOG_SUN, owSunScatter(to)), uAir);
+          sky = mix(sky, land.rgb, land.a);
         }
+        float toSun = max(dot(to, OW_SUN), 0.0); // (and the sky's glow round the sun: without it the water under a low sun was duller than the sky it shows)
+        sky += ${glc(COLORS.sun)} * (pow(toSun, 180.0) * ${(TIME.disc[1] * WATER.glow).toFixed(3)} + pow(toSun, 24.0) * ${(TIME.disc[2] * WATER.glow).toFixed(3)});
         // the trees and banks round it. A ripple turns what it mirrors the more the further off that is behind it: at a bank's
         // foot not at all. What would fall under the shore's foot is other water: folded back up
         float dir = atan(r.x, r.z) - uMirror.z;

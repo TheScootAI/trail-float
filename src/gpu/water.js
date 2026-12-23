@@ -6,7 +6,7 @@
 import { NodeMaterial } from 'three/webgpu';
 import { Fn, If, float, sin, vec2, vec3, vec4, mix, smoothstep, reflect, dot, atan, texture, attribute, positionWorld, cameraPosition } from 'three/tsl';
 import { SUN, FOG_SUN, rgb, live, owSunScatter, owFog, sceneFog } from './atmosphere.js';
-import { skyBand } from './sky.js';
+import { skyBand, skyAir, farLand } from './sky.js';
 import { COLORS, SKY_RISE, HORIZON, shared, makeNoiseTexture } from '../world/env.js';
 import { TIME } from '../timeofday.js';
 import { LOOK2 } from '../styles.js';
@@ -125,17 +125,18 @@ function mirrorWater(W, name) {
     const rise = turned.mul(turned).add(rough.mul(rough).mul(1.7)).sqrt().toVar();
     const up = rise.div(rise.mul(rise).add(1).sqrt()).toVar();
     const level = vec3(r.x, 0, r.z).normalize().toVar();
-    const sky = skyBand(mix(col3(COLORS.fog), col3(COLORS.zenith), up.pow(+SKY_RISE)), up).toVar();
-    const scatter = owSunScatter(vec3(level.x, rise, level.z).normalize()).toVar();
-    sky.assign(mix(sky, FOG_SUN, scatter.mul(up.pow(0.7).mul(0.6).oneMinus())));
-    // the far mountains in it (sky.js)
+    const to = vec3(level.x, rise, level.z).normalize().toVar(); // (to.y is `up`)
+    const sky = skyAir(to, col3(COLORS.fog)).toVar();
+    // the far mountains in it, in the sky's own haze (sky.js)
     const H = HORIZON;
     If(up.lessThan(H.rows[1]), () => {
       const land = tFar.sample(vec2(atan(r.x, r.z).mul(0.15915494).add(0.5), up.sub(H.rows[0]).div(H.rows[1] - H.rows[0]))).level(rough.mul(1100).add(still.mul(14)).add(6).log2()).toVar();
-      const lie = mix(mix(mix(rgb(H.forest), rgb(H.grass), land.g.smoothstep(0, 0.4)), rgb(H.rock), land.g.smoothstep(0.4, 0.62)), rgb(H.snow), land.g.smoothstep(0.62, 1));
-      const light = rgb(H.dark).mul(land.r.mul(0.9).add(0.5)).add(rgb(H.lit).mul(land.r));
-      sky.assign(mix(sky, mix(lie.mul(light), mix(col3(COLORS.fog), FOG_SUN, scatter), land.b), land.a));
+      const scatter = owSunScatter(to).toVar();
+      const far = farLand(land, to, mix(col3(COLORS.fog), FOG_SUN, scatter), scatter).toVar();
+      sky.assign(mix(sky, far.rgb, far.a));
     });
+    const toSun = to.dot(SUN).max(0).toVar(); // (and the sky's glow round the sun)
+    sky.addAssign(col3(COLORS.sun).mul(toSun.pow(180).mul(TIME.disc[1] * WATER.glow).add(toSun.pow(24).mul(TIME.disc[2] * WATER.glow))));
     // the trees and banks round it
     const dir = atan(r.x, r.z).sub(uMirror.z).toVar();
     dir.subAssign(dir.mul(0.15915494).floor().mul(6.2831853));
