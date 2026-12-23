@@ -7,7 +7,7 @@ The owner, 2026-12-23: "Do you need to review the testing strategy?  That is a l
 | When | Run | Takes (4 cores, nothing else running) |
 | --- | --- | --- |
 | each change | `node tools/testsum.mjs <pattern ...>`: the files of what you changed (`steepdrop buddy`) | seconds, a minute or two for the longest |
-| going live, once, in the background: it never holds up the link (below) | `node tools/testsum.mjs --quick <pattern ...>`: every file but its slow tests, and the pattern's files whole | about 3 to 4 minutes |
+| going live, once, in the background: it never holds up the link (below) | `node tools/testsum.mjs --quick <pattern ...>`: every file but its slow tests, and the pattern's files whole | about 4 minutes |
 | a big change only: a merge of several branches, `land.js` or `physics.js` reworked, a three.js upgrade, or the owner asks | `node tools/testsum.mjs`, in the background | about 16 minutes |
 
 - **Going live is not held up.** The owner: "It is fine to push to main after just testing the change you made." A change goes out
@@ -25,8 +25,8 @@ The owner, 2026-12-23: "Do you need to review the testing strategy?  That is a l
   `--whole` shows it.
 - **Measured 2026-12-23.** Everything: 1,029 s before, with sidetrail started first (an estimated 1,330 s in the alphabetical
   order the tool used, and 1,802 s once with renders running beside it), 923 s and 1,224 s now (two runs; the shared
-  host ran slower during the second). `--quick`: 171 to 265 s as the shared host sped up and slowed down (1,123 of
-  1,288 tests). Same assertions with the same values before and after, by a digest of every one. Slowest files now, in core
+  host ran slower during the second). `--quick`: 247 to 265 s in five runs (1,123 of 1,288 tests).
+  In the seven files edited for speed, the same assertions with the same values before and after, by a digest of each. Slowest files now, in core
   seconds of the faster run: sidetrail 454, passersby 220, signpanel 208, slowareas 197, jump 147, taunt 128, pileup 124, steepdrop 116.
 - **Where the time goes** (profiled): the world's own functions (`trailX`, `nearestTrail`, `groundHeight`) under physics steps,
   120 a second of ride. Only 10 to 25 % of the calls repeat one just made, so a cache in `land.js` would gain little and could

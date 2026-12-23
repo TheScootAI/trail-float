@@ -15,7 +15,7 @@ watching it run.
 node tools/testsum.mjs physics jump    # the patterns for the files you changed, a few lines out
 ```
 
-`--quick` (about 3 to 4 minutes) before going live; the whole suite (no pattern, about 16 minutes) only for a big change or when the owner asks. Owner rule (verbatim): "You do not need to run the full test suite every time you push to main. We are building, so it is more important to get things in my hands to test than to make it perfect. It is fine to push to main after just testing the change you made."
+`--quick` (about 4 minutes) before going live; the whole suite (no pattern, about 16 minutes) only for a big change or when the owner asks. Owner rule (verbatim): "You do not need to run the full test suite every time you push to main. We are building, so it is more important to get things in my hands to test than to make it perfect. It is fine to push to main after just testing the change you made."
 
 The suite covers ride feel (top speed, pushback, nosedive, coasting), steering direction forward
 and switch, jumps, bonk timing, drops, obstacle crashes, the ragdoll, the world functions

@@ -15,7 +15,7 @@ npm test         # every headless test (about 16 minutes): ride feel, steering, 
 npm run build    # static site in dist/
 ```
 
-Node 22 or newer. For one change run just its tests, `node tools/testsum.mjs <name>`; `--quick` runs all but the slow ones (about 3 to 4 minutes).
+Node 22 or newer. For one change run just its tests, `node tools/testsum.mjs <name>`; `--quick` runs all but the slow ones (about 4 minutes).
 
 ### GitHub Pages
 

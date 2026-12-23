@@ -14,7 +14,7 @@ And (2026-12-23): "Do you need to review the testing strategy?  That is a lot of
 So, three levels:
 - each change: `node tools/testsum.mjs <pattern>`, the tests of what changed;
 - going live: `node tools/testsum.mjs --quick` in the background while you build and publish (everything but the slow tests,
-  about 3 to 4 minutes). It does not hold up the link: the change's own tests passing is enough to push (the owner's rule
+  about 4 minutes). It does not hold up the link: the change's own tests passing is enough to push (the owner's rule
   above), and what it finds goes in the next push. Wait for it only when the change reaches far (`land.js`, `physics.js`, a merge). `TOO SLOW FOR --quick` is a new slow test, not a
   broken game: `docs/measurements.md` "Which tests to run";
 - everything (no pattern, about 16 minutes): big changes only, or when the owner asks. Never raw `npm test`.
