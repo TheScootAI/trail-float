@@ -5,28 +5,29 @@
 // "Remove storybook art style.", "Remove water color art style"): a saved or `?style=` pick of either is not a
 // style any more, so it falls back to Original.
 //
-// A style is a LOOK ONLY: nothing in land.js, physics.js, the pickers, the colliders or the sound reads it. It is
-// decided once, before any shader text is built, so a change is a fresh load of the game (like a detail preset):
-// the launch page (#launch in index.html) is where it is picked, BEFORE the app is fetched.
+// The launch page no longer offers the pick (the owner: "can remove the art style selections from the menu now, I
+// think the default is all we would go with at this point."): the registry, `?style=` and the save still work as below.
 //
-// No three.js and no DOM beyond `location` / `localStorage` / the launch page's `window.__tfLaunch`: headless
+// A style is a LOOK ONLY: nothing in land.js, physics.js, the pickers, the colliders or the sound reads it. It is
+// decided once, before any shader text is built, so a change is a fresh load of the game (like a detail preset).
+//
+// No three.js and no DOM beyond `location` / `localStorage` / the page's `window.__tfLaunch`: headless
 // (tests/styles.test.mjs). In Node there is no page: the style is always `default`, so the tests and the
 // autopilot see the game exactly as it has always been.
 //
-// Adding or enabling a style is ONE entry here plus its tile in index.html (#stylePick; the test holds the two
-// together): `status: 'ready'` makes it pickable, `'soon'` shows a disabled tile and can never be picked, by a
-// tap, a URL or a save.
+// Adding or enabling a style is ONE entry here: `status: 'ready'` lets `?style=` or a save pick it (a player would
+// also need a control on a page), `'soon'` can never be picked.
 
 /** localStorage key of the saved pick (`STYLE_KEY` is taken: boardstyle.js, the Workshop's `tf-board`). */
 export const ART_KEY = 'tf-style';
 export const DEFAULT_STYLE = 'default';
 
 /**
- * The styles in the launch page's order. `id` is the `?style=` name and the saved value; `kit` names the set of
+ * The styles, in the owner's order. `id` is the `?style=` name and the saved value; `kit` names the set of
  * the style's OWN objects (trees, props, riders built in code: no scans downloaded) or is null for a style that
  * redraws the game's own objects (light, shader text and grade only).
  */
-// Locked 2026-12-12 (the owner: "Lock the other art styles for now.  Want anyone who might help test things to concentrate on the default one right now"): flip a style back to 'ready' (and its tile's `disabled` + "soon" in index.html) to open it.
+// Locked 2026-12-12 (the owner: "Lock the other art styles for now.  Want anyone who might help test things to concentrate on the default one right now"): flip a style back to 'ready' to open it.
 export const STYLES = Object.freeze(
   [
     { id: 'default', label: 'Original', status: 'ready', kit: null },
@@ -51,11 +52,11 @@ export function styleReady(id) {
 export const readyStyles = () => STYLES.filter((s) => s.status === 'ready').map((s) => s.id);
 
 /**
- * The style for a page: the launch page's pick on this load (`hint`), else the URL's `?style=`, else the saved
- * one, else Original; each only if it is ready. No page at all (`params` null: Node) is always Original.
+ * The style for a page: a pick made on this load (`hint`; no page sets one now), else the URL's `?style=`, else the
+ * saved one, else Original; each only if it is ready. No page at all (`params` null: Node) is always Original.
  * @param {URLSearchParams|null} params
  * @param {string|null} [saved] localStorage's ART_KEY
- * @param {string|null} [hint] what was tapped on the launch page for this load
+ * @param {string|null} [hint] `window.__tfLaunch.style`, a pick made on the page for this load
  */
 export function pickStyle(params, saved = null, hint = null) {
   if (!params) return DEFAULT_STYLE;

@@ -1152,3 +1152,15 @@ The intro line, the "Loaded whole" line, Quick facts and Commands as they were:
 `node tools/testsum.mjs [pattern]`: failing tests, first errors (log saved); never raw `npm test` (about 5 minutes). Tools: `docs/measurements.md`.
 
 (Since then: three levels of tests, `docs/measurements.md` "Which tests to run"; everything is about 16 minutes.)
+
+## Moved from CLAUDE.md (2026-12-23, verbatim)
+
+The two lines as they stood; the second sentence of each was cut from CLAUDE.md to make room.
+
+From "Read first":
+
+**Open to-do from the owner: `docs/next.md`**. Also `docs/`: `conventions.md` (how we work), `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
+
+From "Clear Light":
+
+Details, what must not break: `clear-light.md`. Water (`?look=0`: before; `watermirror.test`): `water.md`.

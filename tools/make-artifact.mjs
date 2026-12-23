@@ -17,7 +17,7 @@ const GLB_SUFFIX = '.wasm';
  * The game's entry tag made inert: `<script type="module" src="X">` becomes
  * `<script type="text/plain" id="tfApp" data-src="X">`, which the page's own inline script (index.html, the launch
  * page) turns back into a module script once the launch page is passed or skipped. So the launch page paints and
- * the art style is picked BEFORE any of the game is fetched (docs/features/art-styles-plan.md). Used by the dev
+ * waits for the player BEFORE any of the game is fetched (docs/features/menu.md). Used by the dev
  * server and the build (vite.config.js `deferEntryTag`) and by artifactHtml below; a page already deferred is
  * unchanged. Exactly one URL for the entry, spelled one way: a second spelling of app.js runs the whole game twice.
  */

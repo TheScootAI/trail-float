@@ -5,6 +5,12 @@ first start page that just had the Click to Float button, we can add in the diff
 load up.  Can we load that screen real quick and then load the rest of the app after with the correct
 textures." And: "sorry I meant this page.  I just want 1-6, not 7 and 8."
 
+**No pick on the launch page** (2026-12-23). The owner: "can remove the art style selections from the menu now, I think the default is all we would go with at this point."
+The tiles (`#stylePick`, their CSS, keys and controller steps) and the thumbnails (`public/assets/styles/`) are
+gone; the styles' code, `STYLES` and `?style=` in `src/styles.js` stay (all but Original are `'soon'`). Reopening
+one means `status: 'ready'` plus a new control on a page. Everything below about tiles and pictures is history
+(git has them).
+
 The six, in his order: **1 Original** (the default, what `main` is today), **2 Watercolour**, **3 Storybook**,
 **4 Low-poly papercraft**, **5 Pixar**, **6 Cartoon**. Journey (7) and Ink and wash (8) are NOT wanted.
 

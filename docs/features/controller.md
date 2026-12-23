@@ -278,6 +278,8 @@ Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop
 
 ## The launch page (style select)
 
+**The tiles are gone** (2026-12-23, `menu.md`): D-pad / left stick / arrows up and down move between Let's Float! and Learn to ride only, A / Enter / Space / Start press the focused one (Let's Float! until moved), left / right do nothing. The rest of this section, and the grid rows under Low-poly's focus ring, are history.
+
 Owner: "Using the controller on the style select screen I can not go up and down, so I can not get to the Let's Float or Tutorial buttons". D-pad or left stick up / down (and the arrow keys) move between the style tiles, Let's Float! and Learn to ride (`row` in `index.html`'s launch script, a `.focus` outline); left / right pick a style; A / Enter act on the focused row (Learn to ride = the tutorial), Start floats. Checked headless with a mocked gamepad against the built page (the dev server has no bundle, so the launch handlers do not attach there).
 
 ## Low-poly's focus ring

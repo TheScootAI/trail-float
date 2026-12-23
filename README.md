@@ -42,7 +42,7 @@ when it is on.
 ### On a phone
 
 Sound starts when you tap **Ride** and plays even with an iPhone's ring/silent switch set to
-silent; if you hear nothing, turn the volume up with the side buttons. The music starts with your first tap on the art style screen and plays on through the title screen and the Workshop (a relaxed looping instrumental made with ElevenLabs), faded out when you ride; `?music=0` turns it off, `?music=<n>` scales its level. There is no sound on / off
+silent; if you hear nothing, turn the volume up with the side buttons. The music starts with your first tap on the start page and plays on through the title screen and the Workshop (a relaxed looping instrumental made with ElevenLabs), faded out when you ride; `?music=0` turns it off, `?music=<n>` scales its level. There is no sound on / off
 button: the **Volume** slider on the Settings step (so also on the pause screen) sets the master
 volume, 0 to 100%, saved on the device (drag it, or left / right on it with the arrow keys or a
 controller; `?volume=0..1` for one visit).
@@ -79,10 +79,8 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 
 ## The title screen
 
-The **launch page** comes first, before any of the game downloads: pick the art style there:
-Original, Low-poly, Pixar or Cartoon (four tiles, each a screenshot of the
-same spot; `?style=<id>`; kept as `tf-style`; `docs/features/art-styles-plan.md` and a
-`style-*.md` each). **Learn to ride** is a button there too. The game then loads in that style.
+The **launch page** comes first, before any of the game downloads: **Let's Float!**, or **Learn to ride**
+(a short lesson). There is no art style pick: the game is in the Original look.
 
 Then four steps (tabs jump to any; Back and Next walk them; a returning player opens on the last,
 so riding is one tap; `?step=1..4`):

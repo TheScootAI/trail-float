@@ -102,11 +102,11 @@ test('portrait phones are asked to turn sideways: CSS-only notice, reduced-motio
   assert.ok(!html.includes('Silent switch on?'), 'the silent-switch line was removed at the owner\'s request (the fix is in audio.js)');
 });
 
-test('the launch screen keeps its look and order: title, turn notice, art styles, Let’s Float!, sound line (tiles: tests/styles.test.mjs)', async () => {
+test('the launch screen keeps its look and order: title, turn notice, Let’s Float!, sound line', async () => {
   const { readFileSync } = await import('node:fs');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const launch = html.slice(html.indexOf('<div id="launch"'), html.indexOf('<div id="loading"'));
-  const order = ['<h1>Trail <em>Float</em></h1>', 'class="turn"', 'id="stylePick"', '<button class="go" id="launchBtn">Let\'s Float!</button>', 'class="snd"'].map((s) => launch.indexOf(s));
+  const order = ['<h1>Trail <em>Float</em></h1>', 'class="turn"', '<button class="go" id="launchBtn">Let\'s Float!</button>', 'class="snd"'].map((s) => launch.indexOf(s));
   assert.ok(order.every((i) => i >= 0), 'every part is there: ' + order);
   assert.deepEqual(order, [...order].sort((a, b) => a - b), 'in that order');
   assert.ok(!/<script/.test(launch), 'static markup: the launch screen needs no script to show');

@@ -491,7 +491,7 @@
       }
     </style>
     <style id="launch-style">
-      /* The launch page (#launch) and its art style tiles (docs/features/art-styles-plan.md). It is shown by the markup
+      /* The launch page (#launch; docs/features/menu.md): one centred column, the title, the two buttons and the controller line. It is shown by the markup
          alone, from the first paint, with none of the game fetched; `html.tf-go` (set by the inline script once it is
          passed or skipped, and by main.js) swaps it for the loading screen. display, not opacity: no fade, no flash.
          Fits 390 x 664, 844 x 390 and 874 x 292 without scrolling; every target 44 px or more. */
@@ -500,48 +500,10 @@
       #launch { gap: 22px; }
       .gos { display: flex; flex-direction: column; align-items: center; gap: 10px; }
       #launchLearn { min-height: 44px; padding: 10px 26px; font-size: 13px; }
-      .stylepick { display: flex; flex-direction: column; align-items: center; flex: none; min-height: min-content; gap: 8px; width: 100%; }
-      #styleLabel { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
-      #stylePick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: start; flex: none; gap: 8px; width: min(100%, 300px); }
-      /* each tile is a small screenshot of the style (public/assets/styles/<id>.webp, 320 x 180) with its name under it;
-         the picture is decoration (alt=""): the name is the label. A dark fill stands in until it has loaded. */
-      #stylePick button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; flex: none; min-height: 48px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.07); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.1; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-      #stylePick img { display: block; flex: none; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1a211a; border-bottom: 3px solid transparent; border-image: var(--sw) 1; }
-      #stylePick button b { display: block; flex: none; padding: 5px 4px 6px; font-weight: inherit; white-space: nowrap; }
-      #stylePick button small { position: absolute; top: 5px; right: 5px; padding: 2px 5px; border-radius: 6px; background: rgba(8, 12, 9, 0.78); color: var(--ink); font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
-      #stylePick button.sel { background: var(--accent); color: #1a1408; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
       #friendPick button:disabled { cursor: default; opacity: 0.35; }
-      #stylePick button:disabled { cursor: default; border-color: rgba(255, 255, 255, 0.14); color: var(--dim); }
-      #stylePick button:disabled img { opacity: 0.8; }
       #launch button.go.focus { outline: 3px solid var(--ink); outline-offset: 3px; }
-      #launch.kb #stylePick button.sel { outline: 3px solid var(--ink); outline-offset: 3px; }
-      /* a strip of each style's own colours under its picture */
-      #stylePick [data-style='default'] { --sw: linear-gradient(90deg, #2f4a26, #6b8a3a, #b98a52); }
-      #stylePick [data-style='lowpoly'] { --sw: linear-gradient(90deg, #2c7256 0 34%, #f0c64e 34% 67%, #ecc890 67%); }
-      #stylePick [data-style='pixar'] { --sw: linear-gradient(90deg, #2f8fd8, #4c9c2a, #ff9a3c); }
-      #stylePick [data-style='cartoon'] { --sw: linear-gradient(90deg, #ffe95e, #9ad63a, #3aa0e8); }
-      /* ALWAYS two rows, every tile with its name (the owner: "I think these should always be two rows of 3 and have their labels.";
-         with Storybook and Watercolour removed, 2026-12-05, the four left are two rows of 2, each tile the size it had):
-         never all in a row, never the names hidden. A wide screen widens the grid, it never adds columns. */
-      @media (min-width: 640px) { #stylePick { width: min(100%, 350px); } }
-      @media (min-width: 1000px) and (min-height: 560px) { #stylePick { width: min(100%, 400px); gap: 14px; } #stylePick button { font-size: 18px; border-radius: 16px; } #stylePick button b { padding: 8px 6px 10px; } #stylePick button small { font-size: 11px; top: 8px; right: 8px; } }
-      @media (max-width: 350px) { #launch { padding-left: 14px; padding-right: 14px; } #stylePick { gap: 6px; } #stylePick button { font-size: 12px; } }
-      /* a phone held sideways (844 x 390, 874 x 292): two columns, the title, button and sound lines on the left and the
-         2 x 2 tiles on the right, so the page keeps its heading and all four names with no scrolling */
-      @media (max-height: 480px) and (min-aspect-ratio: 3/2) {
-        #launch { display: grid; grid-template-columns: auto auto; justify-content: center; grid-template-rows: 1fr auto auto auto 1fr; column-gap: clamp(24px, 5vw, 72px); row-gap: 12px; align-items: center; justify-items: center; padding: 10px 20px; }
-        #launch h1 { grid-column: 1; grid-row: 2; font-size: clamp(40px, 7vw, 60px); }
-        #launch .turn { display: none; }
-        #launch .stylepick { grid-column: 2; grid-row: 1 / 6; align-self: center; width: 296px; max-width: 100%; }
-        #launch .gos { grid-column: 1; grid-row: 3; gap: 8px; }
-        #launch .snd { grid-column: 1; grid-row: 4; align-self: start; }
-        #stylePick { gap: 6px; width: 100%; }
-        #stylePick button { border-radius: 10px; font-size: 13px; }
-        #stylePick button b { padding: 4px 4px 5px; }
-      }
-      /* the two groups sit together as one centred block (the owner, with four tiles left: "Can tighten this up now that there are less options."); a wider sideways screen grows the tiles a little */
-      @media (max-height: 480px) and (min-aspect-ratio: 3/2) and (min-height: 360px) { #launch .stylepick { width: clamp(296px, 34vw, 372px); } }
-      @media (max-height: 340px) { #launch { row-gap: 8px; padding: 6px 16px; } #launch h1 { font-size: 40px; } #stylePick img { aspect-ratio: 2 / 1; } #stylePick button b { padding: 3px 4px 4px; font-size: 12px; } }
+      /* a phone held sideways in a browser with bars (666 x 306): closer together, clear of the Play full screen link */
+      @media (max-height: 340px) { #launch { gap: 10px; padding: 4px 16px 40px; } }
     </style>
     <style id="style-cartoon">
       /* the Cartoon style's menu and HUD colours (html[data-style]; docs/features/style-cartoon.md): colours only,
@@ -715,9 +677,7 @@
     <!-- The launch screen (the owner: "Make a launch screen like we had to do with Swarmfall. Just a title screen with a Let's Float! button"):
          one tap here is the gesture a browser wants before it lets sound play, so a ride started later by a controller button has sound. -->
     <!-- It is the page's own (static HTML, the #launch-style block and the two inline scripts: nothing of the game is fetched yet),
-         so it paints at once. The art style is picked here, BEFORE the app loads: a style is built into shader text at boot.
-         The tiles mirror STYLES in src/styles.js (tests/styles.test.mjs holds them together): a tile not ready is `disabled`.
-         docs/features/art-styles-plan.md, docs/features/menu.md. -->
+         so it paints at once. There is no art style pick here (only Original can be had: src/styles.js). docs/features/menu.md. -->
     <script>
       // Skipped (the app loads at once, as it always did) for ?play / ?nolaunch / ?frames=N (screenshots, tools, tests) and after a
       // reload the game itself asked for (sessionStorage tf-launched); ?launch shows it regardless. Decided here, before
@@ -732,7 +692,7 @@
           } catch (e) {}
           if (p.has('launch')) skip = false;
         } catch (e) {}
-        window.__tfLaunch = { skip: skip, by: skip ? 'skip' : null, style: null };
+        window.__tfLaunch = { skip: skip, by: skip ? 'skip' : null };
         if (skip) document.documentElement.classList.add('tf-go');
       })();
     </script>
@@ -740,15 +700,6 @@
     <div id="launch" class="overlay">
       <h1>Trail <em>Float</em></h1>
       <div class="turn" role="note"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="ph" x="14" y="5" width="20" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M40 14 a18 18 0 0 1 0 20 M40 34 l-1 -7 M40 34 l-7 -1" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Turn your phone sideways for the best ride</span></div>
-      <div class="stylepick">
-        <p id="styleLabel">Art style</p>
-        <div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">
-          <button data-style="default" role="radio" aria-checked="true" class="sel"><img src="assets/styles/default.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Original</b></button>
-          <button data-style="lowpoly" role="radio" aria-checked="false" disabled><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b><small>soon</small></button>
-          <button data-style="pixar" role="radio" aria-checked="false" disabled><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b><small>soon</small></button>
-          <button data-style="cartoon" role="radio" aria-checked="false" disabled><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b><small>soon</small></button>
-        </div>
-      </div>
       <div class="gos"><button class="go" id="launchBtn">Let's Float!</button><button class="go alt" id="launchLearn" title="A short lesson with Michelle and Pixie, always in the Original look">Learn to ride</button></div>
       <p class="snd"><span class="ctl"><svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h14c3 0 4.6 2.2 5.6 6.4l1.4 6c.5 2.3-.6 3.6-2.4 3.6-1.4 0-2.4-.8-3.4-2.2L21.6 14H10.4l-2.2 2.8C7.2 18.2 6.2 19 4.8 19 3 19 1.9 17.700 2.400 15.400l1.400-6C4.400 5.200 6 3 9 3z"/><path d="M9 7.500v4M7 9.500h4"/><circle cx="21" cy="8.300" r="1.100" fill="currentColor"/><circle cx="24" cy="10.800" r="1.100" fill="currentColor"/></svg>Best with a controller</span><button id="launchA2hs" type="button" hidden>Play full screen</button></p>
       <div id="a2hsCard" hidden><div class="a2box" role="dialog" aria-labelledby="a2hsTitle"><p class="eyebrow">Play full screen</p><h2 id="a2hsTitle">Add it to your home screen</h2><p class="fine">Opened from its own icon, Trail Float fills the whole screen, with no browser bars in the way.</p><div class="a2row"><svg class="phoneArt" viewBox="0 0 64 120" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="116" rx="11" fill="#0b120d" stroke="#8aa08f" stroke-width="2"/><rect x="23" y="7" width="18" height="5" rx="2.5" fill="#26332a"/><rect x="9" y="26" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="26" y="26" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="26" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="9" y="43" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="26" y="43" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="43" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="9" y="60" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="60" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="9" y="77" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="26" y="77" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="77" width="12" height="12" rx="3.5" fill="#3a4a3e"/><clipPath id="phoneClip"><rect x="26" y="60" width="12" height="12" rx="3.5"/></clipPath><image href="icons/icon-192.png" x="26" y="60" width="12" height="12" clip-path="url(#phoneClip)"/><rect class="phoneMe" x="26" y="60" width="12" height="12" rx="3.5" fill="none" stroke="#ffb347" stroke-width="1.4"/><rect x="22" y="110" width="20" height="2.5" rx="1.25" fill="#8aa08f"/></svg><div id="launchA2hsHow"></div></div><button type="button" class="go" id="a2hsOk">Got it</button></div></div>
@@ -803,10 +754,10 @@
     <script type="module" src="/src/main.js"></script>
     <script>
       // The launch page's behaviour, and THE one place the game's code is asked for (exactly one URL, spelled one way: a second
-      // spelling of app.js runs the whole game twice). Small and dumb on purpose: which styles exist and which may be had is
-      // src/styles.js (the tiles' `disabled` mirrors it); this only remembers the tapped tile and loads the app.
+      // spelling of app.js runs the whole game twice). Small and dumb on purpose: it only waits for the player and loads the app
+      // (the art style is src/styles.js's business).
       (function () {
-        var L = window.__tfLaunch || (window.__tfLaunch = { skip: true, by: 'skip', style: null });
+        var L = window.__tfLaunch || (window.__tfLaunch = { skip: true, by: 'skip' });
         var root = document.documentElement;
         var carrier = document.getElementById('tfApp');
         var src = carrier && carrier.getAttribute('data-src');
@@ -861,52 +812,16 @@
         } catch (e) {}
         if (L.skip || !src || !el) return load();
 
-        var tiles = [].slice.call(document.querySelectorAll('#stylePick button'));
-        var open = tiles.filter(function (b) { return !b.disabled; });
-        function select(id) {
-          var hit = open.filter(function (b) { return b.dataset.style === id; })[0];
-          if (!hit) return false;
-          tiles.forEach(function (b) {
-            b.classList.toggle('sel', b === hit);
-            b.setAttribute('aria-checked', b === hit ? 'true' : 'false');
-          });
-          L.style = id;
-          byAddress = false;
-          if (id === 'default') delete root.dataset.style; // (a style's own colours for the menus: html[data-style])
-          else root.dataset.style = id;
-          return true;
-        }
-        function step(d) {
-          var i = open.findIndex(function (b) { return b.dataset.style === L.style; });
-          select(open[(i + d + open.length) % open.length].dataset.style);
-          row = 0;
-          focus();
-        }
-        // Up / down move between the styles, Let's Float! and Learn to ride (a controller or the keyboard); left / right pick a style
-        var row = 0, rows = ['stylePick', 'launchBtn', 'launchLearn'];
+        // Up / down move between Let's Float! and Learn to ride (a controller or the keyboard)
+        var row = 0, rows = ['launchBtn', 'launchLearn'];
         function focus() {
-          el.classList.toggle('kb', row === 0);
-          rows.slice(1).forEach(function (id, i) { document.getElementById(id).classList.toggle('focus', row === i + 1); });
+          rows.forEach(function (id, i) { document.getElementById(id).classList.toggle('focus', row === i); });
         }
-        // The styles are a grid, two across: up / down walk its rows before leaving it for the buttons (a controller could not
-        // reach the top row from the bottom one).
         function move(d) {
-          if (row === 0) {
-            var i = open.findIndex(function (b) { return b.dataset.style === L.style; });
-            var j = i + d * 2;
-            if (j >= 0 && j < open.length) { select(open[j].dataset.style); focus(); return; }
-          }
-          row = Math.max(0, Math.min(2, row + d));
+          row = Math.max(0, Math.min(rows.length - 1, row + d));
           focus();
         }
-        function go(by) { audio(); float(by, row === 2); }
-        // what a returning player had last time, unless the address asks for one; else Original
-        var saved = null;
-        try { saved = localStorage.getItem('tf-style'); } catch (e) {}
-        var asked = null;
-        try { asked = new URLSearchParams(location.search).get('style'); } catch (e) {}
-        var byAddress = select(asked); // (a style asked for by address is used, never saved: only a pick made here is)
-        if (!byAddress && !select(saved)) select('default');
+        function go(by) { audio(); float(by, row === 1); }
 
         // A tap or a key is the gesture a browser wants before sound may play, and the game's own audio code is not here
         // yet: make the context now, inside the gesture, and leave it for audio.js (Sound.start adopts window.__tfAudio).
@@ -978,9 +893,7 @@
         function float(by, learn) {
           if (started) return;
           if (learn) {
-            // Learn to ride is always the Original look (the owner: "It always takes place in default art style"): not the tapped tile, and nothing saved
-            select('default');
-            byAddress = true;
+            // Learn to ride is always the Original look (the owner: "It always takes place in default art style"; styles.js pickStyle)
             try {
               var u = new URL(location.href);
               u.searchParams.set('tutorial', '1');
@@ -989,20 +902,12 @@
             } catch (e) {}
           }
           L.by = by; // 'tap' | 'key' | 'pad' (a controller press is no gesture: sound then waits for the first tap)
-          if (!byAddress) try { localStorage.setItem('tf-style', L.style); } catch (e) {}
           try { sessionStorage.setItem('tf-launched', '1'); } catch (e) {}
           clearInterval(pad);
           removeEventListener('keydown', key, true);
           document.getElementById('loadText').textContent = 'Loading the trail';
           load();
         }
-        tiles.forEach(function (b) {
-          b.addEventListener('click', function () {
-            audio();
-            select(b.dataset.style);
-            b.blur(); // (so Space and Enter stay Let's Float!)
-          });
-        });
         document.getElementById('launchBtn').addEventListener('click', function () {
           audio();
           float('tap');
@@ -1015,40 +920,33 @@
         function key(e) {
           if (e.metaKey || e.ctrlKey || e.altKey) return;
           if (cardOpen()) { if (e.key === 'Escape') document.getElementById('a2hsCard').hidden = true; if (e.key !== 'Tab') { if (e.key === 'Enter' || e.key === ' ') document.getElementById('a2hsCard').hidden = true; e.preventDefault(); } return; }
-          if (e.key === 'ArrowLeft') step(-1);
-          else if (e.key === 'ArrowRight') step(1);
-          else if (e.key === 'ArrowUp') move(-1);
+          if (e.key === 'ArrowUp') move(-1);
           else if (e.key === 'ArrowDown') move(1);
           else if (e.key === 'Enter' || e.key === ' ') go('key');
           else return;
           e.preventDefault();
         }
         addEventListener('keydown', key, true);
-        // A controller: D-pad or left stick left / right picks a style, A (Cross) or Start floats. Fresh presses only.
+        // A controller: D-pad or left stick up / down moves between the two buttons, A (Cross) or Start presses one. Fresh presses only.
         if (navigator.getGamepads) {
           var was = null;
           pad = setInterval(function () {
-            var now = { l: false, r: false, u: false, d: false, go: false }, any = false;
+            var now = { u: false, d: false, go: false }, any = false;
             var gs = navigator.getGamepads();
             for (var i = 0; i < gs.length; i++) {
               var g = gs[i];
               if (!g || !g.buttons) continue;
               any = true;
               var on = function (n) { return !!(g.buttons[n] && g.buttons[n].pressed); };
-              var x = (g.axes && g.axes[0]) || 0;
-              now.l = now.l || on(14) || x < -0.6;
-              now.r = now.r || on(15) || x > 0.6;
               var y = (g.axes && g.axes[1]) || 0;
               now.u = now.u || on(12) || y < -0.6;
               now.d = now.d || on(13) || y > 0.6;
               now.go = now.go || on(0) || on(9);
             }
             if (was && any) {
-              if (now.l && !was.l) step(-1);
-              if (now.r && !was.r) step(1);
               if (now.u && !was.u && !cardOpen()) move(-1);
               if (now.d && !was.d && !cardOpen()) move(1);
-              if (now.go && !was.go && !cardOpen()) float('pad', row === 2);
+              if (now.go && !was.go && !cardOpen()) float('pad', row === 1);
             }
             was = any ? now : null;
           }, 60);

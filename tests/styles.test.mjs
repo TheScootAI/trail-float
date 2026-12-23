@@ -1,5 +1,5 @@
-// Art styles: the registry and the pick (src/styles.js), the launch page's tiles (index.html) and the entry tag
-// the launch page loads the game by (tools/make-artifact.mjs deferEntry). docs/features/art-styles-plan.md.
+// Art styles: the registry and the pick (src/styles.js), the launch page without a style pick (index.html) and the
+// entry tag the launch page loads the game by (tools/make-artifact.mjs deferEntry). docs/features/art-styles-plan.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -93,9 +93,6 @@ test('a removed style, saved or asked for by address, falls back to Original', (
     assert.ok(!existsSync(new URL(`../src/${id}`, import.meta.url)), `src/${id}/ is gone`);
     assert.ok(!existsSync(new URL(`../docs/features/style-${id}.md`, import.meta.url)), `style-${id}.md is gone`);
   }
-  // the launch page's own script: a saved id with no tile is not selected, so Original is
-  const script = html.slice(html.lastIndexOf('<script>'));
-  assert.ok(script.includes('if (!hit) return false;') && script.includes("if (!byAddress && !select(saved)) select('default');"));
 });
 
 test('the save: only a ready style is written, a broken storage is a quiet no', () => {
@@ -123,34 +120,15 @@ test('styles.js is headless: no three.js, no document, and timeofday.js / boards
   assert.ok(!/\bdocument\b/.test(src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), 'no DOM');
 });
 
-// --- the launch page's tiles mirror the registry ---
+// The owner: "can remove the art style selections from the menu now, I think the default is all we would go with at this
+// point." The page offers no pick; the styles stay in the code, reached by ?style= once one is 'ready' again.
 const launch = html.slice(html.indexOf('<div id="launch"'), html.indexOf('<div id="loading"'));
-const tiles = [...launch.matchAll(/<button data-style="([^"]+)" role="radio" aria-checked="(true|false)"( class="sel")?( disabled)?><img src="assets\/styles\/([^"]+)\.webp" alt="" width="320" height="180" loading="eager" decoding="async" \/><b>([^<]+)<\/b>(<small>soon<\/small>)?<\/button>/g)].map((m) => ({ id: m[1], checked: m[2] === 'true', sel: !!m[3], disabled: !!m[4], img: m[5], label: m[6], soon: !!m[7] }));
 
-test('the launch page has one tile per style, in order, with the registry’s labels; a style not ready is disabled', () => {
-  assert.equal((launch.match(/<button data-style=/g) || []).length, STYLES.length, 'every tile is written the one way the test reads');
-  assert.deepEqual(tiles.map((t) => t.id), STYLES.map((s) => s.id));
-  assert.deepEqual(tiles.map((t) => t.label), STYLES.map((s) => s.label));
-  for (const [i, s] of STYLES.entries()) {
-    assert.equal(tiles[i].disabled, s.status !== 'ready', `${s.id}: disabled exactly when not ready (flip both: src/styles.js and index.html)`);
-    assert.equal(tiles[i].soon, s.status !== 'ready', `${s.id}: "soon" exactly when not ready`);
-    assert.equal(tiles[i].sel, s.id === DEFAULT_STYLE, `${s.id}: Original is the one picked in the markup`);
-    assert.equal(tiles[i].checked, s.id === DEFAULT_STYLE);
-  }
-  assert.ok(/<div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">/.test(launch));
-  for (const s of STYLES) assert.ok(html.includes(`#stylePick [data-style='${s.id}'] { --sw:`), `${s.id} has its colour strip`);
-});
-
-test('every tile shows a screenshot of its style, ready or not: public/assets/styles/<id>.webp, small, sized in the markup', () => {
-  // (the owner: "should show a screenshot of each art style"; "Fine to show them": the ones not ready keep their picture)
-  for (const [i, s] of STYLES.entries()) {
-    assert.equal(tiles[i].img, s.id, `${s.id}: its own picture`);
-    const file = new URL(`../public/assets/styles/${s.id}.webp`, import.meta.url);
-    assert.ok(existsSync(file), `${s.id}.webp exists`);
-    const buf = readFileSync(file);
-    assert.equal(buf.toString('ascii', 0, 4) + buf.toString('ascii', 8, 12), 'RIFFWEBP', `${s.id}.webp is a WebP`);
-    assert.ok(buf.length <= 16 * 1024, `${s.id}.webp is ${buf.length} bytes: keep the launch page light (<= 16 KB each)`);
-  }
+test('the launch page offers no art style: no tiles, no label, no thumbnails shipped; only its two buttons and the home screen card', () => {
+  for (const gone of ['data-style=', 'stylePick', 'stylepick', 'styleLabel', 'Art style', 'assets/styles']) assert.ok(!launch.includes(gone), gone);
+  for (const gone of ['#stylePick', '.stylepick', '#styleLabel', 'assets/styles']) assert.ok(!html.includes(gone), gone);
+  assert.deepEqual([...launch.matchAll(/<button[^>]* id="([^"]+)"/g)].map((m) => m[1]), ['launchBtn', 'launchLearn', 'launchA2hs', 'a2hsOk']);
+  for (const s of STYLES) assert.ok(!existsSync(new URL(`../public/assets/styles/${s.id}.webp`, import.meta.url)), `${s.id}.webp is not shipped`);
 });
 
 test('the launch page is static and shown from the first paint; the loading screen waits behind html.tf-go', () => {
@@ -169,15 +147,13 @@ test('the launch page is static and shown from the first paint; the loading scre
   assert.ok(main.includes('window.__tfLaunch'));
 });
 
-test('the launch script: the tap makes the sound context, saves the pick, and asks for the game once', () => {
+test('the launch script: the tap makes the sound context and asks for the game once', () => {
   const script = html.slice(html.lastIndexOf('<script>'));
-  assert.ok(script.includes("if (!byAddress) try { localStorage.setItem('tf-style', L.style); }"), 'a pick made here is remembered under ART_KEY; a style asked for by address (?style=) is used, never saved');
-  assert.ok(script.includes('var byAddress = select(asked);') && /L\.style = id;\s*byAddress = false;/.test(script), 'any pick after that is the player’s own');
+  assert.ok(!script.includes(`'${ART_KEY}'`), 'no pick is made here, so none is read or saved');
   assert.ok(script.includes("'Could not load the game'") && script.includes('padRetry()'), 'a page that lost its carrier says so');
-  assert.ok(script.includes(`'${ART_KEY}'`));
   assert.ok(script.includes("sessionStorage.setItem('tf-launched', '1')"));
   assert.ok(script.includes('window.__tfAudio = new AC()'), 'the context is made inside the gesture');
-  assert.equal((script.match(/audio\(\);/g) || []).length, 5, 'a tile tap, the Float tap, the Learn to ride tap, Enter / Space and any tap or key on the page (it starts the menu music) are gestures; a controller press is not');
+  assert.equal((script.match(/audio\(\);/g) || []).length, 4, 'the Float tap, the Learn to ride tap, Enter / Space and any tap or key on the page (it starts the menu music) are gestures; a controller press is not');
   assert.ok(/addEventListener\(t, function \(\) \{ if \(!started\) audio\(\); \}, true\)/.test(script), 'the page-wide gesture stops once the game is asked for (Sound.start owns the context then)');
   assert.equal((script.match(/createElement\('script'\)/g) || []).length, 1, 'one place asks for the game');
   assert.ok(script.includes("getElementById('tfApp')"));
@@ -209,13 +185,13 @@ test('the artifact page: the carrier comes first (the head is not kept), with no
   assert.ok(out.includes('<script type="text/plain" id="tfApp" data-src="./assets/app.js"></script>'));
   assert.ok(out.indexOf('id="tfApp"') < out.indexOf('<div id="launch"'), 'before the body');
   assert.ok(!/<script type="module"/.test(out), 'nothing loads the game but the launch script');
-  assert.ok(out.includes('<style id="launch-style">') && out.includes('<div id="stylePick"'));
+  assert.ok(out.includes('<style id="launch-style">') && out.includes('<button class="go" id="launchBtn">'));
   assert.ok(!/<\/?(html|head|body)[ >]/.test(out), 'no document skeleton');
 });
 
-test('Learn to ride on the launch page is always the Original look, and saves no pick', () => {
+test('Learn to ride on the launch page is always the Original look', () => {
   const script = html.slice(html.lastIndexOf('<script>'));
-  assert.ok(script.includes("float('tap', true)") && /if \(learn\) \{\s*[^]*select\('default'\);\s*byAddress = true;/.test(script), 'the tutorial button picks Original and never saves it');
+  assert.ok(script.includes("float('tap', true)") && /if \(learn\) \{[^]*?searchParams\.set\('tutorial', '1'\)/.test(script), 'the tutorial button asks for ?tutorial=1, which is always Original');
   assert.equal(pickStyle(new URLSearchParams('tutorial=1&style=pixar'), 'cartoon', 'lowpoly'), 'default', 'a tutorial address is Original whatever was tapped or saved');
 });
 

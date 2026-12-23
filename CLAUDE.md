@@ -31,7 +31,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | the WebGPU port (`src/gpu/`, `?backend=`) | `webgpu-port.md` |
 | side trails / Stoke: points, odometer, finds / decisions | `side-trails.md` / `stoke.md` / `decisions.md` |
 
-**Open to-do from the owner: `docs/next.md`**. Also `docs/`: `conventions.md` (how we work), `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
+**Open to-do from the owner: `docs/next.md`**. Also `threejs.md`, `lessons.md`.
 
 ## Working with subagents
 
@@ -339,6 +339,7 @@ Details: `health.md`.
 ### Art styles and the launch page
 (the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js`, `index.html` `#launch`, `styles.test`.
 Then "just to be clear, we only need to worry about the default art style for any changes right now. I am still undecided what to do with the other art styles right now so no need to be testing for those.": Original only.
+No pick on the page now (the owner: "can remove the art style selections from the menu now, I think the default is all we would go with at this point.").
 Details: `art-styles-plan.md`.
 
 ### Cartoon, Pixar, Low-poly (art styles)
@@ -356,7 +357,7 @@ Details: `headlight.md`.
 
 ### Clear Light
 (the owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare what you did to what codex did"; then "combine mine with Codex's lupines and horizon".) `env.js`, `groundcover.js`, `styles.js` `CLEAR_LIGHT`; `tests/clearlight.test.mjs`.
-Details, what must not break: `clear-light.md`. Water (`?look=0`: before; `watermirror.test`): `water.md`.
+Details, what must not break: `clear-light.md`.
 
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.

@@ -16,7 +16,7 @@ import { loadSection, layOwnerHill } from './sectionload.js';
 import { TIME, TIME_NAME, ART, saveTime, headlightWanted, headlightLevel, BEAM, AUTORIDE_KEY, autoRide } from './timeofday.js';
 import { STYLE_NAME, DEFAULT_STYLE, KIT, CLEAR_LIGHT, LOOK2 } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
-// The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
+// Original, the only style that can be had now, has none.)
 if (STYLE_NAME !== DEFAULT_STYLE) document.documentElement.dataset.style = STYLE_NAME;
 else delete document.documentElement.dataset.style;
 if (LOOK2) document.documentElement.dataset.look = '2'; // (index.html: the HUD's edge against a bright sky)
@@ -1007,11 +1007,11 @@ async function boot() {
   const TAIL_SHAKE = 0.012; // the chase camera's judder at a full scrape
   let soundWait = 0;
   let soundHinted = false;
-  // The launch screen (#launch in index.html: the title, the art style tiles, Let's Float!) is the PAGE's own: static HTML
+  // The launch screen (#launch in index.html: the title, Let's Float!, Learn to ride) is the PAGE's own: static HTML
   // and an inline script, shown before this file is even fetched, and this file is only asked for once it has been
   // passed (a tap, a key, a controller button) or skipped (`?frames` / `?play` / `?nolaunch`, or a reload the game
-  // itself asked for: sessionStorage tf-launched). `window.__tfLaunch` says which (`by`) and which style was picked
-  // (styles.js reads it). So here it is always behind us: docs/features/art-styles-plan.md, docs/features/menu.md.
+  // itself asked for: sessionStorage tf-launched). `window.__tfLaunch` says which (`by`). So here it is always behind
+  // us: docs/features/menu.md.
   const launch = window.__tfLaunch || null;
   document.documentElement.classList.add('tf-go'); // (the page hides #launch and shows #loading by this class; a page without the inline script gets it here)
   try { // (?launch only asked for the launch page: drop it so a later reload, a quality or time pick, is not sent back to it)
@@ -1021,7 +1021,7 @@ async function boot() {
   // Passed by hand: the tap was the browser's gesture for sound, made into an AudioContext there and then (audio.js
   // start() adopts it), so a ride started later by a controller button has sound. A controller press is no gesture:
   // the context then waits for the first tap, and the toast says so.
-  // A tile tapped and then a controller's A: no gesture now, but the tap made the context (and maybe started the menu music): take them.
+  // A tap on the page and then a controller's A: no gesture now, but the tap made the context (and maybe started the menu music): take them.
   if (launch && ((launch.by && launch.by !== 'skip') || window.__tfAudio)) sound.start();
   let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
   let workshopPrebuild = 'waiting'; // the Workshop's idle build: 'waiting' | 'running' | 'held' (riding) | 'done'
@@ -1537,10 +1537,10 @@ async function boot() {
       else b.removeAttribute('aria-current');
     });
     const show = navFor(step, menuPaused);
-    // On the first step Back leads out of the menu to the launch page, to change the art style (the style is built in at boot).
+    // On the first step Back leads out of the menu to the launch page (where Learn to ride is).
     nav.back.hidden = !(show.back || step === 0);
-    nav.back.textContent = step === 0 ? 'Art style' : 'Back';
-    nav.back.title = step === 0 ? 'Back to the launch page, to pick another art style' : '';
+    nav.back.textContent = step === 0 ? 'Start page' : 'Back';
+    nav.back.title = step === 0 ? 'Back to the start page, where Learn to ride is' : '';
     nav.next.hidden = !show.next;
     startBtn.hidden = !show.ride;
     refreshMenu();
@@ -1548,7 +1548,7 @@ async function boot() {
   for (const b of menuEl.querySelectorAll('[data-go]')) b.addEventListener('click', () => goStep(Number(b.dataset.go)));
   nav.back.addEventListener('click', () => {
     if (step > 0) return goStep(backStep(step));
-    // the launch page again (?launch shows it whatever was launched before), the saved pick selected; an address's ?style is dropped
+    // the launch page again (?launch shows it whatever was launched before); an address's ?style is dropped
     const u = new URL(location.href);
     u.searchParams.delete('style');
     u.searchParams.set('launch', '1');
