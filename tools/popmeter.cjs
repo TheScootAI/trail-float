@@ -145,7 +145,7 @@ async function main() {
       ['forestShadow', null], // filled in by the forest stage
       ['cover', () => t.cover.update(cam)],
       ['static', (dt) => {
-        t.water.update(cam);
+        (t.water.update(cam), t.water.reflect(cam));
         t.structures.update(cam);
         t.greatLakes.update(cam, 0, t.sim);
         t.signs.update(cam);

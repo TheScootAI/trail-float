@@ -4,14 +4,14 @@
 // the geometry carries `aShore`, metres to the shore, less than 0 in the water (LOOK2: less the metres of water over the
 // bed). docs/features/webgpu-port.md.
 import { NodeMaterial } from 'three/webgpu';
-import { Fn, If, float, sin, vec2, vec3, vec4, mix, smoothstep, step, reflect, dot, atan, texture, attribute, positionWorld, cameraPosition } from 'three/tsl';
-import { SUN, FOG_SUN, rgb, live, owSunScatter, sceneFog } from './atmosphere.js';
+import { Fn, If, float, sin, vec2, vec3, vec4, mix, smoothstep, reflect, dot, atan, texture, attribute, positionWorld, cameraPosition } from 'three/tsl';
+import { SUN, FOG_SUN, rgb, live, owSunScatter, owFog, sceneFog } from './atmosphere.js';
 import { skyBand } from './sky.js';
-import { COLORS, SKY_RISE, shared, makeNoiseTexture } from '../world/env.js';
+import { COLORS, SKY_RISE, HORIZON, shared, makeNoiseTexture } from '../world/env.js';
 import { TIME } from '../timeofday.js';
 import { LOOK2 } from '../styles.js';
-import { WATER } from '../world/water.js';
-import { mirror, rippleTexture, RIPPLE_RANGE, MW, MH, MIRROR_SPAN, ROW0, ROW_STEP } from '../world/watermirror.js';
+import { WATER, farRange } from '../world/water.js';
+import { mirror, rippleTexture, RIPPLE_RANGE, MW, MH, GAP_ROWS, MIRROR_SPAN, KNEE, TOP } from '../world/watermirror.js';
 
 const col3 = (c) => vec3(c.r, c.g, c.b);
 let noise = null; // (one for both sheets: it takes a while to work out)
@@ -59,14 +59,6 @@ export function waterMaterial(big) {
   return mat; // (the haze is scene.fogNode's, over whatever a fragmentNode returns)
 }
 
-/** How much of the skyline between two reads of it (slopes p and q) is over slope `at`: a trunk's side is as smooth as its top. */
-const between = (at, p, q, soft) => {
-  const top = p.max(q);
-  return top.sub(at).add(soft).div(p.sub(q).abs().add(soft.mul(2))).clamp().mul(top.smoothstep(0.004, 0.012));
-};
-/** 1 under a skyline at slope `top`, 0 over it, soft either side. */
-const under = (at, top, soft) => smoothstep(top.sub(soft), top.add(soft), at).oneMinus().mul(top.smoothstep(0.004, 0.012));
-
 /** The wet band and the line of foam on a ford's slabs (src/world/water.js makeWash). `level`: { value }, the water's; gone by `reach` m. */
 export function washMaterial(level, reach) {
   const tNoise = texture((noise ||= makeNoiseTexture(256)));
@@ -97,21 +89,23 @@ function mirrorWater(W, name) {
   const tMirror = texture(mirror.texture);
   const uMirror = live(mirror.view);
   const time = live(shared.uTime);
-  const skyline = (a, row) => tMirror.sample(vec2(a.div(MIRROR_SPAN).add(0.5 / MW), row.add(0.5).mul(0.5 / MH))).level(0);
+  const tFar = texture(farRange.value).onRenderUpdate(() => farRange.value); // (main.js hands it over)
+  const ROWS = MH + GAP_ROWS;
+  const row = (s, rows) => s.div(s.add(KNEE)).mul(TOP * rows).clamp(0.5, rows - 0.5);
+  const across = (a) => a.div(MIRROR_SPAN).add(0.5 / MW);
+  const picture = (a, s) => tMirror.sample(vec2(across(a), row(s, MH).div(ROWS))).level(0);
   const mat = new NodeMaterial();
   mat.name = 'ow-water2' + name;
   mat.transparent = true;
   mat.depthWrite = false;
   mat.fragmentNode = Fn(() => {
-    const { density, colour } = sceneFog();
     const depth = attribute('aShore', 'float').negate().toVar(); // (metres of water over the bed)
     const p = positionWorld.xz.toVar();
     const toEye = cameraPosition.sub(positionWorld).toVar();
     const dist = toEye.length().toVar();
     const v = toEye.div(dist).toVar();
-    const along = toEye.xz.length().max(0.1).toVar();
     const still = v.y.max(0.002).div(v.xz.length().max(0.001)).toVar();
-    const gust = tNoise.sample(p.mul(0.0137).add(vec2(time.mul(0.0023), time.mul(0.0011)))).r.smoothstep(0.3, 0.7).mul(1.1).add(0.45);
+    const gust = tNoise.sample(p.mul(0.0137).add(vec2(time.mul(0.0023), time.mul(0.0011)))).r.smoothstep(0.3, 0.7).mul(1.25).add(0.2);
     // the waves a pixel here can show, and the rest of them
     const pix = dist.mul(0.0022).div(v.y.max(0.01)).toVar();
     const lost = pix.mul(pix).div(pix.mul(pix).add(0.06)).toVar();
@@ -127,60 +121,44 @@ function mirrorWater(W, name) {
     const fresnel = face.oneMinus().pow(rough.mul(-13).add(5)).mul(0.98).div(rough.pow(1.5).mul(22.7).add(1)).add(0.02).toVar();
     const r = reflect(v.negate(), n).toVar();
     // the slope of what is mirrored
-    const rise0 = r.y.abs().div(r.xz.length().max(0.001)).toVar();
-    const rise = rise0.mul(rise0).add(rough.mul(rough).mul(1.7)).sqrt().toVar();
+    const turned = r.y.div(r.xz.length().max(0.001)).toVar();
+    const rise = turned.mul(turned).add(rough.mul(rough).mul(1.7)).sqrt().toVar();
     const up = rise.div(rise.mul(rise).add(1).sqrt()).toVar();
     const level = vec3(r.x, 0, r.z).normalize().toVar();
     const sky = skyBand(mix(col3(COLORS.fog), col3(COLORS.zenith), up.pow(+SKY_RISE)), up).toVar();
-    sky.assign(mix(sky, FOG_SUN, owSunScatter(vec3(level.x, rise, level.z).normalize()).mul(up.pow(0.7).mul(0.6).oneMinus())));
-    // the trees and banks beyond this point, that way
+    const scatter = owSunScatter(vec3(level.x, rise, level.z).normalize()).toVar();
+    sky.assign(mix(sky, FOG_SUN, scatter.mul(up.pow(0.7).mul(0.6).oneMinus())));
+    // the far mountains in it (sky.js)
+    const H = HORIZON;
+    If(up.lessThan(H.rows[1]), () => {
+      const land = tFar.sample(vec2(atan(r.x, r.z).mul(0.15915494).add(0.5), up.sub(H.rows[0]).div(H.rows[1] - H.rows[0]))).level(rough.mul(1100).add(still.mul(14)).add(6).log2()).toVar();
+      const lie = mix(mix(mix(rgb(H.forest), rgb(H.grass), land.g.smoothstep(0, 0.4)), rgb(H.rock), land.g.smoothstep(0.4, 0.62)), rgb(H.snow), land.g.smoothstep(0.62, 1));
+      const light = rgb(H.dark).mul(land.r.mul(0.9).add(0.5)).add(rgb(H.lit).mul(land.r));
+      sky.assign(mix(sky, mix(lie.mul(light), mix(col3(COLORS.fog), FOG_SUN, scatter), land.b), land.a));
+    });
+    // the trees and banks round it
     const dir = atan(r.x, r.z).sub(uMirror.z).toVar();
     dir.subAssign(dir.mul(0.15915494).floor().mul(6.2831853));
-    const row = along.div(ROW0).log2().div(ROW_STEP).floor().clamp(0, MH - 2).toVar();
-    const far = skyline(dir, row).toVar();
-    const behind = row.toVar();
-    If(far.g.mul(along).greaterThan(0.985), () => {
-      behind.assign(row.add(1));
-      far.assign(skyline(dir, behind));
-    });
-    const wide = rough.mul(0.12).add(still.mul(0.014)).add(0.004).toVar();
-    const left = skyline(dir.sub(wide), behind).toVar();
-    const right = skyline(dir.add(wide), behind).toVar();
-    const bank = skyline(dir, row.add(MH)).toVar();
-    If(bank.g.mul(along).greaterThan(0.985), () => {
-      bank.assign(skyline(dir, row.add(MH + 1)));
-    });
-    const gap = far.g.max(bank.g).mul(along).oneMinus().clamp(0, 1).toVar();
-    const at = still.add(rise.sub(still).mul(gap)).toVar();
-    const soft = rough.mul(1.5).add(still.mul(0.12)).add(0.01).mul(gap).add(0.003).toVar();
-    const tree = between(at, far.r, left.r, soft).add(between(at, far.r, right.r, soft)).mul(0.5).toVar();
-    If(left.r.greaterThan(far.r), () => {
-      far.assign(left);
-    });
-    If(right.r.greaterThan(far.r), () => {
-      far.assign(right);
-    });
-    const shore = under(at, bank.r, soft).toVar();
-    const bare = far.a.negate().clamp(0, 1).toVar();
-    const haze = mix(colour, FOG_SUN, owSunScatter(level)).toVar();
-    // how much of a thing 1 / near m off comes through the haze from the water to it
-    const air = (near) => {
-      const off = near.max(0.002).reciprocal();
-      return density.mul(density).mul(off.mul(off).sub(along.mul(along)).max(0)).negate().exp();
-    };
-    const shade = mix(mix(rgb(WATER.green), rgb(WATER.gold), far.a.clamp(0, 1)), rgb(WATER.bare), bare).mul(far.b).toVar();
-    shade.mulAssign(at.div(far.r.max(0.01)).clamp(0, 1).mul(0.5).add(0.72));
-    shade.assign(mix(haze, shade, air(far.g)));
-    const open = bare.oneMinus().mul(under(at, bank.a, soft.add(bank.a.mul(0.3)))).toVar();
-    shade.assign(mix(shade, mix(haze, rgb(WATER.green), 0.35), open.mul(0.85)));
-    tree.mulAssign(open.mul(-0.3).add(1));
-    const grass = mix(haze, mix(rgb(WATER.bank), rgb(WATER.bare), step(bank.b, 0)).mul(bank.b.abs().max(0.22)), air(bank.g));
-    const mirrored = mix(mix(sky, shade, tree), grass, shore);
+    const near = tMirror.sample(vec2(across(dir), row(still, GAP_ROWS).add(MH).div(ROWS))).level(0).r.toVar();
+    const gap = near.oneMinus().toVar();
+    const foot = still.mul(near).toVar();
+    const at = still.add(turned.sub(still).mul(gap)).sub(foot).toVar();
+    const smear = rough.mul(WATER.blur).add(still.mul(0.03)).add(0.006).mul(gap).toVar();
+    const wide = still.mul(0.02).add(rough.mul(0.05)).add(0.002).toVar();
+    const seen = vec4(0).toVar();
+    for (const [k, w, x] of WATER.taps) seen.addAssign(picture(dir.add(wide.mul(x)), foot.add(at.add(smear.mul(k)).abs())).mul(w));
+    const root = seen.rgb.div(seen.a.max(0.004)).toVar();
+    // (painted in the haze of the whole way to it: less the haze from here to the eye, which the fog adds to all of it)
+    const { density, colour } = sceneFog();
+    const air = owFog(density, colour, dist, positionWorld);
+    const clearAir = air.amount.oneMinus().toVar();
+    const thing = root.mul(root).sub(air.colour.mul(air.amount)).max(0).div(clearAir.max(0.05));
+    const mirrored = mix(sky, thing, seen.a);
     // the sun on it: a patch of sparks
     const glint = float(0).toVar();
     If(dot(r, SUN).greaterThan(0.95), () => {
       const f = tRipple.sample(q.mul(1.13).sub(vec2(time.mul(0.21), 0))).level(pix.mul(290).log2().max(0)).rg.sub(0.5).mul(2 * RIPPLE_RANGE).mul(spread).toVar();
-      glint.assign(dot(r.add(vec3(f.x, 0, f.y).mul(2)).normalize(), SUN).max(0).pow(2200).mul(TIME.glint[0] * 1.6).mul(tree.oneMinus()).mul(shore.oneMinus()));
+      glint.assign(dot(r.add(vec3(f.x, 0, f.y).mul(2)).normalize(), SUN).max(0).pow(2200).mul(TIME.glint[0] * 1.6).mul(seen.a.oneMinus()));
     });
     // through it: the bed, as far as the water is clear, then the water's own colour
     const clear = depth.max(0).mul(-W.clear).mul(face.mul(face).oneMinus().mul(-0.5627).add(1).inverseSqrt().add(1)).exp().toVar();

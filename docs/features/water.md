@@ -10,25 +10,39 @@ Original with Clear Light only, behind `LOOK2` (`src/styles.js`): `?look=0` is t
 
 ## The mirror: `world/watermirror.js`
 
-No reflection pass. A flat sheet shows what a camera as far under the water as the real one is over it would see, so all it needs
-is a skyline: for each direction, the slope of the highest thing. Every frame the CPU lays the trees within 34 m of a shore (from
-`forest.cells`: real place, height, width, kind, burnt) and the banks (lines along the shore at 0.4, 2.6 and 7 m up) into a
-768 x 16 half-float texture: 8 distances of trees, 8 of banks. A row holds the highest thing further off than its distance, so a
-tree on the near bank is not mirrored in the water beyond it.
+No reflection pass. A flat sheet shows what a camera as far under the water as the real one is over it would see. So every frame
+the CPU paints that view: 512 directions by 64 slopes (metres up per metre along), nearest thing first, 8 bits a channel (the root
+of the light times the cover, and the cover). A thing `y` m over the water and `d` m off, from an eye `c` m over it, stands at the
+slope `(y + c) / d`. The water before it is at slopes over `c / d`, the water past it under: **a tree on the near bank can never be
+mirrored in the water beyond it, with nothing looked up by distance.**
 
-- Directions sit on a fixed grid of angles and each tree's ragged edge is its own, so nothing crawls as the camera turns.
-- A bank counts only seen from the water's side (`across` > 0).
-- `owBetween`: the edge of a trunk is the share of the skyline between two reads that is over the mirrored slope. Plain steps at
-  three reads gave dotted lines down every gap between trunks.
-- Under a green tree's crown there is light between the trunks (the bank rows' 4th channel: where the crowns begin,
-  evened over between trees close by, or the light patches have edges like cut paper).
-- A cell the forest has not grown is looked for again every 20 frames (`RETRY`).
-- Nothing near water: `update` returns before any work, no upload.
+- Trees: the forest's own billboard tiles (`learn`: `forest.atlas` read back once at load, each tile scaled down to 32 x 64 and
+  every halving of that each way). Made-up shapes until they are in, and in the tests. Lit as the billboards are, times `DIM` 0.5,
+  measured against the real trees on a far shore (`shotset --linear`). Everything within 60 m of a shore (from `forest.cells`).
+- Banks: lines along the shore at 0.4, 2.6, 7 and 15 m up, their ends sinking into the next length, in light and dark patches fixed
+  in the world (`patch`): in one flat colour a narrow stream was a green slab, with nothing for a ripple to break up.
+- Plain things (`things`: a post, a reed, a hull, a sail that comes to a point): the great lakes' reeds, dock and boats
+  (`greatlake.js` `mirroredThings`, `floatAt`). Anything else that stands in water: add a list the same way.
+- Haze: painted for the whole way from the eye. The shader takes the water's own share off again, as the fog adds it to everything.
+  Painting only the share beyond the water was twice too pale where ripples lift the read.
+- After the picture, 16 rows of `gap`: how far off the water is, as a share of how far the shore behind it is. A ripple turns what is
+  mirrored by `1 - gap`, so a bank's foot stays put; a read that falls under the shore's foot folds back up.
+- Directions sit on a fixed grid of angles, so nothing crawls as the camera turns.
+- `Water.reflect` runs after `env.update` and the boats: before, the first frame after a jump had the last place's haze.
+- A cell the forest has not grown is looked for again every 20 frames (`RETRY`). Nothing near water: `update` returns before any work.
+
+**Thrown out** (the first version, for the record): one height for each direction in 8 rows of distance. Everything under a crown's
+line was filled, so each tree was a box: flat dark slabs with straight sides, a step wherever a row began, and loose dots where a
+pixel chose between two rows. No softening of the reads helps when the data itself is a cliff.
 
 ## The surface
 
-- Two layers of `rippleTexture()` (a slope sea, tileable, 256 x 256) with gusts from the noise texture. Waves too small for a
-  pixel fade out (`lost`) and become roughness: softer edges, higher sky, less Fresnel at a graze.
+- Two layers of `rippleTexture()` (a slope sea, tileable, 256 x 256) with gusts from the noise texture, slick water between them.
+  Waves too small for a pixel fade out (`lost`) and become roughness: higher sky, less Fresnel at a graze, and a longer smear.
+- The picture is read four times up and down (`WATER.taps`, `blur`), hardly sideways: at a graze a wave turns what is mirrored up
+  and down, so a trunk is a streak toward you and its sides are broken by the ripples that show, not blurred.
+- The far mountains: one read of the sky's own strip (`farRange`: `ranges2.webp`, handed over in `main.js`), behind the trees, its
+  colours as `env.js` `LOOK_RANGES` has them. **Change the strip or its colours there, change them in both waters.**
 - `aShore` carries minus the metres of water over the bed (`waterDepth`, the bed of `land.js` `groundHeight`; the test checks
   they agree). Clear in the shallows, its own dark green deep down.
 - Sun sparks need one more read, only near the sun's direction, and never through a tree or a bank.
@@ -43,9 +57,11 @@ tree on the near bank is not mirrored in the water beyond it.
 
 ## Cost
 
-3 reads (noise, 2 ripples) and 4 to 6 of the mirror a pixel, against 2 to 4 before. CPU 0.3 to 1.6 ms a frame (median) by water on the
-container (a loaded shared machine), 0 elsewhere; 98 KB uploaded a frame. Phone frame rate: not measured.
+Texture reads a pixel: noise 1, ripples 2, `gap` 1, picture 4, mountains 1 (only low in the sky), sparks 1 (only toward the
+sun): 8 to 10, as before (7 to 10). No render pass. CPU: 1.1 to 2.1 ms a frame at the pond and the great lake (best of 400 on
+the container, a loaded shared machine; the version before 0.7 to 1.2 in the same minutes: about 1.7 times), 0 away from water.
+160 KB uploaded a frame (98 before). At load: the atlas read back a tile at a time. Phone frame rate: not measured.
 
 ## Not mirrored
 
-The rider and friends, bridges, docks, boats, reeds, boulders, far mountains and clouds.
+The rider and friends, bridges, birds, boulders, a pond's own reeds, the cabin, landmarks and clouds.
