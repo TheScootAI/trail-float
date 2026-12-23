@@ -39,6 +39,7 @@ export const WATER = {
   // what is mirrored, read four times up the picture: where (in smears; more of them higher: the waves
   // that lean to the eye are the ones it sees), how much of each, and how far aside
   taps: [[-1.1, 0.16, 0.4], [-0.25, 0.3, -1], [0.65, 0.32, 1], [1.7, 0.22, -0.4]],
+  glow: 0.5, // how much of the sky's glow round the sun is mirrored: all of it paled a sunset's orange toward white
   blur: 0.9, // a roughness in slope (a wave turns what it mirrors by twice its own lean)
 };
 mirror.bankLight = WATER.bank;
@@ -203,6 +204,8 @@ function makeMirrorWater(big) {
           land = owFarLand(land, to, mix(${glc(COLORS.fog)}, OW_FOG_SUN, owSunScatter(to)), uAir);
           sky = mix(sky, land.rgb, land.a);
         }
+        float toSun = max(dot(to, OW_SUN), 0.0); // (and the sky's glow round the sun: without it the water under a low sun was duller than the sky it shows)
+        sky += ${glc(COLORS.sun)} * (pow(toSun, 180.0) * ${(TIME.disc[1] * WATER.glow).toFixed(3)} + pow(toSun, 24.0) * ${(TIME.disc[2] * WATER.glow).toFixed(3)});
         // the trees and banks round it. A ripple turns what it mirrors the more the further off that is behind it: at a bank's
         // foot not at all. What would fall under the shore's foot is other water: folded back up
         float dir = atan(r.x, r.z) - uMirror.z;

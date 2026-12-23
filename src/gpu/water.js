@@ -135,6 +135,8 @@ function mirrorWater(W, name) {
       const far = farLand(land, to, mix(col3(COLORS.fog), FOG_SUN, scatter), scatter).toVar();
       sky.assign(mix(sky, far.rgb, far.a));
     });
+    const toSun = to.dot(SUN).max(0).toVar(); // (and the sky's glow round the sun)
+    sky.addAssign(col3(COLORS.sun).mul(toSun.pow(180).mul(TIME.disc[1] * WATER.glow).add(toSun.pow(24).mul(TIME.disc[2] * WATER.glow))));
     // the trees and banks round it
     const dir = atan(r.x, r.z).sub(uMirror.z).toVar();
     dir.subAssign(dir.mul(0.15915494).floor().mul(6.2831853));
