@@ -203,8 +203,9 @@ crawled with specks, and the conifers were rounded yellow-green lobes. Both rend
   narrow sprays, not maple leaves. The billboards bake the same tint and cut, and carry the same glow.
 - Must not break: a tree's size, `crownRadius`, `lowReach`, colliders, placement and shadow (`shadowLeaves` is made before the cards are slimmed) are the grown tree's.
 - Measured (classic, High, day, before / after). `popmeter.cjs`, forest set changes: z 1236 53 / 53 px per metre at 10 / 7 of brightness, z 486 1 / 0. The trees'
-  fades moved 1 m nearer with the camera held, at the same six places (`fademeter.cjs` rides on, so two runs of it do not stand in the same places): conifers full mesh to mid LOD
-  248 / 43 px, mid LOD to billboard 138 / 158 (the colours now match, mesh 68, 84, 80 and billboard 67, 82, 83 of 255 where they were 49, 69, 42 and 66, 81, 76;
-  what is left is dark outlines on a pale sky), every other tree 424 / 505. All: 810 / 706.
+  fades moved 1 m nearer, the camera held at the same six places (z 100 to 1130, positions printed and equal), px per metre: conifers full mesh to mid LOD 517 / 234,
+  mid LOD to billboard 115 / 163, every other tree 924 / 981 and 614 / 627; all 2170 / 2005. The conifers' billboard handover is the one that got worse: its colours
+  match (68, 84, 80 against 67, 82, 83 of 255; they were 49, 69, 42 against 66, 81, 76), so it is dark outlines on a pale sky; a fuller or a thinner billboard changed
+  nothing. `fademeter.cjs` itself, which rides on between samples (four of them, z 100 and 1130), had both up: trees 417 / 1102 and 125 / 578. A pop in the forest: look here first.
 - Still to do: far conifer billboards keep rounded tops (a tile is 256 x 512); charred twigs under a quarter of a pixel wide still break into dashes.
 - Cost: no texture, draw call or triangle; two `exp` a sky pixel; conifer cards draw about a fifth less area. Frame rate not measured (no GPU here).
