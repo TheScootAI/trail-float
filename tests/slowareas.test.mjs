@@ -24,7 +24,7 @@ import {
   BOULDER_LEN, BOULDER_MIN, GARDEN_SPLIT_SPACING, GARDEN_STEEP, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, SPLIT_HALF, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER, FLANK_GAP, FLANK_REACH, FLANK_R, FLANK_COVER, FLANK_RUN, BOULDER_MID, SKILLS_PICK, PATH_SWERVE_HALF, PATH_ROCK_CLEAR,
 } from '../src/world/slowplan.js';
 import { splitBeams, skillPoint, skillLocal, skillLineY, skillDeckAt } from '../src/world/skillplan.js';
-import { autopilotSteer, autopilotThrottle, cruise, offLine, DT } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, inParts, offLine, DT } from './helpers.mjs';
 import { world } from './passersby-harness.mjs';
 
 const FAR = 31200;
@@ -323,8 +323,8 @@ test('which path is the left one is found by riding it: pick +1 rides on the rid
   }
 });
 
-test('the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (both paths of a split), Redwood at 10 and 13 mph too, and its followers slow for them', () => {
-  for (const z of areas) {
+for (const [i, { part, items }] of inParts(areas, 3).entries()) test(`the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (both paths of a split), Redwood at 10 and 13 mph too, and its followers slow for them (${part})`, () => {
+  for (const z of items) {
     for (const v of [3, 5, 12 / 2.23694]) {
       for (const pick of z.kind === 'split' ? [1, -1] : [1]) {
         const r = rideThrough(z.a0 - 30, z.b0 + 10, v, { pick, seconds: 200 });
@@ -340,7 +340,7 @@ test('the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (
     assert.ok(slowSpeed((z.a + z.b) / 2) <= (z.kind === 'split' ? V_SPLIT : V_BOULDER) + 0.01 && trailSpeed((z.a + z.b) / 2) <= V_SPLIT + 0.01); // (a split's plain path at 20 mph: friends keep up, buddy.js LEFT_BEHIND)
     if (!areas.some((q) => q !== z && q.b0 > z.a0 - 260 && q.a0 < z.a0 - 140)) assert.equal(slowSpeed(z.a0 - 200), Infinity); // (a split may stand SPLIT_SPACING from another area)
   }
-  for (const f of fords) {
+  for (const f of inParts(fords, 3)[i].items) {
     for (const v of [3, 5, 12 / 2.23694]) {
       const r = rideThrough(f.s0 - f.half - 40, f.s0 + f.half + 10, v);
       assert.equal(r.crashed, null, `${name(f)} at ${v} m/s: ${r.crashed}`);
@@ -516,8 +516,9 @@ test('a split\'s island is off the tread like any other ground (no drag of its o
   assert.ok(rocks <= splits.length / 2, `${rocks} of ${splits.length} island runs met a rock`);
 });
 
-test('friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams', () => {
-  for (const z of [...areas, ...fords.map((f) => ({ ...f, kind: 'ford', a: f.s0 - f.half, b: f.s0 + f.half, a0: f.s0 - f.half - 30, b0: f.s0 + f.half + 10 }))]) {
+const everyArea = [...areas, ...fords.map((f) => ({ ...f, kind: 'ford', a: f.s0 - f.half, b: f.s0 + f.half, a0: f.s0 - f.half - 30, b0: f.s0 + f.half + 10 }))];
+for (const { part, items } of inParts(everyArea, 4)) test(`friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams (${part})`, () => {
+  for (const z of items) {
     for (const mph of [10, 15]) {
       const w = world({ start: z.a0 - 90, friends: 2, every: [1e9, 1e9] });
       let both = 0;

@@ -9,7 +9,7 @@ import { BoardSim } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { groundHeight, mountainHairpins, mountainLegLift, nearestTrail, trailAhead, trailBerms, trailCurvature, trailDX, trailHeight, trailLength, trailMountainLegs, trailObstacles, trailPlaces, trailSigns, trailX, LOOKOUTS } from '../src/world/land.js';
 import { surveyLegs } from '../tools/straights.mjs';
-import { autopilotSteer, autopilotThrottle, cruise, DT, MPH } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, DT, inParts, MPH } from './helpers.mjs';
 
 const MOUNTAINS = trailPlaces(0, 31200).filter((p) => p.type === 'mountain');
 const LEGS = trailMountainLegs(0, 31200);
@@ -155,8 +155,8 @@ test('nearestTrail still finds the right leg on every mountain', () => {
   }
 });
 
-test('the autopilot and two friends ride every mountain at 15 to 19 mph with the rocks on: no fall, no speed wobble, no tail drag', () => {
-  for (const m of MOUNTAINS) {
+for (const { part, items } of inParts(MOUNTAINS, 3)) test(`the autopilot and two friends ride every mountain at 15 to 19 mph with the rocks on: no fall, no speed wobble, no tail drag (${part})`, () => {
+  for (const m of items) {
     for (const mph of [15, 19]) {
       const start = m.s0 - m.half - 20;
       const end = m.s0 + m.half;

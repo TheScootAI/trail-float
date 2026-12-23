@@ -25,7 +25,12 @@ const file = (name, d) => {
   fs.writeFileSync(f, JSON.stringify(d));
   return f;
 };
-const world = (...args) => JSON.parse(execFileSync(process.execPath, [path.join(here, 'hilledit-world.mjs'), ...args], { cwd: root, maxBuffer: 1 << 26 }).toString());
+const worlds = new Map(); // (each kept as it was printed: the same arguments are the same world, built once)
+const world = (...args) => {
+  const key = args.join(' ');
+  if (!worlds.has(key)) worlds.set(key, execFileSync(process.execPath, [path.join(here, 'hilledit-world.mjs'), ...args], { cwd: root, maxBuffer: 1 << 26 }).toString());
+  return JSON.parse(worlds.get(key));
+};
 
 test('the format: one entry per hill, by its slot k, params in range; it round-trips and hillEditsOf reads it', () => {
   const d = parseSection(fs.readFileSync(FIXTURE, 'utf8'));

@@ -639,12 +639,12 @@ function longRide(z1, mph, redwood) {
   }
   return st;
 }
-test('the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) never wobbles or falls; Skyline 22 meets speed wobbles and falls to some', () => {
-  // (the owner, 2026-12-01: "when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail
-  // if I do not slow down or press jump to lower myself". Redwood never speed-wobbles ("No rock wobble on redwood.": wobbleFalls
-  // off), so it rides through at up to 25 mph; the autopilot
-  // at 21 mph eases its lean under SW_EASE on the flat and saves every one: 17 wobbles, no fall; at 22, 51 wobbles and 19 falls.)
-  for (const [mph, redwood] of [[17, false], [25, true], [22, false]]) {
+// (the owner, 2026-12-01: "when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail
+// if I do not slow down or press jump to lower myself". Redwood never speed-wobbles ("No rock wobble on redwood.": wobbleFalls
+// off), so it rides through at up to 25 mph; the autopilot
+// at 21 mph eases its lean under SW_EASE on the flat and saves every one: 17 wobbles, no fall; at 22, 51 wobbles and 19 falls.)
+for (const [mph, redwood] of [[17, false], [25, true], [22, false]]) {
+  test(`the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) never wobbles or falls; Skyline 22 meets speed wobbles and falls to some (${redwood ? 'Redwood' : `${mph} mph`})`, () => {
     const st = longRide(31200, mph, redwood);
     assert.ok(st.knocks > 270, `${st.knocks} knocks`); // (a sample-size floor: the brush runs, rut sections and mushroom fields keep about 3 km of tread clear of rocks by design. 280 until the fields: Redwood went from 283 to 279, none of them in a field)
     // (Redwood at full stick rides at up to 24 mph, and at that speed the autopilot itself runs wide through two stretches,
@@ -659,8 +659,8 @@ test('the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) nev
       assert.equal(st.wobbles, 0, `no speed wobble at ${mph} mph`);
       assert.equal(st.falls, 0, `no falls at ${mph} mph`);
     }
-  }
-});
+  });
+}
 
 // ---- pulling back on the speed stick sticks a hard landing (physics.js "Jumping": LAND_PULL) ----
 // A board thrown straight up from the tread at `up` m/s comes back down at about that speed, so

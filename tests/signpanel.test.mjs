@@ -17,7 +17,7 @@ const THREE = await import('three');
 const { BoardSim } = await import('../src/rider/physics.js');
 const { Buddy, RIDER_SPACE, separate } = await import('../src/rider/buddy.js');
 const { skillSigns, skillCollide, skillPanelCollide } = await import('../src/world/skillplan.js');
-const { autopilotSteer, autopilotThrottle, cruise, DT, MPH } = await import('./helpers.mjs');
+const { autopilotSteer, autopilotThrottle, cruise, DT, inParts, MPH } = await import('./helpers.mjs');
 const { world } = await import('./passersby-harness.mjs');
 const { KINDS, START } = await import('../src/world/passersby.js');
 const {
@@ -264,8 +264,11 @@ function rideWithFriends(g, speed, { into = false, after = 0 } = {}) {
   return player;
 }
 
-test(`${COURSE}: two friends ride past every sign without touching one, and come back to a rider who hit one`, () => {
-  for (const g of ridden.filter((q) => q.s > 120)) rideWithFriends(g, 8);
+for (const { part, items } of inParts(ridden.filter((q) => q.s > 120), COURSE === 'endless' ? 3 : 1)) test(`${COURSE}: two friends ride past every sign without touching one (${part})`, () => {
+  for (const g of items) rideWithFriends(g, 8);
+});
+
+test(`${COURSE}: two friends ride past the signs they slow at as fast, and come back to a rider who hit one`, () => {
   // faster (12 m/s, the friends' own top) past the ones they stop or slow at: steep drops, long steeps, hairpins
   for (const g of ridden.filter((q) => q.s > 120 && (["steep", "longsteep", "grandhill"].includes(q.kind) || q.severity === "hairpin"))) rideWithFriends(g, 12);
   // the player down at the foot of a sign: they come back to the body, and keep off the panel

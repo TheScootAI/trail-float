@@ -3,13 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { parseTap } from '../tools/testsum.mjs';
+import { mergeTimes, parseTap, parseTimes, planJobs, quickSkips, slowness, tooSlow, QUICK_FILE_S, QUICK_S } from '../tools/testsum.mjs';
 import { filesMap, warnings, MAX_BYTES } from '../tools/ship.mjs';
 import { conflictHunks, blocking } from '../tools/merge_branch.mjs';
 import { parseVoice, defaultTag, buildPrompt, takeName, changedOthers, lineDiff, eventCounts } from '../tools/voicelib.mjs';
 import { SCRIPTS, EL_VOICES } from '../tools/voices.mjs';
 import { artifactHtml } from '../tools/make-artifact.mjs';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const { viewUrl, viewScript } = createRequire(import.meta.url)('../tools/shotset.cjs');
 
@@ -42,6 +42,68 @@ test('testsum: TAP failures, innermost only, with the first error line', () => {
     { name: 'plain fail', error: 'boom here' },
   ]);
   assert.deepEqual(parseTap('ok 1 - a\n# pass 1\n# fail 0\n'), { pass: 1, fail: 0, failures: [] });
+});
+
+test('testsum: how long each test took, its name as it is written', () => {
+  const tap = ['# Subtest: a \\#1 (x)', 'ok 1 - a \\#1 (x)', '  ---', '  duration_ms: 1500.5', "  type: 'test'", '  ...', 'ok 2 - b # SKIP not here', '  ---', '  duration_ms: 2', '  ...', 'not ok 3 - c', '  ---', '  duration_ms: 3000', '  ...', '# duration_ms 9999'].join('\n');
+  assert.deepEqual(parseTimes(tap), [{ name: 'a #1 (x)', s: 1.5005 }, { name: 'b', s: 0.002 }, { name: 'c', s: 3 }]);
+});
+
+test('testsum: every test of a file runs in exactly one part, listed or not; --quick leaves out only the slow ones listed', () => {
+  const times = {
+    big: { s: 200, tests: { 'a (1) [x]?': 90, b: 60, c: 30, d: 6, e: 3 } },
+    small: { s: 4, tests: {} },
+    many: { s: 70, tests: { x1: 4.5, x2: 4, x3: 4 } },
+  };
+  // (what node does with the names: an `only` part runs those, the first part everything its `skip` does not name)
+  const runs = (jobs, file, name) => jobs.filter((j) => j.file === file && (j.only ? j.only.includes(name) : !j.skip.includes(name))).length;
+  for (const cores of [2, 4, 16]) {
+    const jobs = planJobs(['big', 'small', 'many', 'new'], times, { cores });
+    for (const [file, name] of [...['a (1) [x]?', 'b', 'c', 'd', 'e', 'a test nobody listed'].map((n) => ['big', n]), ['small', 'z'], ['many', 'x1'], ['many', 'x9'], ['new', 'n']]) {
+      assert.equal(runs(jobs, file, name), 1, `${name} of ${file} on ${cores} cores`);
+    }
+    assert.equal(jobs[0].file, 'new', 'what is not timed goes first');
+    for (let i = 2; i < jobs.length; i++) assert.ok(jobs[i].s <= jobs[i - 1].s, 'then the longest first');
+  }
+  assert.ok(planJobs(['big'], times, { cores: 4 }).length > 2, 'one long file is split');
+  assert.equal(planJobs(['big'], times, { cores: 4, whole: true }).length, 1);
+  const quick = planJobs(['big', 'small', 'many', 'new'], times, { quick: () => true });
+  for (const [name, n] of [['a (1) [x]?', 0], ['b', 0], ['c', 0], ['d', 0], ['e', 1], ['a test nobody listed', 1]]) assert.equal(runs(quick, 'big', name), n, name);
+  assert.equal(quick.reduce((a, j) => a + j.left, 0), 4 + 3, 'and it says how many it left out');
+  assert.deepEqual(quickSkips(times.many), ['x1', 'x2', 'x3'], `a file still over ${QUICK_FILE_S} s of short tests loses its longest`);
+  assert.deepEqual(quickSkips(times.small), []);
+  assert.deepEqual(quickSkips(undefined), [], 'a new file is run whole');
+});
+
+test('testsum: a new slow test or file cannot join --quick unnoticed, and a busy machine is not a slow test', () => {
+  const r = (file, took, s, ...tests) => ({ file, took, s, tests: tests.map((t, i) => ({ name: `t${i}`, s: t })) });
+  assert.deepEqual(tooSlow([r('a', 9, 8, 4, 4)]), []);
+  assert.match(tooSlow([r('new', 31, null, 30, 1)])[0], /new: "t0" took 30 s/);
+  assert.match(tooSlow([r('many', 80, null, ...Array(10).fill(8))])[0], /80 s in all/);
+  assert.match(tooSlow([{ ...r('hung', 180, null), stopped: true }])[0], /still running/);
+  const busy = slowness([r('a', 30, 10), r('b', 32, 10), r('c', 9, 3), r('new', 90, null)]);
+  assert.equal(busy, 3);
+  assert.deepEqual(tooSlow([r('a', 28, 8, 14, 14)], busy), []);
+  assert.equal(slowness([r('a', 30, 10)]), 1, 'one file says nothing about the machine');
+});
+
+test('testsum --record: a slow test stays out of --quick until its line is deleted; a quick run only adds', () => {
+  const old = { f: { s: 30, tests: { slow: 20, gone: 7, mid: 3 } } };
+  const run = (complete, ...tests) => [{ file: 'f', complete, over: 1, tests: tests.map(([name, s]) => ({ name, s })) }];
+  const whole = mergeTimes(old, run(true, ['slow', 0.1], ['mid', 2.5], ['new', 9], ['tiny', 0.2]));
+  assert.deepEqual(whole.files.f, { s: 12.8, tests: { slow: 20, mid: 2.5, new: 9 } });
+  assert.equal(whole.fast.length, 1);
+  const quick = mergeTimes(old, run(false, ['mid', 6], ['tiny', 0.2]));
+  assert.deepEqual(quick.files.f, { s: 30, tests: { slow: 20, gone: 7, mid: 6 } });
+  assert.ok(quickSkips(quick.files.f).includes('mid'), `over ${QUICK_S} s in a quick run: left out of the next`);
+});
+
+test('tests/times.json: only files that are there, and a quick set of a few minutes', () => {
+  const { files } = JSON.parse(readFileSync(new URL('./times.json', import.meta.url), 'utf8'));
+  const gone = Object.keys(files).filter((f) => !existsSync(new URL(`./${f}.test.mjs`, import.meta.url)));
+  assert.deepEqual(gone, [], 'timed but gone: node tools/testsum.mjs docs --record drops them');
+  const s = planJobs(Object.keys(files), files, { quick: () => true }).reduce((a, j) => a + j.s, 0);
+  assert.ok(s < 4 * 240, `the quick set is ${(s / 60).toFixed(0)} core minutes, 4 minutes on 4 cores at the most: leave more to the full run, or make it faster`);
 });
 
 test('shotset: url and page script of a view', () => {

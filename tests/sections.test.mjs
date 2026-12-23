@@ -25,6 +25,7 @@ const TREES = here('./fixtures/section-trees.json');
 const SAMPLE = here('../editor/sample-section.json');
 const read = (f) => fs.readFileSync(f, 'utf8');
 const node = (...args) => JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26 }));
+const fileName = (f) => f.split(/[\\/]/).pop();
 /** Run fn with the section laid, and take it off again whatever happens. */
 function laid(file, fn) {
   const report = L.setSection(read(file));
@@ -96,10 +97,12 @@ test('with no section the world is the base world, name for name', () => {
   assert.deepEqual(L.trailDrops(3000, 3400), L.baseTrailDrops(3000, 3400));
 });
 
-test('with and without: outside the zone nothing changes, the base world never does, in either order', () => {
-  for (const [file, a, b] of [[SCULPT, 3130, 3230], [FEATURES, 3790, 3960], [TIMBER, 3790, 3960], [RUTS, 3790, 3960], [TREES, 3790, 3960]]) {
+const bare = new Map(); // (the world with no section, by zone: the same one for every file laid there)
+for (const [file, a, b] of [[SCULPT, 3130, 3230], [FEATURES, 3790, 3960], [TIMBER, 3790, 3960], [RUTS, 3790, 3960], [TREES, 3790, 3960]]) {
+  test(`with and without: outside the zone nothing changes, the base world never does, in either order (${fileName(file)})`, () => {
     const world = here('./sections-world.mjs');
-    const none = node(world, a, b);
+    if (!bare.has(a)) bare.set(a, node(world, a, b));
+    const none = bare.get(a);
     const first = node(world, a, b, file);
     const late = node(world, a, b, file, '--late');
     assert.ok(first.applied.curve + first.applied.height + first.applied.features > 0, 'the section did something');
@@ -110,8 +113,8 @@ test('with and without: outside the zone nothing changes, the base world never d
       assert.deepEqual(w.lists, none.lists, `${name}: every trail* list outside the zone`);
     }
     assert.deepEqual(late.before, { outside: none.outside, base: none.base, lists: none.lists });
-  }
-});
+  });
+}
 
 test('the sculpted section: the line moves, the ground goes with it, and there and back is the same point', () => {
   laid(SCULPT, (report) => {
@@ -392,9 +395,9 @@ test('sectionRidable: an unsafe curve is refused with reasons, the fixtures pass
   assert.ok(steep.reasons.some((r) => r.rule === 'grade'));
 });
 
-test('ridden end to end at Redwood\'s 13 mph by the autopilot: no fall, and the same ride twice', () => {
-  const tool = here('../tools/section_check.mjs');
-  for (const file of [SAMPLE, SCULPT, FEATURES, TIMBER, RUTS]) {
+for (const file of [SAMPLE, SCULPT, FEATURES, TIMBER, RUTS]) {
+  test(`ridden end to end at Redwood's 13 mph by the autopilot: no fall, and the same ride twice (${fileName(file)})`, () => {
+    const tool = here('../tools/section_check.mjs');
     const slow = file === RUTS ? ['--mph=7'] : []; // (ruts are ridden slowly: over 10 mph across a groove is a fall, as in the trail's own)
     const one = node(tool, file, '--ride', '--json', ...slow);
     const two = node(tool, file, '--ride', '--json', ...slow);
@@ -407,8 +410,8 @@ test('ridden end to end at Redwood\'s 13 mph by the autopilot: no fall, and the 
     assert.ok(one.ride.maxStep < STEP_MAX, `${file}: the surface under the wheel moved ${one.ride.maxStep} m in a step`);
     assert.deepEqual(two.ride, one.ride, file + ': deterministic');
     if (file !== SAMPLE) assert.ok(one.ride.maxOff < 0.8, `${file}: ${one.ride.maxOff} m off the line`);
-  }
-});
+  });
+}
 
 test('the launch contract: ?section=draft reads tf-editor-draft, ?section=<url> fetches; anything wrong is a message and the normal world', async () => {
   const store = (text) => ({ getItem: (k) => (k === 'tf-editor-draft' ? text : null) });

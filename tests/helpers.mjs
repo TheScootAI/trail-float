@@ -23,6 +23,14 @@ export const DT = 1 / 120;
 export const MPH = 2.23694;
 
 /**
+ * `list` dealt out into `n` parts, [{ part: '1 of 3', items }]: every item is in exactly one. For a long test over every
+ * area, sign or mountain, declared once a part, so that tools/testsum.mjs can run the parts side by side.
+ */
+export function inParts(list, n) {
+  return Array.from({ length: n }, (_, i) => ({ part: `${i + 1} of ${n}`, items: list.filter((_, j) => j % n === i) }));
+}
+
+/**
  * How far (x, z) is from the line a rider means to ride: the trail's centre line, or in a boulder
  * garden its corridor and in a trail split the nearer of its two paths (world/slowplan.js trailLane).
  * What a test of "off the centre line" measures now that the centre line is a boulder or an island
