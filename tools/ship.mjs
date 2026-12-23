@@ -103,7 +103,7 @@ function main() {
   if (dirty && !has('--allow-dirty')) throw new Error('uncommitted changes: commit first (the title screen shows the commit; a dirty build is marked +), or --allow-dirty');
   if (!has('--no-test')) {
     const t = spawnSync(process.execPath, ['tools/testsum.mjs', '--quick'], { stdio: 'inherit' });
-    if (t.status) throw new Error('tests failed: not building');
+    if (t.status) throw new Error('tests failed, or a new one is too slow for --quick (above): not building');
   }
   const b = spawnSync('npm', ['run', 'build:artifact', '--silent'], { encoding: 'utf8' });
   if (b.status) throw new Error('build failed:\n' + (b.stdout + b.stderr).split('\n').slice(-20).join('\n'));

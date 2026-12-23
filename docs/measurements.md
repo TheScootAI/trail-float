@@ -7,9 +7,12 @@ The owner, 2026-12-23: "Do you need to review the testing strategy?  That is a l
 | When | Run | Takes (4 cores, nothing else running) |
 | --- | --- | --- |
 | each change | `node tools/testsum.mjs <pattern ...>`: the files of what you changed (`steepdrop buddy`) | seconds, a minute or two for the longest |
-| going live (a push to `main`, a publish), once | `node tools/testsum.mjs --quick <pattern ...>`: every file but its slow tests, and the pattern's files whole | about 3 to 4 minutes |
+| going live, once, in the background: it never holds up the link (below) | `node tools/testsum.mjs --quick <pattern ...>`: every file but its slow tests, and the pattern's files whole | about 3 to 4 minutes |
 | a big change only: a merge of several branches, `land.js` or `physics.js` reworked, a three.js upgrade, or the owner asks | `node tools/testsum.mjs`, in the background | about 16 minutes |
 
+- **Going live is not held up.** The owner: "It is fine to push to main after just testing the change you made." A change goes out
+  after its own tests; `--quick` runs beside the build and the publish, and what it finds is fixed in the next push. Wait for it
+  only when the change reaches far (`land.js`, `physics.js`, a merge).
 - **How it is quick.** `tests/times.json` has how long each file takes and its tests of 2 s and over. `--quick` runs a file of
   up to 15 s whole, and of a longer one leaves out the tests recorded at 5 s and over. It prints how many it left out.
 - **A new slow test cannot slip in.** What is not in the table always runs. In `--quick` a test over 15 s (or a file over
@@ -20,10 +23,11 @@ The owner, 2026-12-23: "Do you need to review the testing strategy?  That is a l
   test not named to another, so none is lost. So one long loop over every area, mountain or trail is better declared as a test
   for each, or for each part (`inParts`, `tests/helpers.mjs`). A test that fails only when split leans on one before it:
   `--whole` shows it.
-- **Measured 2026-12-23.** Everything: 1,328 s in the old order (1,029 s with the longest file first), 923 s now; it had
-  taken 1,802 s with renders running beside it. `--quick`: 171 to 265 s as the shared host sped up and slowed down (1,123 of
+- **Measured 2026-12-23.** Everything: 1,029 s before, with sidetrail started first (an estimated 1,330 s in the alphabetical
+  order the tool used, and 1,802 s once with renders running beside it), 923 s and 1,224 s now (two runs; the shared
+  host ran slower during the second). `--quick`: 171 to 265 s as the shared host sped up and slowed down (1,123 of
   1,288 tests). Same assertions with the same values before and after, by a digest of every one. Slowest files now, in core
-  seconds: sidetrail 454, passersby 220, signpanel 208, slowareas 197, jump 147, taunt 128, pileup 124, steepdrop 116.
+  seconds of the faster run: sidetrail 454, passersby 220, signpanel 208, slowareas 197, jump 147, taunt 128, pileup 124, steepdrop 116.
 - **Where the time goes** (profiled): the world's own functions (`trailX`, `nearestTrail`, `groundHeight`) under physics steps,
   120 a second of ride. Only 10 to 25 % of the calls repeat one just made, so a cache in `land.js` would gain little and could
   serve a stale world after `setCourse` or an edit: not done. What is slow is riding: every place, both ways, at every speed.
@@ -54,10 +58,12 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 
 ## Measuring tools (moved from the CLAUDE.md Commands table)
 
+(Since 2026-12-23 `npm test` is `node tools/testsum.mjs`, everything, about 16 minutes: "Which tests to run" above.)
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Everything: `node tools/testsum.mjs` with no pattern, about 16 minutes. See "Which tests to run". |
+| `npm test` | Headless tests, every `tests/*.test.mjs` (coverage: `docs/measurements.md`), about 5 minutes. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | more | The artifact build, one screenshot, worktrees, merges, voices, sound levels, pop-in, culling, the GPX: the tool table in `docs/measurements.md` |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |

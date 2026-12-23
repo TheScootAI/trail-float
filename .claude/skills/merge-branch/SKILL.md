@@ -19,7 +19,7 @@ It refuses when tracked files are modified (untracked worktrees under `.claude/w
 ## Resolving conflicts
 
 1. Read only the printed line ranges (`Read` with offset / limit).
-2. Docs conflicts (`CLAUDE.md`, `README.md`, `docs/`, skills): keep BOTH sides, every owner quote verbatim. Both added an export or import: keep both, no duplicates. Numbers measured on each side: keep the newer and say so. `voices.json` and the `.mp3` sprites: never hand-merge; rebuild with `tools/voice_add.mjs build` (`voices` skill).
+2. Docs conflicts (`CLAUDE.md`, `README.md`, `docs/`, skills): keep BOTH sides, every owner quote verbatim. Both added an export or import: keep both, no duplicates. Numbers measured on each side: keep the newer and say so. `tests/times.json` (how long tests take): keep either side, then `node tools/testsum.mjs <the files both touched> --record`. `voices.json` and the `.mp3` sprites: never hand-merge; rebuild with `tools/voice_add.mjs build` (`voices` skill).
 3. `git add <files> && git commit --no-edit`, then `node tools/testsum.mjs <pattern> docs`.
 4. Tests fail after a clean merge: fix forward, or `git reset --hard ORIG_HEAD` and send the helper the failing lines.
 

@@ -80,7 +80,7 @@ function main() {
   const pat = argv.includes('--tests') ? [argv[argv.indexOf('--tests') + 1]] : ['--quick'];
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const t = spawnSync(process.execPath, [join(root, 'tools/testsum.mjs'), ...pat], { stdio: 'inherit' });
-  if (t.status) console.log('tests fail after the merge: fix forward, or undo with git reset --hard ORIG_HEAD');
+  if (t.status) console.log('tests fail (or one is too slow for --quick) after the merge: fix forward, or undo with git reset --hard ORIG_HEAD');
   return t.status ? 1 : 0;
 }
 
