@@ -261,6 +261,7 @@ async function boot() {
   const segments = new SegmentTimer();
   const segNt = {};
   const trailS = () => nearestTrail(sim.x, sim.z, segNt).s;
+  let tauntToast = null; // the taunt's toast, waiting while a subtitle shows (doTaunt)
   let segToast = null; // a finished segment's line, waiting while a subtitle shows: { text, left (s) }
   /** Riding (tick): the timer one step on; a finished segment's line toasted (retried a few seconds past a subtitle). */
   function stepSegments(dt) {
@@ -270,6 +271,7 @@ async function boot() {
       if (text) segToast = { text, left: 4 };
     }
     if (segToast && (hud.toast(segToast.text, 2600) || (segToast.left -= dt) <= 0)) segToast = null;
+    if (tauntToast && (hud.toast(tauntToast.text, 1800) || (tauntToast.left -= dt) <= 0)) tauntToast = null; // (the taunt's, the same way)
   }
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
@@ -855,12 +857,14 @@ async function boot() {
     if (!mode) return;
     friends.setMode(mode);
     hud.race(mode === 'race');
-    hud.toast(mode === 'race' ? 'Game on! Friends are racing' : 'Friends are friendly again', 1800); // (a spoken taunt's subtitle replaces it)
+    const text = mode === 'race' ? 'Game on! Friends are racing' : 'Friends are friendly again';
+    tauntToast = hud.toast(text, 1800) ? null : { text, left: 4 }; // (a subtitle showing: retried for 4 s, stepSegments)
     chatter.event({ type: 'taunt', on: mode === 'race' });
     rumble.play('taunt');
   }
   function resetTaunt() {
     taunt.reset();
+    tauntToast = null;
     friends.setMode('friendly');
     hud.race(false);
   }

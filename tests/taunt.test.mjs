@@ -5,9 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bendSpeed, rutSpeed, slowSpeed, steepSpeed } from '../src/rider/physics.js';
 import { Buddy, NOSE_MARGIN, Taunt, TAUNT_DEBOUNCE, V_RACE } from '../src/rider/buddy.js';
 import { Chatter, TAUNT_EVENTS } from '../src/chatter.js';
-import { trailAhead } from '../src/world/land.js';
+import { nearestTrail, trailAhead, trailCurvature } from '../src/world/land.js';
 import { crew } from './pileup-crew.mjs';
 import { PENDING_TAUNT } from '../tools/voices.mjs';
 
@@ -114,6 +115,66 @@ test('toggling back: they ease out of the race (no sudden stop) and ride the fri
   const late = ride({ start: 420, mph: 13, secs: 150, mode: (t) => (t < OFF ? 'race' : 'friendly'), from: 100 });
   const race = ride({ start: 420, mph: 13, secs: 150, mode: () => 'race', from: 100 });
   assert.ok(late.gap > race.gap + 10, `after toggling back the mean gap (${late.gap.toFixed(1)} m) is the friendly one (${f.gap.toFixed(1)}), not the race's (${race.gap.toFixed(1)})`);
+});
+
+test('no planned falls while racing, and none saved up for the moment it ends or the player passes', () => {
+  for (const passAt of [null, 120]) {
+    const w = crew({ start: 420, falls: true, speed: 13 * MPH });
+    const falls = [];
+    w.buddies.forEach((b) => (b.sim.onCrash = ((prev) => (c, v) => (falls.push(w.time), prev(c, v)))(b.sim.onCrash)));
+    let reset = false;
+    w.run(260, (t) => {
+      for (const b of w.buddies) b.mode = t < 240 ? 'race' : 'friendly';
+      if (passAt != null && !reset && t > passAt) {
+        // the player gets by: a friend put 3 m behind
+        reset = true;
+        const b = w.buddies[0];
+        b.sim.reset(trailAhead(nearest(w.player), -3));
+      }
+    });
+    const racing = falls.filter((t) => t < 240);
+    const after = falls.filter((t) => t >= 240 && t < 252);
+    assert.deepEqual(racing, [], `no falls while racing (pass at ${passAt})`);
+    assert.deepEqual(after, [], `none in the 12 s after it ends (pass at ${passAt})`);
+  }
+});
+
+const nearest = (sim) => nearestTrail(sim.x, sim.z, {}).s;
+
+test('re-passing: a racing friend put just behind the player at 20 mph is back in front at once, on the tread, no fall', () => {
+  // a straight stretch, and the run into a bend (found by curvature)
+  // (nothing that slows anybody for 300 m: no steep drop, ruts or slow area, and the player's speed held)
+  const clear = (s) => {
+    for (let k = 0; k <= 300; k += 5) {
+      const q = trailAhead(s, k);
+      if (Math.min(steepSpeed(q), rutSpeed(q), slowSpeed(q)) < Infinity || bendSpeed(q) < 9.5) return false;
+    }
+    return true;
+  };
+  let straight = 2000;
+  while (!(clear(straight) && trailCurvature(trailAhead(straight, 90)) < 1 / 60)) straight += 20;
+  let bend = straight;
+  while (!(clear(bend) && trailCurvature(trailAhead(bend, 90)) > 1 / 40)) bend += 20;
+  for (const start of [straight, bend]) {
+    const w = crew({ start, falls: false, speed: 20 * MPH });
+    for (const b of w.buddies) b.mode = 'race';
+    w.run(6);
+    const b = w.buddies[0];
+    b.sim.reset(trailAhead(nearest(w.player), -4));
+    b.sim.v = w.player.v;
+    let back = null;
+    let wide = 0;
+    let falls = 0;
+    b.sim.onCrash = ((prev) => (c, v) => (falls++, prev(c, v)))(b.sim.onCrash);
+    const t0 = w.time;
+    w.run(12, (t) => {
+      if (back == null && b.gap > 0 && b.state === 'lead') back = t - t0;
+      wide = Math.max(wide, Math.abs(nearestTrail(b.sim.x, b.sim.z, {}).d));
+    });
+    assert.ok(back != null && back < 8, `from z ${start} (bend ${bend}): in front again after ${back?.toFixed(1)} s (friendly waits FOLLOW_GRACE 10 s first)`);
+    assert.equal(falls, 0, `from z ${start}: no fall`);
+    assert.ok(wide < 1.6, `from z ${start}: at most ${wide.toFixed(2)} m off the centre line`);
+  }
 });
 
 test('race mode pauses while the player is down or held (the ambulance) and resumes after', () => {

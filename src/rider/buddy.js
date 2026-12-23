@@ -169,7 +169,8 @@ export const RACE_SURGE = 2.2; // m/s faster than the player at most, closing on
 const RACE_BACK = 2.5; // m/s slower than the player at most, dropping back to its spot when it is further ahead
 const RACE_RATE = [0.8, 0.5]; // 1/s the race eases in (1.25 s) and out (2 s)
 const RACE_BERM = 0.1; // a bermed bend's speed limit is this much higher per metre of wall (the walls are 0.75 to 1.4 m)
-const NOSE_LOOK = [5, 10, 20]; // m of trail ahead sampled for the steepest climb
+const NOSE_LOOK = [5, 10, 20];
+const RACE_FALL_AFTER = 15; // s of riding at the least, after a race, before a friend's next planned fall // m of trail ahead sampled for the steepest climb
 /** The steepest grade (rise per metre) over the next 20 m of trail from s, at least the flat. */
 function climbAhead(s) {
   const h0 = groundHeight(trailX(s), s);
@@ -483,6 +484,11 @@ export class Buddy {
         const e = drifting ? err : gap + this.follow; // metres ahead of where we mean to be
         const surge = drifting ? (race > 0 ? V_DRIFT + race * (RACE_SURGE - V_DRIFT) : V_DRIFT) : V_CATCH;
         want = pv + clamp(-e * 0.55, -3, surge);
+        // (a racing follower closing on the player round a bend: no faster than A_CATCH holds its line, as when passing)
+        if (race > 0 && want > pv + 1) {
+          const k = Math.max(trailCurvature(_b.s), trailCurvature(aimS));
+          if (k > 0) want = Math.min(want, Math.max(pv + 1, Math.sqrt(A_CATCH / k)));
+        }
         if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
       // in a brush run there is no room to pass: a friend just ahead of a quicker player keeps ahead of them
@@ -567,8 +573,14 @@ export class Buddy {
     if (Math.abs(_b.d) > 1.4 && !fordNear(_b.s, 6) && waterAt(sim.x + Math.sin(sim.yaw) * 1.5, sim.z + Math.cos(sim.yaw) * 1.5) < 0.6) want = 0; // (a ford is crossed through the water)
     this._drive(dt, want);
 
-    // everybody comes off sometimes
-    if (this.state !== 'return' && this.state !== 'pit' && !this.ponder && sim.grounded && sim.v > 4.5) {
+    // everybody comes off sometimes. (Not while racing: 4 m in front of the player a fall is always unfair (_fallFair) and
+    // would only wait, due, to go off the moment the race ends or the player passes. So the clock stops, and one that
+    // is due or nearly is put back to RACE_FALL_AFTER s of riding.)
+    if (this.race > 0) {
+      this.nextFall = Math.max(this.nextFall, RACE_FALL_AFTER);
+      this.fallWait = 0;
+    }
+    else if (this.state !== 'return' && this.state !== 'pit' && !this.ponder && sim.grounded && sim.v > 4.5) {
       this.nextFall -= dt;
       if (this.nextFall <= 0 && this._fallFair(dt, gap, pv)) {
         this.nextFall = this._fallIn();
