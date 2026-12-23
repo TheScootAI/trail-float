@@ -212,9 +212,9 @@ crawled with specks, and the conifers were rounded yellow-green lobes. Both rend
   the blue sky. So nothing about the trees' haze changed; what is behind them did.
 - **The range** (`env.js` `LOOK_RANGES`, `HORIZON.air`; `gpu/sky.js`): aerial perspective by height in the view. As high as a far treetop reaches (`d.y`
   about 0.08) it is haze, and it clears toward the peaks: `1 - exp(-(density x air / d.y)^3)`, laid over the strip's own haze, thicker toward a low sun as the fog is.
-  `uAir` is the scene's fog density at the time, halved on a mountain, where the treetops stand lower in the view. `tests/lookranges.test.mjs`.
+  `uAir` (`env.js` `shared.uAir`) is the scene's fog density at the time, halved on a mountain, where the treetops stand lower in the view. `tests/lookranges.test.mjs`.
 - **The sky** (`SKY_CLEARS`, `skyAirGlsl` / `skyAir`): the haze's own colour up to that height, and blue from there; far trees stood paler than the sky behind them.
-  The water's mirror keeps the old rise (it is `water.js`'s own; the difference is in the lowest 10 degrees).
+  The water mirrors the same sky and the same haze on the range (`owSkyAir`, `owFarLand`; `gpu/sky.js` `skyAir`, `farLand`; `shared.uAir`): `water.md`.
 - **Mast, turbines, wires** (`landmarks.js` `RISE`, `gpu/landmarks.js`): they come out of the haze by height in the VIEW (height over distance, 0.075 to 0.2), not
   by metres over the eye (4 to 42), so at any distance they are gone before the treetops in front begin; what is lost goes to the sky's own
   colour there. The thin haze up high is cubed, not to the fourth, and a little thicker (`thin`): the red pales with distance, and a tenth of it is

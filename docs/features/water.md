@@ -41,8 +41,10 @@ pixel chose between two rows. No softening of the reads helps when the data itse
   Waves too small for a pixel fade out (`lost`) and become roughness: higher sky, less Fresnel at a graze, and a longer smear.
 - The picture is read four times up and down (`WATER.taps`, `blur`), hardly sideways: at a graze a wave turns what is mirrored up
   and down, so a trunk is a streak toward you and its sides are broken by the ripples that show, not blurred.
-- The far mountains: one read of the sky's own strip (`farRange`: `ranges2.webp`, handed over in `main.js`), behind the trees, its
-  colours as `env.js` `LOOK_RANGES` has them. **Change the strip or its colours there, change them in both waters.**
+- The sky and the far mountains behind the trees are the dome's own functions, not copies: `env.js` `skyAirGlsl` / `farLandGlsl` (TSL:
+  `gpu/sky.js` `skyAir` / `farLand`), with the haze of the moment in `shared.uAir`. So the range fades into the haze in the water as it
+  does over it. (It had copies until the dome's haze changed: far water showed dark crags under a pale range.) The strip: `farRange`
+  (`ranges2.webp`, handed over in `main.js`), read once, softer than it stands. `tests/lookranges.test.mjs`.
 - `aShore` carries minus the metres of water over the bed (`waterDepth`, the bed of `land.js` `groundHeight`; the test checks
   they agree). Clear in the shallows, its own dark green deep down.
 - Sun sparks need one more read, only near the sun's direction, and never through a tree or a bank.
@@ -58,7 +60,7 @@ pixel chose between two rows. No softening of the reads helps when the data itse
 ## Cost
 
 Texture reads a pixel: noise 1, ripples 2, `gap` 1, picture 4, mountains 1 (only low in the sky), sparks 1 (only toward the
-sun): 8 to 10, as before (7 to 10). No render pass. CPU: 1.1 to 2.1 ms a frame at the pond and the great lake (best of 400 on
+sun): 8 to 10, as before (7 to 10). The haze on the range adds an `exp`, no reads. No render pass. CPU: 1.1 to 2.1 ms a frame at the pond and the great lake (best of 400 on
 the container, a loaded shared machine; the version before 0.7 to 1.2 in the same minutes: about 1.7 times), 0 away from water.
 160 KB uploaded a frame (98 before). At load: the atlas read back a tile at a time. Phone frame rate: not measured.
 

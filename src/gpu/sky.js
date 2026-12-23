@@ -30,11 +30,24 @@ export const skyAir = /*@__PURE__*/ Fn(([d, fog]) => {
   return mix(c, FOG_SUN, owSunScatter(d).mul(h.pow(0.7).mul(0.6).oneMinus()));
 }, { d: 'vec3', fog: 'vec3', return: 'vec3' });
 
+/**
+ * LOOK2: what lies at a texel `land` of the far ranges' strip in the direction `d`, lit and in its `haze`, and how much of it there is
+ * (env.js farLandGlsl, which says why): the sky's and the water's mirror's. `scatter`: owSunScatter(d).
+ */
+export const farLand = (land, d, haze, scatter) => {
+  const H = HORIZON;
+  const lie = mix(mix(mix(rgb(H.forest), rgb(H.grass), land.g.smoothstep(0, 0.4)), rgb(H.rock), land.g.smoothstep(0.4, 0.62)), rgb(H.snow), land.g.smoothstep(0.62, 1));
+  const light = rgb(H.dark).mul(land.r.mul(0.9).add(0.5)).add(rgb(H.lit).mul(land.r.mul(d.dot(SUN).max(0).pow(4).mul(-0.55).add(1))));
+  // (never crisper than a treeline that reaches as high: env.js HORIZON.air)
+  const air = live(shared.uAir).mul(H.air).div(d.y.max(0.01)).toVar();
+  const veil = land.b.oneMinus().mul(air.mul(air).mul(air).mul(TIME.hazeSun > 0 ? scatter.mul(TIME.hazeSun).add(1) : 1).negate().exp()).oneMinus();
+  return vec4(mix(lie.mul(light), haze, veil), land.a.mul(d.y.smoothstep(H.rows[0] + 0.002, 0.03)));
+};
+
 /** `ranges`: Clear Light's far range (a clear texel until main.js puts ranges.webp in material.uniforms.tRanges.value). */
 export function skyMaterial(ranges) {
   const T = TIME;
   const tRanges = texture(ranges);
-  const uAir = { value: 0 }; // the fog's density now (env.js sets it; LOOK2)
   const sun = rgb(T.sun);
   const mat = new NodeMaterial();
   mat.name = 'ow-sky';
@@ -72,12 +85,8 @@ export function skyMaterial(ranges) {
       const uv = vec2(az.mul(0.15915494).add(0.5), d.y.sub(H.rows[0]).div(H.rows[1] - H.rows[0])).toVar();
       const da = vec2(d.z, d.x.negate()).mul(0.15915494).div(dot(d.xz, d.xz).max(0.001)).toVar();
       const land = tRanges.sample(uv).grad(vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y))).toVar();
-      const lie = mix(mix(mix(rgb(H.forest), rgb(H.grass), land.g.smoothstep(0, 0.4)), rgb(H.rock), land.g.smoothstep(0.4, 0.62)), rgb(H.snow), land.g.smoothstep(0.62, 1));
-      const light = rgb(H.dark).mul(land.r.mul(0.9).add(0.5)).add(rgb(H.lit).mul(land.r.mul(sd.pow(4).mul(-0.55).add(1))));
-      // (never crisper than a treeline that reaches as high: env.js HORIZON.air)
-      const air = live(uAir).mul(H.air).div(d.y.max(0.01)).toVar();
-      const veil = land.b.oneMinus().mul(air.mul(air).mul(air).mul(T.hazeSun > 0 ? scatter.mul(T.hazeSun).add(1) : 1).negate().exp()).oneMinus();
-      col.assign(mix(col, mix(lie.mul(light), haze, veil), land.a.mul(d.y.smoothstep(H.rows[0] + 0.002, 0.03))));
+      const far = farLand(land, d, haze, scatter).toVar();
+      col.assign(mix(col, far.rgb, far.a));
     } else if (CLEAR_LIGHT) {
       // (gradients from the view direction, not from atan across its wrap: no seam)
       const uv = vec2(az.mul(0.15915494).add(0.146), h.div(0.255)).toVar();
@@ -109,6 +118,6 @@ export function skyMaterial(ranges) {
   mat.side = BackSide;
   mat.depthWrite = false;
   mat.fog = false;
-  mat.uniforms = { tRanges, uAir }; // (a texture node's .value takes a texture, as a uniform's did)
+  mat.uniforms = { tRanges }; // (a texture node's .value takes a texture, as a uniform's did)
   return mat;
 }
