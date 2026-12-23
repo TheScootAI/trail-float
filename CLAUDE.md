@@ -48,6 +48,7 @@ The owner's rule for every session and repo: give independent or substantial wor
 
 ## How the owner works
 
+- **Quality bar, every game**: `docs/conventions.md`.
 - **Give a try-it link after every user-visible change** with a short list of what changed (`publish` skill); don't batch.
 - **Push every change to `main` as well as the working branch**, so Pages matches the artifact; fast-forward only.
 - The owner plays the build and reports by feel ("controls are opposite", "the fall is lame"): reproduce a bug report with a test or screenshot, then fix.
