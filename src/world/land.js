@@ -5114,7 +5114,13 @@ export function baseWorld(fn) {
 /** The active section's report (setSection's), or null. */
 export const getSection = () => (SEC ? SEC.report : null);
 /** True where a section's curve moves the trail within `margin` m of z: animals and traffic, which are placed on the base world, keep out. */
-export const sectionCurved = (z, margin = 0) => SEC !== null && SEC.hasCurve && SEC.inCurve(z, margin);
+export function sectionCurved(z, margin = 0) {
+  if (SEC === null || !SEC.hasCurve) return false;
+  // (never beyond the zone: outside it nothing changes, the animals and the traffic neither)
+  const lo = Math.max(z - margin, SEC.a);
+  const hi = Math.min(z + margin, SEC.b);
+  return lo <= hi && SEC.inCurve((lo + hi) / 2, (hi - lo) / 2);
+}
 
 /** World x to the base world's x at the same z (the shear a curve makes). */
 function secWarpX(x, z) {
