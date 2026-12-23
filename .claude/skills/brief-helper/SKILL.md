@@ -35,7 +35,7 @@ within <tolerance>>. Name places by kind and index (node tools/where.mjs <kind>;
 src/checkpoints.js KINDS),
 not a bare z (z positions move when land.js changes).
 Other helpers are editing <files>: avoid them / keep changes there minimal.
-Verify: node tools/testsum.mjs <patterns for what you changed> plus docs (the full suite only if asked); screenshots with node tools/shotset.cjs '<views>'
+Verify: node tools/testsum.mjs <patterns for what you changed> plus docs (not --quick, not everything, unless asked: the session that goes live runs --quick); screenshots with node tools/shotset.cjs '<views>'
 --out <scratchpad>/shots, and LOOK at them; say what cannot be checked here (frame rate, audio,
 touch, gamepad).
 Docs: in the same change, put the detail in docs/features/<name>.md (new feature: a new file) and keep

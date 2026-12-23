@@ -3,9 +3,9 @@
 // failing file with its failing test names and first error line, the slowest files, and a total. Three levels:
 //   node tools/testsum.mjs <pattern ...>     for each change: the files whose name has a pattern (`buddy steep`)
 //   node tools/testsum.mjs --quick [pattern ...]   before going live: every file but its slow tests
-//                                            (QUICK_S and over in tests/times.json); a pattern's files whole
+//                                            (QUICK_S below; tests/times.json); a pattern's files whole
 //   node tools/testsum.mjs                   everything: big changes only
-//   ... --record   write how long each test took into tests/times.json (on a quiet machine)
+//   ... --record   write how long each test took into tests/times.json
 //   ... --whole    never split a file (a test that fails only when split leans on one before it)
 // Exit code 0 when all pass, 1 otherwise. The full output of a failing file is saved under
 // $TMPDIR (path printed) so nothing has to be re-run to read it.
@@ -20,9 +20,10 @@ import { join, dirname } from 'node:path';
 import { tmpdir, availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-export const QUICK_S = 5; // s: a test recorded at this or more is left out of --quick
-export const QUICK_FILE_S = 40; // s: ... and the longest left of a file whose quick tests come to more than this
-const QUICK_MAX = [10, 60]; // s: a test, or a file, that takes longer than this in a --quick run fails it (times how busy the machine is)
+export const QUICK_WHOLE_S = 15; // s: --quick runs a file of up to this whole
+export const QUICK_S = 5; // s: of a longer one it leaves out the tests recorded at this or more
+export const QUICK_FILE_S = 40; // s: ... and the longest left, while what is left comes to more than this
+const QUICK_MAX = [15, 60]; // s: a test, or a file, that takes longer than this in a --quick run fails it (times how busy the machine is)
 const QUICK_STOP = 180; // s: a file still running then in --quick is stopped
 const KEEP_S = 2; // s: tests shorter than this are not listed in tests/times.json
 const PART_S = 20; // s: a file is not split into parts shorter than this
@@ -76,8 +77,9 @@ const esc = (name) => `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
 
 /** The tests of a file (`rec`: its entry in tests/times.json) that --quick leaves out: the slow ones, and the longest of a file that is still long without them. Pure; tested. */
 export function quickSkips(rec) {
-  const list = Object.entries(rec?.tests || {}).sort((a, b) => b[1] - a[1]);
-  let left = rec?.s || 0;
+  if (!rec || rec.s <= QUICK_WHOLE_S) return [];
+  const list = Object.entries(rec.tests).sort((a, b) => b[1] - a[1]);
+  let left = rec.s;
   const out = [];
   for (const [name, s] of list) {
     if (s < QUICK_S && left <= QUICK_FILE_S) break;
@@ -97,7 +99,8 @@ export function planJobs(files, times, { cores = 4, quick = () => false, whole =
     const rec = times[file];
     const left = quick(file) ? quickSkips(rec) : [];
     const tests = Object.entries(rec?.tests || {}).filter(([n]) => !left.includes(n));
-    return { file, left, tests, s: rec ? Math.max(0.5, rec.s - sum(left.map((n) => rec.tests[n]))) : null };
+    // (cut to its quick tests: as a --quick run took, once recorded, since the first test left does the setting up of those left out)
+    return { file, left, tests, s: !rec ? null : left.length ? rec.quick ?? Math.max(0.5, rec.s - sum(left.map((n) => rec.tests[n]))) : rec.s };
   });
   const cap = Math.max(PART_S, sum(recs.map((r) => r.s || 0)) / cores / 3);
   const jobs = [];
@@ -141,7 +144,8 @@ export function tooSlow(results, busy = 1) {
 /**
  * tests/times.json's `files` with these results in it ([{ file, complete, over (s beside its tests), tests }]). A test once
  * recorded slow stays so though it was fast this time (a ride shared with another test, already ridden), until its line is
- * deleted: `fast` lists those. A run that was not of the whole file only adds what was slower. Pure; tested.
+ * deleted: `fast` lists those. A --quick run only adds what is too slow for --quick (QUICK_MAX): the first test left in a file
+ * does the setting up the ones left out did, and marking each in turn would leave none; and `quick`, how long it took. Pure; tested.
  */
 export function mergeTimes(old, results) {
   const files = { ...old };
@@ -152,10 +156,12 @@ export function mergeTimes(old, results) {
     for (const { name, s } of r.tests) {
       const before = was?.tests[name] || 0;
       if (r.complete && before >= QUICK_S && s < QUICK_S) fast.push(`${r.file}: "${name}" ${s.toFixed(1)} s (recorded ${before} s)`);
-      const v = (r.complete && before < QUICK_S) || s > before ? s : before;
+      const v = (r.complete && before < QUICK_S) || (s > before && (r.complete || !was || s >= QUICK_MAX[0])) ? s : before;
       if (v >= KEEP_S) tests[name] = +v.toFixed(1);
     }
-    files[r.file] = { s: +(r.complete || !was ? r.over + sum(r.tests.map((t) => t.s)) : was.s).toFixed(1), tests };
+    const took = +(r.over + sum(r.tests.map((t) => t.s))).toFixed(1);
+    const quick = r.complete ? was?.quick : took;
+    files[r.file] = { s: r.complete || !was ? took : was.s, ...(quick === undefined ? {} : { quick }), tests };
   }
   return { files: Object.fromEntries(Object.entries(files).sort((a, b) => a[0].localeCompare(b[0]))), fast };
 }
@@ -164,7 +170,8 @@ function runJob(job, cwd, stopAfter) {
   return new Promise((done) => {
     const names = job.only ? job.only.map((n) => `--test-name-pattern=${esc(n)}`) : job.skip.map((n) => `--test-skip-pattern=${esc(n)}`);
     const t0 = Date.now();
-    const p = spawn(process.execPath, ['--test', '--test-reporter=tap', ...names, join('tests', `${job.file}.test.mjs`)], { cwd });
+    const path = join('tests', `${job.file}.test.mjs`);
+    const p = spawn(process.execPath, ['--test', '--test-reporter=tap', ...names, path], { cwd });
     let text = '';
     let stopped = false;
     const timer = stopAfter && setTimeout(() => {
@@ -175,7 +182,7 @@ function runJob(job, cwd, stopAfter) {
     p.stderr.on('data', (d) => (text += d));
     p.on('close', (code) => {
       clearTimeout(timer);
-      done({ ...job, code, text, stopped, took: (Date.now() - t0) / 1000, tests: parseTimes(text) });
+      done({ ...job, code, text, stopped, took: (Date.now() - t0) / 1000, tests: parseTimes(text).filter((t) => t.name !== path) });
     });
   });
 }
@@ -230,7 +237,8 @@ async function main() {
   let logDir = null;
   for (const r of results) {
     const s = parseTap(r.text);
-    pass += s.pass;
+    // (a part whose names are all gone, renamed: node counts the file as one passing test. They ran in the file's first part)
+    pass += r.tests.length || s.fail ? s.pass : 0;
     fail += s.fail;
     if ((r.code === 0 && !s.fail) || (r.stopped && !s.fail)) continue; // (stopped: told below)
     logDir ||= mkdtempSync(join(tmpdir(), 'testsum-'));
@@ -250,19 +258,22 @@ async function main() {
   const fresh = files.filter((f) => !table.files[f]);
   if (fresh.length) console.log(`not in ${TIMES} yet (run all the same): ${fresh.join(', ')}. --record adds ${fresh.length > 1 ? 'them' : 'it'}`);
 
+  const busy = slowness(results);
   if (has('--record')) {
+    if (busy > 1.2) console.log(`the machine ran ${busy.toFixed(1)} times slower than ${TIMES} knows it: times written divided by that`);
     const seen = files.filter((f) => results.every((r) => r.file !== f || (r.code === 0 && !r.stopped))).map((file) => {
       const mine = results.filter((r) => r.file === file);
       const base = mine.find((r) => r.only === null);
-      return { file, complete: !quick(file), over: Math.max(0, base.took - sum(base.tests.map((t) => t.s))), tests: mine.flatMap((r) => r.tests) };
+      return { file, complete: !quick(file), over: Math.max(0, base.took - sum(base.tests.map((t) => t.s))) / busy, tests: mine.flatMap((r) => r.tests).map((t) => ({ name: t.name, s: t.s / busy })) };
     });
     const { files: next, fast } = mergeTimes(Object.fromEntries(Object.entries(table.files).filter(([f]) => all.includes(f))), seen);
     writeFileSync(join(root, TIMES), JSON.stringify({ ...table, files: next }, null, 1) + '\n');
-    for (const f of files) for (const n of quickSkips(next[f])) if (!quickSkips(table.files[f]).includes(n)) console.log(`now left out of --quick: ${f}: "${n}" ${next[f].tests[n]} s`);
-    for (const l of fast) console.log(`fast this time, still left out of --quick (delete its line in ${TIMES} to have it back): ${l}`);
+    const list = (what, l) => l.length && console.log([`${what} (${l.length}):`, ...l.slice(0, 6), ...(l.length > 6 ? [`... ${l.length - 6} more: git diff ${TIMES}`] : [])].join('\n  '));
+    list('now left out of --quick', files.flatMap((f) => quickSkips(next[f]).filter((n) => !quickSkips(table.files[f]).includes(n)).map((n) => `${f}: "${n}" ${next[f].tests[n]} s`)));
+    list(`fast this time, still left out of --quick (delete its line in ${TIMES} to have it back)`, fast);
   }
-  const slow = has('--quick') ? tooSlow(results.filter((r) => quick(r.file)), slowness(results)) : [];
-  if (slow.length) console.log(`TOO SLOW FOR --quick:\n  ${slow.join('\n  ')}\n  make it faster, or leave it to the full run: node tools/testsum.mjs <its file> --record, and commit ${TIMES}`);
+  const slow = has('--quick') ? tooSlow(results.filter((r) => quick(r.file)), busy) : [];
+  if (slow.length) console.log(`TOO SLOW FOR --quick:\n  ${slow.join('\n  ')}\n  make it faster, or leave it to the full run: node tools/testsum.mjs <its file> --record, or this run again with --record, and commit ${TIMES}`);
   const left = sum(results.map((r) => r.left));
   if (left) console.log(`left out: ${left} slow tests (a file's own: node tools/testsum.mjs <its name>)`);
   const state = fail ? 'FAILED' : slow.length ? 'TOO SLOW' : 'ok';

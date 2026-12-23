@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mergeTimes, parseTap, parseTimes, planJobs, quickSkips, slowness, tooSlow, QUICK_FILE_S, QUICK_S } from '../tools/testsum.mjs';
+import { mergeTimes, parseTap, parseTimes, planJobs, quickSkips, slowness, tooSlow, QUICK_FILE_S } from '../tools/testsum.mjs';
 import { filesMap, warnings, MAX_BYTES } from '../tools/ship.mjs';
 import { conflictHunks, blocking } from '../tools/merge_branch.mjs';
 import { parseVoice, defaultTag, buildPrompt, takeName, changedOthers, lineDiff, eventCounts } from '../tools/voicelib.mjs';
@@ -72,18 +72,20 @@ test('testsum: every test of a file runs in exactly one part, listed or not; --q
   assert.equal(quick.reduce((a, j) => a + j.left, 0), 4 + 3, 'and it says how many it left out');
   assert.deepEqual(quickSkips(times.many), ['x1', 'x2', 'x3'], `a file still over ${QUICK_FILE_S} s of short tests loses its longest`);
   assert.deepEqual(quickSkips(times.small), []);
+  assert.deepEqual(quickSkips({ s: 14, tests: { one: 12 } }), [], 'a short file is run whole');
   assert.deepEqual(quickSkips(undefined), [], 'a new file is run whole');
 });
 
 test('testsum: a new slow test or file cannot join --quick unnoticed, and a busy machine is not a slow test', () => {
   const r = (file, took, s, ...tests) => ({ file, took, s, tests: tests.map((t, i) => ({ name: `t${i}`, s: t })) });
   assert.deepEqual(tooSlow([r('a', 9, 8, 4, 4)]), []);
+  assert.deepEqual(tooSlow([r('short', 13, 12, 12)]), [], 'a short file is run whole');
   assert.match(tooSlow([r('new', 31, null, 30, 1)])[0], /new: "t0" took 30 s/);
   assert.match(tooSlow([r('many', 80, null, ...Array(10).fill(8))])[0], /80 s in all/);
   assert.match(tooSlow([{ ...r('hung', 180, null), stopped: true }])[0], /still running/);
   const busy = slowness([r('a', 30, 10), r('b', 32, 10), r('c', 9, 3), r('new', 90, null)]);
   assert.equal(busy, 3);
-  assert.deepEqual(tooSlow([r('a', 28, 8, 14, 14)], busy), []);
+  assert.deepEqual(tooSlow([r('a', 48, 16, 24, 24)], busy), []);
   assert.equal(slowness([r('a', 30, 10)]), 1, 'one file says nothing about the machine');
 });
 
@@ -93,9 +95,10 @@ test('testsum --record: a slow test stays out of --quick until its line is delet
   const whole = mergeTimes(old, run(true, ['slow', 0.1], ['mid', 2.5], ['new', 9], ['tiny', 0.2]));
   assert.deepEqual(whole.files.f, { s: 12.8, tests: { slow: 20, mid: 2.5, new: 9 } });
   assert.equal(whole.fast.length, 1);
-  const quick = mergeTimes(old, run(false, ['mid', 6], ['tiny', 0.2]));
-  assert.deepEqual(quick.files.f, { s: 30, tests: { slow: 20, gone: 7, mid: 6 } });
-  assert.ok(quickSkips(quick.files.f).includes('mid'), `over ${QUICK_S} s in a quick run: left out of the next`);
+  const quick = mergeTimes(old, run(false, ['mid', 6], ['new', 16], ['tiny', 0.2]));
+  assert.deepEqual(quick.files.f, { s: 30, quick: 23.2, tests: { slow: 20, gone: 7, mid: 3, new: 16 } });
+  assert.equal(planJobs(['f'], quick.files, { quick: () => true, whole: true })[0].s, 23.2, 'and what the quick run took is what the next one expects');
+  assert.ok(quickSkips(quick.files.f).includes('new'), 'too slow in a quick run: left out of the next');
 });
 
 test('tests/times.json: only files that are there, and a quick set of a few minutes', () => {

@@ -67,9 +67,9 @@ docs/
 
 Pure modules (`model`, `schema`, `validate`, `world`) must not import three.js and must not touch the DOM or
 `window`/`document`, so Node can test them (the game's own "headless-testable core" rule). `tests/*.test.mjs`
-files are run by `npm test` (`node --test "tests/*.test.mjs"`); use `node:test` and `node:assert/strict`
-like the existing tests. Run the whole suite with `node tools/testsum.mjs` (it prints failing files only; the
-full run is about 5 minutes, run it in the background and poll). While iterating run just yours:
+files are run by `node tools/testsum.mjs <name>`; use `node:test` and `node:assert/strict`
+like the existing tests. Before going live, `node tools/testsum.mjs --quick` (it prints failing files only; about
+3 to 4 minutes; everything, with no pattern, is about 16). While iterating run just yours:
 `node tools/testsum.mjs editor`.
 
 Do NOT add the editor to `vite.config.js` (no rollup input yet). In dev, Vite serves `editor/index.html`

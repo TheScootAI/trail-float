@@ -5,7 +5,7 @@
 // Refuses when tracked files are modified (untracked ones under .claude/worktrees/ are ignored).
 // On conflicts: lists each conflicted file with the line numbers of its <<<<<<< ======= >>>>>>>
 // markers and stops (exit 2): resolve, `git add`, `git commit --no-edit`, then run
-// `node tools/testsum.mjs`. Merged cleanly: runs tools/testsum.mjs (pattern: only matching files)
+// `node tools/testsum.mjs --quick`. Merged cleanly: runs tools/testsum.mjs --quick (pattern: only matching files)
 // and exits 1 if anything fails (the merge commit stays; fix forward or `git reset --hard ORIG_HEAD`).
 import { spawnSync, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -68,7 +68,7 @@ function main() {
       }
       console.log(`  ${f}: ${hunks.length ? hunks.map((h) => `${h.start}-${h.end}`).join(', ') : 'no markers (deleted / binary: git checkout --ours|--theirs)'}`);
     }
-    console.log('resolve, git add <files>, git commit --no-edit, node tools/testsum.mjs   (or: node tools/merge_branch.mjs --abort)');
+    console.log('resolve, git add <files>, git commit --no-edit, node tools/testsum.mjs --quick   (or: node tools/merge_branch.mjs --abort)');
     return 2;
   }
   if (m.status) {
@@ -77,7 +77,7 @@ function main() {
   }
   console.log(`merged ${branch}: ${before} -> ${git('rev-parse', '--short', 'HEAD')}  (${git('diff', '--shortstat', before, 'HEAD') || 'no file changes'})`);
   if (argv.includes('--no-test')) return 0;
-  const pat = argv.includes('--tests') ? [argv[argv.indexOf('--tests') + 1]] : [];
+  const pat = argv.includes('--tests') ? [argv[argv.indexOf('--tests') + 1]] : ['--quick'];
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const t = spawnSync(process.execPath, [join(root, 'tools/testsum.mjs'), ...pat], { stdio: 'inherit' });
   if (t.status) console.log('tests fail after the merge: fix forward, or undo with git reset --hard ORIG_HEAD');

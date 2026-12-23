@@ -7,7 +7,7 @@ description: Merge a helper subagent's finished branch into the Trail Float chec
 
 ```bash
 node tools/merge_branch.mjs <branch> --tests <pattern>   # merge --no-ff, then only matching tests
-node tools/merge_branch.mjs <branch>                     # merge, then node tools/testsum.mjs (all)
+node tools/merge_branch.mjs <branch>                     # merge, then node tools/testsum.mjs --quick (all but the slow tests)
 node tools/merge_branch.mjs --abort                      # back out of a conflicted merge
 ```
 

@@ -57,7 +57,7 @@ file and a rule's own home disagree, the rule's home (or `CLAUDE.md`) wins. Writ
   keep both sides' docs; never hand-merge `voices.json` or the `.mp3` sprites. Check `git diff --stat ORIG_HEAD..HEAD`
   against the helper's report (lines removed from `CLAUDE.md` or an owner quote are a stop).
 - **Shipping** is the orchestrator's (`publish` skill, `tools/ship.mjs`): commit (the title shows `build <commit>`;
-  `ship.mjs` refuses a dirty tree), `node tools/ship.mjs --against <live sw-manifest.json>` (runs the tests, builds,
+  `ship.mjs` refuses a dirty tree), `node tools/ship.mjs --against <live sw-manifest.json>` (runs `testsum --quick`, builds,
   prints the Artifact `files` map), publish to the artifact (always with `sw-manifest.json`, and `sw.js` when it
   changed), read the manifest back (its `build` must match), `node tools/ship.mjs --mark-published`, then
   `node tools/ship.mjs --push` (the branch, then fast-forward `main`, never force; `main` redeploys GitHub Pages).
@@ -93,8 +93,9 @@ file and a rule's own home disagree, the rule's home (or `CLAUDE.md`) wins. Writ
 
 - **Tests go with features**: a feature lands with a test that pins it (`tests/<name>.test.mjs`), listed in the
   feature's CLAUDE.md entry.
-- **Run tests with `node tools/testsum.mjs [pattern]`** (failing tests and the first error line; the full log is
-  saved), never raw `npm test` (about 5 minutes). The edit hook (`.claude/hooks/check-edit.sh`) syntax-checks edited JS
+- **Three levels of tests** (`node tools/testsum.mjs`; it prints failing tests and the first error line, the full log is
+  saved): `<pattern>` for each change, `--quick` before going live, everything for big changes only, never raw `npm test`
+  (about 16 minutes). The owner, 2026-12-23: "Do you need to review the testing strategy?  That is a lot of tests!  Don't want to be sitting and waiting for them all to run for every change." What each is for: `docs/measurements.md` "Which tests to run". The edit hook (`.claude/hooks/check-edit.sh`) syntax-checks edited JS
   and runs the matching tests: a failure is real.
 - **The full suite can crash under load** when other helpers run tests at the same time: a crash with no assertion
   output is likely load; rerun that file alone before treating it as a failure.

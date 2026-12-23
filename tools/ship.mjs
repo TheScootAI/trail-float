@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Ship a build to the claude.ai artifact (the `publish` skill). Three separate steps:
 //   node tools/ship.mjs [--no-test] [--allow-dirty] [--against <published sw-manifest.json>] [--all]
-//       refuses a dirty tree (the build id would carry a +), runs the tests (tools/testsum.mjs),
+//       refuses a dirty tree (the build id would carry a +), runs tools/testsum.mjs --quick,
 //       builds (npm run build:artifact) and prints the Artifact tool call: file_path, root and the
 //       `files` map of what changed since the last publish (always sw-manifest.json; sw.js when it
 //       changed; a removed file maps to null), plus the build id and the push commands.
@@ -102,7 +102,7 @@ function main() {
 
   if (dirty && !has('--allow-dirty')) throw new Error('uncommitted changes: commit first (the title screen shows the commit; a dirty build is marked +), or --allow-dirty');
   if (!has('--no-test')) {
-    const t = spawnSync(process.execPath, ['tools/testsum.mjs'], { stdio: 'inherit' });
+    const t = spawnSync(process.execPath, ['tools/testsum.mjs', '--quick'], { stdio: 'inherit' });
     if (t.status) throw new Error('tests failed: not building');
   }
   const b = spawnSync('npm', ['run', 'build:artifact', '--silent'], { encoding: 'utf8' });

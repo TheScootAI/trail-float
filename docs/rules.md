@@ -229,7 +229,7 @@ board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bu
 
 ### Verifying changes (read this before claiming something works)
 
-1. `node tools/testsum.mjs <patterns for what you changed>`: the headless tests (the full suite only when the owner asks). They cannot see anything visual.
+1. `node tools/testsum.mjs <patterns for what you changed>`: the headless tests (which level when: `docs/measurements.md` "Which tests to run"). They cannot see anything visual.
 2. Anything visual needs a screenshot you actually look at. No GPU here (SwiftShader, under 1 fps), so
    - always add `?frames=3` (the render loop stops after N frames) and drive the game
      through `window.__tf` (see `playtest`);
@@ -1137,3 +1137,17 @@ The read-first line as CLAUDE.md had it before the conventions link (verbatim):
 Layout tree lines of tools/, word for word (these tools are listed in README.md's script table):
 
 
+
+## Moved (test levels): from CLAUDE.md (2026-12-23, verbatim, to make room for the three test levels)
+
+The intro line, the "Loaded whole" line, Quick facts and Commands as they were:
+
+`README.md` has the player-facing overview; this file is for whoever changes the code.
+
+**Loaded whole into every session: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry, a table row, Layout lines, a README line. Owner decisions and quotes stay here word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main`).
+
+- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
+
+`node tools/testsum.mjs [pattern]`: failing tests, first errors (log saved); never raw `npm test` (about 5 minutes). Tools: `docs/measurements.md`.
+
+(Since then: three levels of tests, `docs/measurements.md` "Which tests to run"; everything is about 16 minutes.)

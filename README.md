@@ -11,11 +11,11 @@ Play it: https://thescootai.github.io/trail-float/ (once GitHub Pages is enabled
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests (about 5 minutes): ride feel, steering, jumps, the world and every trail feature, friends, wildlife, traffic, voices, the docs
+npm test         # every headless test (about 16 minutes): ride feel, steering, jumps, the world and every trail feature, friends, wildlife, traffic, voices, the docs
 npm run build    # static site in dist/
 ```
 
-Node 22 or newer. `node tools/testsum.mjs` runs the same tests and prints only a short summary.
+Node 22 or newer. For one change run just its tests, `node tools/testsum.mjs <name>`; `--quick` runs all but the slow ones (about 3 to 4 minutes).
 
 ### GitHub Pages
 
@@ -460,7 +460,8 @@ Every module has a line in `CLAUDE.md`'s Layout.
 - `npm test` runs the headless suite in `tests/`. The physics, the world functions and the ragdoll
   import neither three.js nor the DOM, so they run in plain Node. The ride numbers in
   `tests/physics.test.mjs` are the agreed tune: change them with the constants. After an edit a hook
-  runs the few tests for that file; `node tools/testsum.mjs` runs them all.
+  runs the few tests for that file; `node tools/testsum.mjs <name>` runs the ones you name, `--quick` all but the slow
+  ones, for going live (`docs/measurements.md`, "Which tests to run").
 - `node tools/shot.cjs <url> <out.png>` takes a headless screenshot: add `?frames=3` so the render
   loop stops, and drive the game through `window.__tf` (`run(seconds, opts)`, `view(from, to)`).
 - Measuring: `tools/popmeter.cjs` (pop-in, `docs/features/pop-in.md`), `tools/fademeter.cjs` (things drawing in
@@ -488,7 +489,7 @@ guide lost nothing. `.claude/skills/` has `playtest`, `publish`, `add-scanned-as
 
 | Script | What it does |
 | --- | --- |
-| `tools/testsum.mjs` | the tests, a few lines out |
+| `tools/testsum.mjs` | the tests, a few lines out: by name, `--quick`, or all (`tests/times.json`: how long each takes) |
 | `tools/where.mjs <kind>` | where trail features are: count, spacing, first positions |
 | `tools/shotset.cjs` | a set of screenshots with its own Vite and browser (`--backend webgpu`, `fallback` or `classic`; `tools/webgpu_views.json`: the port's standard views) |
 | `tools/ship.mjs` | test, build and list what to publish |

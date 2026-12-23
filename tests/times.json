@@ -3,681 +3,808 @@
  "files": {
   "adapt": {
    "s": 0.2,
+   "quick": 0.1,
    "tests": {}
   },
   "ambulance": {
-   "s": 7.7,
+   "s": 6.3,
+   "quick": 5.4,
    "tests": {
-    "the sequence: dispatched -> arriving -> stopped -> over, in order and on time; it stops short of the body, off to the side": 6.1
+    "the sequence: dispatched -> arriving -> stopped -> over, in order and on time; it stops short of the body, off to the side": 5.1
    }
   },
   "audio": {
-   "s": 0.7,
+   "s": 0.6,
+   "quick": 0.6,
    "tests": {}
   },
   "bart": {
-   "s": 8.3,
+   "s": 6.6,
+   "quick": 5.4,
    "tests": {
-    "a nosedive is now and then a Bart Miller line: about one in four, never two chances running, none within BART.cool s": 7.9
+    "a nosedive is now and then a Bart Miller line: about one in four, never two chances running, none within BART.cool s": 6.1
    }
   },
   "bermjump": {
-   "s": 83.5,
+   "s": 87.9,
+   "quick": 12.9,
    "tests": {
-    "the riding surface never steps, along the jump or across it, either way of travel": 5.8,
-    "ridden off the line out of the berm at 6 to 15 m/s, hands off: airborne, and lands clean (forward and switch)": 17.1,
-    "carving the wall from the apex and holding the line out of it, at 8 to 12 m/s: up 0.4 m and more, a clean landing": 10.8,
-    "a held preload let go at the lip goes higher, and lands": 9.2,
-    "the plain tread past a jump is the plain tread, either way: no air, the same ride height as with no jump built": 14.2,
-    "ridden into the wrong way (up its far side), at 6 to 14 m/s: a roller, not a wipe-out": 8.4,
-    "the friends ride the trail past it and never onto it, and never fall there": 8.6
+    "the riding surface never steps, along the jump or across it, either way of travel": 3.5,
+    "ridden off the line out of the berm at 6 to 15 m/s, hands off: airborne, and lands clean (forward and switch)": 18.6,
+    "carving the wall from the apex and holding the line out of it, at 8 to 12 m/s: up 0.4 m and more, a clean landing": 14.2,
+    "a held preload let go at the lip goes higher, and lands": 13.6,
+    "the plain tread past a jump is the plain tread, either way: no air, the same ride height as with no jump built": 19.3,
+    "ridden into the wrong way (up its far side), at 6 to 14 m/s: a roller, not a wipe-out": 11.4,
+    "the friends ride the trail past it and never onto it, and never fall there": 12.7
    }
   },
   "berms": {
-   "s": 91.4,
+   "s": 72.4,
+   "quick": 20,
    "tests": {
-    "a berm is on the outside of its bend, rises and falls with it, and never steps along the trail": 3.2,
+    "a berm is on the outside of its bend, rises and falls with it, and never steps along the trail": 2.1,
     "the autopilot rides every bend, bermed or not: 20 km flat out, and the first 6 km at cruising speed": 30.4,
     "the autopilot and the friends ride every pump track clean at 4, 7 and 10 m/s": 25.4,
-    "pumping: the same steady lean comes out of the rollers faster, and a neutral rider is carried through": 6.7,
-    "lapping the circuit: a little lean laps it, faster with pumping; a neutral rider does not get round": 5.8,
-    "friends wait on the trail by the spur while the player laps, and ride on when they come out": 2.3
+    "pumping: the same steady lean comes out of the rollers faster, and a neutral rider is carried through": 5,
+    "lapping the circuit: a little lean laps it, faster with pumping; a neutral rider does not get round": 5.7,
+    "friends wait on the trail by the spur while the player laps, and ride on when they come out": 2.8
    }
   },
   "bigfoot": {
-   "s": 22.6,
+   "s": 19.9,
+   "quick": 7.3,
    "tests": {
-    "every other animal is where it was: Bigfoot is not in faunaBetween (skills features read it)": 2,
-    "a long ride: woken out of sight, a look, off into the woods, gone; never near a rider, never on the tread near one": 5.5,
-    "riding fast or slow: he only crosses with time to spare, else he just slips away": 8.8
+    "a long ride: woken out of sight, a look, off into the woods, gone; never near a rider, never on the tread near one": 5,
+    "riding fast or slow: he only crosses with time to spare, else he just slips away": 10
    }
   },
   "boardstyle": {
-   "s": 0.7,
+   "s": 0.5,
+   "quick": 0.6,
    "tests": {}
   },
   "bodycollide": {
-   "s": 9.6,
+   "s": 8.4,
+   "quick": 7.8,
    "tests": {
-    "the boulders a body meets are where they always were (slowplan.js: only a height was added)": 4,
-    "a cabin: its chimney, porch posts and wood pile are solid; ridden into from several angles a fall, slowly a bump": 2.4
+    "the boulders a body meets are where they always were (slowplan.js: only a height was added)": 3.9
    }
   },
   "bodyvarial": {
-   "s": 6.8,
+   "s": 7,
+   "quick": 5.6,
    "tests": {
-    "a tap of jump of any length is never a varial, Skyline or not: the same ride, step for step, as a plain board": 5.7
+    "a tap of jump of any length is never a varial, Skyline or not: the same ride, step for step, as a plain board": 5.9
    }
   },
   "bonkfade": {
-   "s": 1.9,
+   "s": 1.3,
+   "quick": 1.3,
    "tests": {}
   },
   "brush": {
-   "s": 61.1,
+   "s": 49.1,
+   "quick": 12.4,
    "tests": {
-    "a run is clear of every place, pump track, steep, bridge, landmark, sign, skills feature and post": 4.1,
-    "the autopilot rides through every run at 5, 7 and 9 m/s without a wipe-out, always on the tread": 7,
-    "friends ride through in single file at 10, 15 and 20 mph: on the tread, nobody down, nobody stuck": 33.3,
+    "a run is clear of every place, pump track, steep, bridge, landmark, sign, skills feature and post": 4.2,
+    "the autopilot rides through every run at 5, 7 and 9 m/s without a wipe-out, always on the tread": 4.7,
+    "friends ride through in single file at 10, 15 and 20 mph: on the tread, nobody down, nobody stuck": 38.5,
     "no animal is spawned in a run, and nobody of the trail traffic is out in the bushes": 13.1
    }
   },
   "buddy": {
-   "s": 119.2,
+   "s": 84.8,
+   "quick": 19.8,
    "tests": {
-    "buddies ride a little ahead at any speed, one behind the other, and stay on the trail": 8.8,
-    "a buddy who falls gets up, catches a rider who did not wait, and takes the front again": 7.5,
-    "a rider who passes a buddy is followed for a while, not sprinted past back to the front": 4.1,
+    "buddies ride a little ahead at any speed, one behind the other, and stay on the trail": 7.1,
+    "a buddy who falls gets up, catches a rider who did not wait, and takes the front again": 5.1,
+    "a rider who passes a buddy is followed for a while, not sprinted past back to the front": 2.7,
     "left to themselves they come off now and then, and the group still holds together": 18.1,
     "now and then a friend eases off so the player gets in front for a while, then comes back": 11.8,
-    "a friend does not slow right down when you do: it gets ahead, realises and eases off, or pulls over and waits": 5.3,
-    "riders are solid: a friend is never inside the player or the other friend": 9.2,
+    "a friend does not slow right down when you do: it gets ahead, realises and eases off, or pulls over and waits": 3.8,
+    "riders are solid: a friend is never inside the player or the other friend": 6,
     "closer at speed: at 20 mph the friends hold nearer than at 12 mph, never clip, never fall, and keep to the sides": 12.4,
     "a player holding 18 mph through slow places still has the friends out in front most of the time": 14.8,
-    "left behind at a slow place, a friend chases and leads again soon after, not minutes later": 4.4,
+    "left behind at a slow place, a friend chases and leads again soon after, not minutes later": 2.4,
     "a fast player is not left: flat out in Skyline (26 to 27 mph where the trail allows) both friends are with them after a minute and a half": 13.8,
-    "many friends: the first two unchanged, the rest a column; seven ride 60 s without overlapping, sticking or NaN": 7
+    "many friends: the first two unchanged, the rest a column; seven ride 60 s without overlapping, sticking or NaN": 6.2
    }
   },
   "burn": {
-   "s": 15.2,
+   "s": 13.8,
+   "quick": 12.8,
    "tests": {
-    "the tread's own features: the first burn holds none; the others as few as their group has room for (soft)": 2.8,
-    "the Sidewinder course: its burns keep off the Sidewinder too, and are as long": 6.1
+    "the tread's own features: the first burn holds none; the others as few as their group has room for (soft)": 2.2,
+    "the Sidewinder course: its burns keep off the Sidewinder too, and are as long": 5.5
    }
   },
   "camlag": {
    "s": 0.2,
+   "quick": 0.2,
    "tests": {}
   },
   "camview": {
-   "s": 0.7,
+   "s": 0.6,
+   "quick": 0.6,
    "tests": {}
   },
   "chatter": {
-   "s": 32.4,
+   "s": 27.4,
+   "quick": 9.6,
    "tests": {
-    "Rootbeer as the player (the owner: \"rootbeer seems to always say his line at the start.  Want to make it random and only said once.\"): at a random time in CATCH.first after getting going, once a session": 3.7,
-    "the catch phrase is said once a session: never again after a respawn, a new ride, an hour, or a reload (catchHeard)": 5.6,
-    "Rootbeer as a friend: when he first catches up, or in CATCH.friendFirst, within earshot; then never again": 15.5,
-    "a conversation waits until its cast is together and up, and needs every one of its lines (a missing one: that conversation never, no throw)": 2.2
+    "Rootbeer as the player (the owner: \"rootbeer seems to always say his line at the start.  Want to make it random and only said once.\"): at a random time in CATCH.first after getting going, once a session": 3.8,
+    "the catch phrase is said once a session: never again after a respawn, a new ride, an hour, or a reload (catchHeard)": 5.9,
+    "Rootbeer as a friend: when he first catches up, or in CATCH.friendFirst, within earshot; then never again": 16.3
    }
   },
   "checkpoints": {
-   "s": 26.1,
+   "s": 21.1,
+   "quick": 16.7,
    "tests": {
-    "every kind has a first checkpoint, LEAD metres of trail or a little more before it, where a board can be put down": 9.5,
-    "from each checkpoint the autopilot rides into the feature without a fall": 6.4,
-    "Random (the owner: \"Have an option for the section selection for random so I can start at a random spot\"): a kind and one of its first few, from the pickers": 5.9,
-    "the Start at list: every kind with a list, each with its first checkpoints, all startable": 4
+    "every kind has a first checkpoint, LEAD metres of trail or a little more before it, where a board can be put down": 12.9,
+    "from each checkpoint the autopilot rides into the feature without a fall": 4.6,
+    "Random (the owner: \"Have an option for the section selection for random so I can start at a random spot\"): a kind and one of its first few, from the pickers": 4.1,
+    "Random never starts at a mushroom field (the owner: \"you should never start there.\"), whatever kind it draws": 18.8,
+    "the Start at list: every kind with a list, each with its first checkpoints, all startable": 15.8
    }
   },
   "clearlight": {
    "s": 1.4,
+   "quick": 1.5,
    "tests": {}
   },
   "crowd": {
-   "s": 0.1,
+   "s": 0.2,
+   "quick": 0.2,
    "tests": {}
   },
   "destinations": {
-   "s": 15.2,
+   "s": 11.7,
+   "quick": 12.9,
    "tests": {
-    "junctions: legal, apart, nothing of the trail at either, no mushroom field, trip, Sidewinder, mountain or great lake on it": 2.3,
-    "a clearing's ground never steps: the pad's blend, a pond's bank, Bigfoot's knoll are slopes (20 cm grid)": 5.8
+    "a clearing's ground never steps: the pad's blend, a pond's bank, Bigfoot's knoll are slopes (20 cm grid)": 4.8
    }
   },
   "docs": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "drawview": {
-   "s": 11,
+   "s": 10.6,
+   "quick": 11,
    "tests": {
-    "nothing is drawn between two places: a respawn, a checkpoint, a friend put back": 3.8,
-    "the ride is bit for bit the same drawn or not: boards, friends, falls, where the bodies lie": 6.1
+    "nothing is drawn between two places: a respawn, a checkpoint, a friend put back": 3.5,
+    "the ride is bit for bit the same drawn or not: boards, friends, falls, where the bodies lie": 5.8
    }
   },
   "dropoff": {
-   "s": 32.4,
+   "s": 30.5,
+   "quick": 8.5,
    "tests": {
-    "off the end of every drop without jump at 10, 15, 20 mph: a flight, never this fall (2026-12-12); riding switch the same": 2.3,
-    "a jump at the edge rides it off: a tap from JUMP_EARLY before to DROP_LATE after, a preload let go there, or jump held through": 6.6,
-    "off a side without jump: every feature and beam whose side stands over DROP_FALL_H is a fall, a lower one is not, the ends of the others never": 14.6
+    "off the end of every drop without jump at 10, 15, 20 mph: a flight, never this fall (2026-12-12); riding switch the same": 2.2,
+    "a jump at the edge rides it off: a tap from JUMP_EARLY before to DROP_LATE after, a preload let go there, or jump held through": 7.8,
+    "off a side without jump: every feature and beam whose side stands over DROP_FALL_H is a fall, a lower one is not, the ends of the others never": 15.1
    }
   },
   "editor-model": {
-   "s": 0.2,
+   "s": 0.1,
+   "quick": 0.2,
    "tests": {}
   },
   "editor-placement": {
-   "s": 5.5,
+   "s": 5.2,
+   "quick": 4.6,
    "tests": {
-    "placementCheck: outside the zone, inside the margin, a good spot; nothing stays laid": 5.1
+    "placementCheck: outside the zone, inside the margin, a good spot; nothing stays laid": 4.8
    }
   },
   "editor-schema": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "editor-shaper": {
-   "s": 4.8,
+   "s": 5,
+   "quick": 4.5,
    "tests": {
-    "unshaped document matches land.js identically": 3.7
+    "unshaped document matches land.js identically": 4.1
    }
   },
   "editor-validate": {
-   "s": 5.5,
+   "s": 5.9,
+   "quick": 5.1,
    "tests": {
-    "feature outside the zone is an error; inside passes": 5
+    "feature outside the zone is an error; inside passes": 5.4
    }
   },
   "editor-world": {
-   "s": 8.8,
+   "s": 8,
+   "quick": 7.6,
    "tests": {
-    "pumpCircuits draws the game's own circuit: the first pump track's loop, in range, beside the trail": 3.9,
-    "layWorldEdits: the editor draws, checks and places on the edited circuits; none: the world bit for bit": 3.2
+    "pumpCircuits draws the game's own circuit: the first pump track's loop, in range, beside the trail": 3.5,
+    "layWorldEdits: the editor draws, checks and places on the edited circuits; none: the world bit for bit": 2.7
    }
   },
   "fauna": {
-   "s": 15.7,
+   "s": 12.7,
+   "quick": 13.8,
    "tests": {
-    "a long ride: nobody in the way, nobody in the water, no step toward the rider, no NaN": 3.5
+    "a long ride: nobody in the way, nobody in the water, no step toward the rider, no NaN": 3.2
    }
   },
   "finds": {
-   "s": 11,
+   "s": 10.2,
+   "quick": 10.3,
    "tests": {
-    "picked up within REACH by riding: the autopilot from the trailhead takes the guard at the start; a rider down the side trail takes its two": 2.1
+    "picked up within REACH by riding: the autopilot from the trailhead takes the guard at the start; a rider down the side trail takes its two": 2.4
    }
   },
   "flow": {
-   "s": 69.1,
+   "s": 67.3,
+   "quick": 21,
    "tests": {
-    "the riding surface never steps, along the trail (either way) or across it: every 0.25 m along, 0.5 m across": 3.8,
-    "Redwood at 10, 15 and 20 mph and Skyline from 8 to 24 mph: the centre line is clean, on the ground, and the speed is carried": 4.2,
-    "friends ride it with the player at 10, 15 and 20 mph: nobody falls, stalls or leaves the tread and its walls": 6,
-    "the world is the same with the flow sections and without, outside their zones, on both courses; nothing else stands in one": 41.2
+    "the riding surface never steps, along the trail (either way) or across it: every 0.25 m along, 0.5 m across": 3.4,
+    "Redwood at 10, 15 and 20 mph and Skyline from 8 to 24 mph: the centre line is clean, on the ground, and the speed is carried": 4.3,
+    "closer walls (16.6 to 17.5 m apart) still carry the speed: the autopilot at 13 and 15 mph, and 20, on the centre line and from wall to wall": 2.7,
+    "up one wall, down, and up the next: a rider steering for the walls is on every one of them, at every speed, and is never thrown": 2.2,
+    "ridden the other way (the owner turns round): clean on the centre line and up the walls": 2,
+    "friends ride it with the player at 10, 15 and 20 mph: nobody falls, stalls or leaves the tread and its walls": 6.1,
+    "the world is the same with the flow sections and without, outside their zones, on both courses; nothing else stands in one": 47.3
    }
   },
   "fpsmeter": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "friendstop": {
-   "s": 44.1,
+   "s": 33.1,
+   "quick": 4.8,
    "tests": {
-    "riding the side trail down past friends waiting up top: none is ever put on the tread in front of the player": 8.1,
+    "riding the side trail down past friends waiting up top: none is ever put on the tread in front of the player": 8.3,
     "friendly, with player falls and respawns over 900 s: nobody standing on the line in front of a player at speed": 31.3
    }
   },
   "gamefeel": {
-   "s": 5.4,
+   "s": 5.6,
+   "quick": 4.9,
    "tests": {
-    "the buffer: a tap in the air let go just before touchdown hops on landing, a plain hop; too early, or switched off, nothing": 3.6
+    "the buffer: a tap in the air let go just before touchdown hops on landing, a plain hop; too early, or switched off, nothing": 3.4
    }
   },
   "grandhill": {
-   "s": 67.5,
+   "s": 54.7,
+   "quick": 12.1,
    "tests": {
     "two of them, in the windows nothing else uses: the drops, long steeps, ruts and the rest are where they were": 11.7,
     "without them the world is the same but for what stood on them, and that is what the snapshots say": 35.4,
     "held at 12, 18 or 22 mph it is ridden to the bottom; hands off it settles under pushback; full throttle nosedives": 3.2,
-    "friends stop at the crest and look down it, then ride it at a sane pace, and nobody wipes out": 7.7,
-    "the autopilot, two friends and the trail traffic go over it together: nobody of the traffic on the hill, no wipe-outs": 7.7
+    "friends stop at the crest and look down it, then ride it at a sane pace, and nobody wipes out": 18,
+    "the autopilot, two friends and the trail traffic go over it together: nobody of the traffic on the hill, no wipe-outs": 12.5
    }
   },
   "greatlake": {
-   "s": 46.5,
+   "s": 38.6,
+   "quick": 11.5,
    "tests": {
     "round the end of the lake in one wide arc: about 120 degrees, bent but never sharp, never past 70 degrees off the route": 13,
-    "the water is on the inside all the way round, 7 m and more from the tread, and never across it": 3.5,
-    "the autopilot and the friends ride right round at any speed, on the tread and out of the water": 24.9
+    "the autopilot and the friends ride right round at any speed, on the tread and out of the water": 32.6
    }
   },
   "headlight": {
    "s": 0.5,
+   "quick": 0.4,
    "tests": {}
   },
   "health": {
-   "s": 6.3,
+   "s": 6.9,
+   "quick": 5.2,
    "tests": {
-    "the autopilot over a long stretch with no falls stays at 100": 5.7
+    "the autopilot over a long stretch with no falls stays at 100": 6.2
    }
   },
   "hilledit": {
-   "s": 111.9,
+   "s": 77.9,
+   "quick": 5.4,
    "tests": {
     "no edit, or one equal to the world's own: the world bit for bit; an edit: the same before 6664 and past the hill but one constant lower": 26,
     "a new face length (the foot moves) stays inside the hill's zone: the line, the lists and the land past it as before": 25.8,
     "the editor's preview (grandHillDelta over the world as it is) is the laid world to the centimetre": 35.7,
-    "the verdict: the hill's own profile against the section limits (an edited hill IS the base once laid)": 6.3,
-    "the launch: ?section= lays the edit first, rides it, and says so on the build line": 5.5,
+    "the verdict: the hill's own profile against the section limits (an edited hill IS the base once laid)": 5.3,
+    "the launch: ?section= lays the edit first, rides it, and says so on the build line": 4.1,
     "a ride over the steeper hill (tools/section_check.mjs --ride): down it to the run-out, no fall, no air": 12.4
    }
   },
   "hud": {
-   "s": 3.4,
+   "s": 3.2,
+   "quick": 2.8,
    "tests": {
-    "a fall: the meter grows (.hpHit) and still shows the old value, then drops while big, then shrinks back; no damage, no hit": 2.7
+    "a fall: the meter grows (.hpHit) and still shows the old value, then drops while big, then shrinks back; no damage, no hit": 2.6
    }
   },
   "idle": {
-   "s": 8.3,
+   "s": 7.7,
+   "quick": 6.9,
    "tests": {
-    "on the real trail (autopilot, rocks and all) the layer is open most of a cruise and checks come a few times a minute": 7.4
+    "on the real trail (autopilot, rocks and all) the layer is open most of a cruise and checks come a few times a minute": 6.7
    }
   },
   "input": {
-   "s": 0.3,
+   "s": 0.2,
+   "quick": 0.2,
    "tests": {}
   },
   "jump": {
-   "s": 182.5,
+   "s": 140,
+   "quick": 20.5,
    "tests": {
-    "drops are real ledges in the ground": 4.1,
-    "the autopilot (menu backdrop) rides rocks, roots and drops for five minutes without a wipe-out": 2.5,
+    "drops are real ledges in the ground": 2.4,
+    "the autopilot (menu backdrop) rides rocks, roots and drops for five minutes without a wipe-out": 2,
     "the biggest bonk lands: every rock and root in 3 km at 4, 7 and 10 m/s, full preload, perfect release and the boost": 16,
-    "the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) never wobbles or falls; Skyline 22 meets speed wobbles and falls to some": 143.5,
-    "ordinary riding never lands crooked: Redwood at full stick (25 mph cap) and Skyline at 25, hopping every rock and root, steering on the ground": 7.6
+    "the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) never wobbles or falls; Skyline 22 meets speed wobbles and falls to some (17 mph)": 48.5,
+    "the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) never wobbles or falls; Skyline 22 meets speed wobbles and falls to some (Redwood)": 41.1,
+    "the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) never wobbles or falls; Skyline 22 meets speed wobbles and falls to some (22 mph)": 36,
+    "ordinary riding never lands crooked: Redwood at full stick (25 mph cap) and Skyline at 25, hopping every rock and root, steering on the ground": 4.9
    }
   },
   "landmarks": {
-   "s": 11.5,
+   "s": 12.3,
+   "quick": 12.8,
    "tests": {
-    "the list is the same however it is asked for": 2.4,
-    "the riding surface is untouched and the ground never steps round a pad": 2.7
+    "the list is the same however it is asked for": 2.6,
+    "the riding surface is untouched and the ground never steps round a pad": 3.2
    }
   },
   "longbridge": {
-   "s": 80.6,
+   "s": 86.6,
+   "quick": 30.3,
    "tests": {
-    "the deck never steps, along the centre line or 20 cm either side, and the planks sound all the way": 6,
-    "the autopilot rides across at 5 and 12 m/s without a fall, on the deck all the way": 4.2,
-    "drifting into a rail at a shallow angle scrapes along it: no fall, a little speed lost, still on the deck": 8.3,
-    "square into a rail at 12 m/s is a fall on the deck, judged at 12 m/s like a tree; the body stays between the rails, on the planks": 4.5,
-    "friends ride across at their own pace: nobody down, nobody off the deck or into a rail; a fall by the rail leaves them on it": 34.3,
-    "no animal is put on it or beside it; the trail traffic keeps off it": 2.5,
-    "a friend who fell just before it chases across behind the player, never alongside, and nobody falls on the deck": 5.5
+    "the deck never steps, along the centre line or 20 cm either side, and the planks sound all the way": 6.7,
+    "the autopilot rides across at 5 and 12 m/s without a fall, on the deck all the way": 4.5,
+    "drifting into a rail at a shallow angle scrapes along it: no fall, a little speed lost, still on the deck": 7,
+    "square into a rail at 12 m/s is a fall on the deck, judged at 12 m/s like a tree; the body stays between the rails, on the planks": 3.6,
+    "friends ride across at their own pace: nobody down, nobody off the deck or into a rail; a fall by the rail leaves them on it": 37.4,
+    "no animal is put on it or beside it; the trail traffic keeps off it": 3.3,
+    "a friend who fell just before it chases across behind the player, never alongside, and nobody falls on the deck": 11.3
    }
   },
   "longsteep": {
-   "s": 70.3,
+   "s": 89.4,
+   "quick": 18.4,
    "tests": {
-    "the short steep drops are exactly where they were": 3.1,
+    "the short steep drops are exactly where they were": 3.2,
     "none on a mountain, by water, at a bridge, a cabin, a pump track or a landmark, nor on a bend": 7.4,
-    "the profile: a level run-up, a long face at a steady 33 to 44 %, a transition and a run-out; never a step": 8.5,
-    "braked, it is ridden to the bottom at 3 to 6 m/s with the wheel on the ground; let go, it runs away; down a rut too": 19.8,
-    "at speed: a hop off the lip lands on the face, and leaning hard down it runs into pushback, a nosedive or the ruts": 2.3,
-    "a rut holds a wheel nobody steers, and a firm steer gets it out (safely up to 10 mph; at 16 mph climbing out throws you)": 7.3,
-    "friends stop at the lip to think about it, then roll it at walking pace, and nobody wipes out": 12.8,
-    "the autopilot, two friends and the trail traffic ride down it together: no wipe-outs, no NaN, traffic slow on the face": 6.1
+    "the profile: a level run-up, a long face at a steady 33 to 44 %, a transition and a run-out; never a step": 11.2,
+    "braked, it is ridden to the bottom at 3 to 6 m/s with the wheel on the ground; let go, it runs away; down a rut too": 25.4,
+    "a rut holds a wheel nobody steers, and a firm steer gets it out (safely up to 10 mph; at 16 mph climbing out throws you)": 12.6,
+    "friends stop at the lip to think about it, then roll it at walking pace, and nobody wipes out": 20.1,
+    "the autopilot, two friends and the trail traffic ride down it together: no wipe-outs, no NaN, traffic slow on the face": 6.9
    }
   },
   "lookback": {
-   "s": 0.5,
+   "s": 0.6,
+   "quick": 0.6,
    "tests": {}
   },
   "lookplants": {
    "s": 11.2,
+   "quick": 11.2,
    "tests": {
-    "rocks bedded deeper: every collider and every top the physics holds a body against is the same number": 10.7
+    "rocks bedded deeper: every collider and every top the physics holds a body against is the same number": 15.1
    }
   },
   "lookranges": {
    "s": 1,
+   "quick": 0.9,
    "tests": {}
   },
   "lowfps": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "meadowcards": {
-   "s": 0.2,
+   "s": 0.3,
+   "quick": 0.2,
    "tests": {}
   },
   "memwins": {
    "s": 0.4,
+   "quick": 0.4,
    "tests": {}
   },
   "menuflow": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "menumusic": {
-   "s": 0.1,
+   "s": 0.2,
+   "quick": 0.1,
    "tests": {}
   },
   "mountain": {
-   "s": 31.8,
+   "s": 30.6,
+   "quick": 7.9,
    "tests": {
-    "there are mountains on the route, described like any other place": 3.7,
-    "the autopilot and the friends ride the whole mountain at any speed, slowing for the hairpins": 23.9
+    "there are mountains on the route, described like any other place": 3.8,
+    "the autopilot and the friends ride the whole mountain at any speed, slowing for the hairpins": 28.7
    }
   },
   "mountainlegs": {
-   "s": 74,
+   "s": 92.5,
+   "quick": 7.1,
    "tests": {
-    "the weave: S-bends no tighter than 25 m, steering a few degrees either way, and no new sign or berm": 4.3,
-    "the autopilot and two friends ride every mountain at 15 to 19 mph with the rocks on: no fall, no speed wobble, no tail drag": 65.1
+    "the weave: S-bends no tighter than 25 m, steering a few degrees either way, and no new sign or berm": 4.1,
+    "the autopilot and two friends ride every mountain at 15 to 19 mph with the rocks on: no fall, no speed wobble, no tail drag (1 of 3)": 41.3,
+    "the autopilot and two friends ride every mountain at 15 to 19 mph with the rocks on: no fall, no speed wobble, no tail drag (2 of 3)": 22.1,
+    "the autopilot and two friends ride every mountain at 15 to 19 mph with the rocks on: no fall, no speed wobble, no tail drag (3 of 3)": 27.6
    }
   },
   "original-shader": {
-   "s": 1.1,
+   "s": 1,
+   "quick": 0.9,
    "tests": {}
   },
   "ownerhill": {
-   "s": 27.8,
+   "s": 25.6,
+   "quick": 9.1,
    "tests": {
-    "with and without, in child processes: the world outside z 1700..1900 and the base world everywhere hash the same": 11,
-    "the friends (buddy.js) ride over it, behind a player holding 20 mph and behind one at 13 mph who does not": 4.2,
-    "Start at: no checkpoint puts the board on the hill or in its last 20 m of run-up; from the nearest, full lean crests it": 6.1
+    "with and without, in child processes: the world outside z 1700..1900 and the base world everywhere hash the same": 13.2,
+    "the friends (buddy.js) ride over it, behind a player holding 20 mph and behind one at 13 mph who does not": 3.7,
+    "Start at: no checkpoint puts the board on the hill or in its last 20 m of run-up; from the nearest, full lean crests it": 5.4
    }
   },
   "padnav": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "paper": {
-   "s": 0.2,
+   "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "passersby": {
-   "s": 257.2,
+   "s": 209.5,
+   "quick": 12,
    "tests": {
     "passers-by keep clear of the player, the friends and each other, and nothing is NaN": 85.6,
-    "the director: sparse, nothing in the tutorial stretch, never more than two at once, repeatable": 16.2,
-    "rangers and waiting hikers stand by the trail: sparse, and never anywhere they should not be": 2.4,
-    "greetings and hoots: the leader's line from its mode's list, by variant, in one of the kind's voices": 8,
+    "oncoming traffic and overtakers pass on the player's left, a group being caught on the right": 90,
+    "never in the water, slow in the hairpins and down steep drops, kids in a tight bunch": 62.8,
+    "the director: sparse, nothing in the tutorial stretch, never more than two at once, repeatable": 19.8,
+    "rangers and waiting hikers stand by the trail: sparse, and never anywhere they should not be": 2.3,
+    "greetings and hoots: the leader's line from its mode's list, by variant, in one of the kind's voices": 7.8,
     "only some passers-by greet: hikers and kids a bit more than one in three, never two within PASSER_GAP (the firsts aside), the same every time": 51,
-    "the first of each kind in a ride always says something; the next follow the usual chance; a new ride starts over": 10.9,
-    "the other onewheelers hold 32 mph through the bends and hairpins, and are no closer for it": 6.4,
-    "at 1.25 a onewheeler still gets by a player near flat out, and oncoming people still pass clear on the left": 13.4,
+    "the first of each kind in a ride always says something; the next follow the usual chance; a new ride starts over": 11.8,
+    "the other onewheelers hold 32 mph through the bends and hairpins, and are no closer for it": 5.5,
+    "at 1.25 a onewheeler still gets by a player near flat out, and oncoming people still pass clear on the left": 14.9,
     "at 1.25 the long busy ride: everybody keeps clear, nobody appears or goes within sight": 19,
     "no two Karens within KAREN_GAP of trail: the waiting ones thinned by a pure rule, group ones at spawn": 10.5,
     "Karens met on a ride (groups and waiting ones) keep KAREN_GAP of trail from each other": 30.3
    }
   },
   "physics": {
-   "s": 31.7,
+   "s": 31.6,
+   "quick": 8.2,
    "tests": {
-    "battery range: the autopilot cruising 8 m/s over a long stretch of the real trail goes about 20 miles": 23.2
+    "battery range: the autopilot cruising 8 m/s over a long stretch of the real trail goes about 20 miles": 32
    }
   },
   "pileup": {
-   "s": 85.9,
+   "s": 118.2,
+   "quick": 16.7,
    "tests": {
-    "deterministic: the same ride twice has the same pile-ups at the same moments": 14.8,
-    "a friend's planned fall waits until the player is not about to arrive (FALL_CLEAR), and is never skipped": 19.1,
-    "riders collide OFF: nothing of it runs, the ride is the same step for step as without the code": 2.7,
-    "riders collide ON: friends ride round and behind everyone who is up: no friend rides into anyone in a long ride, racing too": 41.4,
-    "riders collide ON: friends make room: a player riding up the middle at 20 mph past a friendly crew touches nobody": 2.8
+    "deterministic: the same ride twice has the same pile-ups at the same moments": 16.9,
+    "a friend's planned fall waits until the player is not about to arrive (FALL_CLEAR), and is never skipped": 24,
+    "riders collide OFF: nothing of it runs, the ride is the same step for step as without the code": 2.9,
+    "riders collide ON: friends ride round and behind everyone who is up: no friend rides into anyone in a long ride, racing too": 64.6,
+    "riders collide ON: contact under CRASH_V never flings anyone: a friend pressed in eases back out at SEP_EASE": 2.1,
+    "riders collide ON: friends make room: a player riding up the middle at 20 mph past a friendly crew touches nobody": 3.5
    }
   },
   "places": {
-   "s": 7.5,
+   "s": 9.2,
+   "quick": 7.7,
    "tests": {
-    "a lake lies beside the trail: level tread, water a few metres off, never across it": 2.2,
-    "every bridge can be ridden at any speed; riding off its side ends in the water": 2.1
+    "a lake lies beside the trail: level tread, water a few metres off, never across it": 3.2,
+    "every bridge can be ridden at any speed; riding off its side ends in the water": 2.6
    }
   },
   "popfar": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "ragdoll": {
-   "s": 4.9,
+   "s": 5.8,
+   "quick": 4.9,
    "tests": {
-    "ragdoll: nosedive at 23 mph holds together and comes to rest on the ground": 3.8
+    "ragdoll: nosedive at 23 mph holds together and comes to rest on the ground": 4.5
    }
   },
   "redwood": {
-   "s": 31.2,
+   "s": 28.9,
+   "quick": 5.9,
    "tests": {
-    "Redwood at full stick, downhill, uphill and riding switch: never over 25 mph, never a nosedive, no buzz, no fall": 11.6,
-    "Redwood at 25 mph still makes the trail: a rider using full stick, a bend that Skyline makes at 25 mph or its safe speed": 17.8
+    "Redwood at full stick, downhill, uphill and riding switch: never over 25 mph, never a nosedive, no buzz, no fall": 18.7,
+    "Redwood at 25 mph still makes the trail: a rider using full stick, a bend that Skyline makes at 25 mph or its safe speed": 20.3
    }
   },
   "riderload": {
    "s": 0.1,
+   "quick": 0.2,
    "tests": {}
   },
   "rumble": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "ruts": {
-   "s": 65.9,
+   "s": 88.8,
+   "quick": 18.2,
    "tests": {
-    "on ordinary tread: no place, bridge, pump track, steep drop, long steep or skills feature, nothing else on the tread, no tight bend": 10.1,
-    "the grooves: two or three on the tread, 6 to 16 cm deep, gone before the ends; a fork and a crossing move across; never a step": 3.7,
-    "going INTO a rut is a fall: from about 11 mph, a wheel across a groove wall (12 degrees and more) is thrown, whatever the kick; never at 10 mph or below, nor for a friend": 11.4,
-    "a wheel left in its groove follows it at 6 m/s (13 mph; over 15 mph a groove throws: RUT_RIDE_V): a crossing's X may rock it, nothing throws it": 2.6,
-    "riding IN a groove: 14.5 mph is safe however long; over 15 mph it wobbles and throws the rider within 3 s, every groove of every section, either way, at 60 Hz too; a friend never falls": 6.3,
-    "followers slow to V_RUT through every section and ride it without a kick; at 25 mph down the middle the ruts throw the rider": 7.4,
-    "sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood at 10 mph is comfortable holding or changing lines, changing lines at 20 is a fall": 15.2,
-    "friends are rocked but never thrown, and ride through with the player": 4.7
+    "on ordinary tread: no place, bridge, pump track, steep drop, long steep or skills feature, nothing else on the tread, no tight bend": 25.4,
+    "the grooves: two or three on the tread, 6 to 16 cm deep, gone before the ends; a fork and a crossing move across; never a step": 4.4,
+    "going INTO a rut is a fall: from about 11 mph, a wheel across a groove wall (12 degrees and more) is thrown, whatever the kick; never at 10 mph or below, nor for a friend": 21.9,
+    "a wheel left in its groove follows it at 6 m/s (13 mph; over 15 mph a groove throws: RUT_RIDE_V): a crossing's X may rock it, nothing throws it": 3,
+    "riding IN a groove: 14.5 mph is safe however long; over 15 mph it wobbles and throws the rider within 3 s, every groove of every section, either way, at 60 Hz too; a friend never falls": 10.8,
+    "followers slow to V_RUT through every section and ride it without a kick; at 25 mph down the middle the ruts throw the rider": 11.4,
+    "sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood at 10 mph is comfortable holding or changing lines, changing lines at 20 is a fall": 21.6,
+    "friends are rocked but never thrown, and ride through with the player": 6.3
    }
   },
   "sections": {
-   "s": 129.2,
+   "s": 99.4,
+   "quick": 4.8,
    "tests": {
-    "with no section the world is the base world, name for name": 3.6,
-    "with and without: outside the zone nothing changes, the base world never does, in either order": 67.1,
-    "ridden end to end at Redwood's 13 mph by the autopilot: no fall, and the same ride twice": 57.4
+    "with no section the world is the base world, name for name": 3.9,
+    "with and without: outside the zone nothing changes, the base world never does, in either order (section-sculpt.json)": 14.7,
+    "with and without: outside the zone nothing changes, the base world never does, in either order (section-features.json)": 14.1,
+    "with and without: outside the zone nothing changes, the base world never does, in either order (section-timber.json)": 8.8,
+    "with and without: outside the zone nothing changes, the base world never does, in either order (section-ruts.json)": 10,
+    "with and without: outside the zone nothing changes, the base world never does, in either order (section-trees.json)": 10,
+    "ridden end to end at Redwood's 13 mph by the autopilot: no fall, and the same ride twice (sample-section.json)": 10.3,
+    "ridden end to end at Redwood's 13 mph by the autopilot: no fall, and the same ride twice (section-sculpt.json)": 8.4,
+    "ridden end to end at Redwood's 13 mph by the autopilot: no fall, and the same ride twice (section-features.json)": 10.7,
+    "ridden end to end at Redwood's 13 mph by the autopilot: no fall, and the same ride twice (section-timber.json)": 10,
+    "ridden end to end at Redwood's 13 mph by the autopilot: no fall, and the same ride twice (section-ruts.json)": 10.8
    }
   },
   "segments": {
-   "s": 7.6,
+   "s": 9.7,
+   "quick": 8.5,
    "tests": {
-    "the segments: slots tile the trail, features have their own stretch, keys unique, in order": 2.1,
-    "a Start at checkpoint is before its segment: that run is timed": 3.2,
-    "autopilot: two segments ridden end to end, a fall in a boulder garden included": 2
+    "the segments: slots tile the trail, features have their own stretch, keys unique, in order": 2.6,
+    "a Start at checkpoint is before its segment: that run is timed": 4.4,
+    "autopilot: two segments ridden end to end, a fall in a boulder garden included": 2.4
    }
   },
   "shadowcast": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "sidetrail": {
-   "s": 864.7,
+   "s": 427.9,
+   "quick": 30.1,
    "tests": {
+    "the main tread is never touched, and beyond a side trail's reach the world is the base world bit for bit": 4.4,
+    "rocks and roots: denser than the main trail's, the wheel meets what is listed, and a clean line always exists": 2.5,
+    "ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall (stones)": 8.2,
+    "ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall (bear)": 10.8,
+    "the main trail rides exactly as it did, through both forks": 2.2,
+    "a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again (872)": 19.1,
+    "a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again (pond)": 63,
+    "a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again (stones)": 84.7,
+    "a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again (bigfoot)": 105.3,
+    "friends keep to the main trail while the player takes the side trail, and nobody falls or is lost": 5.3,
     "both ends join the main trail with no step, and the surface never steps along or across it": 59.7,
-    "the main tread is never touched, and beyond a side trail's reach the world is the base world bit for bit": 4.2,
-    "rocks and roots: denser than the main trail's, the wheel meets what is listed, and a clean line always exists": 3.2,
-    "ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall": 99.5,
-    "ridden UP: this one can be climbed with speed, and stalls at walking pace (the owner: fine if it is only ridable going down)": 2.1,
-    "the main trail rides exactly as it did, through both forks": 3.4,
-    "a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again": 617.4,
-    "friends keep to the main trail while the player takes the side trail, and nobody falls or is lost": 4.4,
-    "the edges: leaving the tread by a metre meets something within 4 m in most places (and on the open trail, nowhere)": 45.2,
-    "the edges keep off the tread, its clean line and the main trail: nothing nearer than its gap, measured from the TRUE nearest point": 9.3,
-    "the edges are what stops a rider who leaves the line: carried off it fast, a fall; ridden on it at 6 to 10 mph, never": 4.6,
-    "the ground mesh draws dirt only where a tread is: no phantom path between the main trail and a side trail": 3
+    "ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall (872)": 2.9,
+    "ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall (pond)": 7.5,
+    "ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall (camp)": 11.9,
+    "ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall (bigfoot)": 6.5,
+    "a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again (camp)": 100.9,
+    "a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again (bear)": 108.9,
+    "the edges are what stops a rider who leaves the line: carried off it fast, a fall; ridden on it at 6 to 10 mph, never": 3.5,
+    "the ground mesh draws dirt only where a tread is: no phantom path between the main trail and a side trail": 3.7
    }
   },
   "sidewinder": {
-   "s": 54.4,
+   "s": 51,
+   "quick": 11.9,
    "tests": {
-    "the tread follows the real track: its length, its 90.9 m of descent, and its grade 100 m by 100 m": 3.8,
-    "never steeper than the cap a metre of trail, never climbing much, and the riding surface never steps": 2.8,
-    "Redwood riders, who only steer, hold every switchback at 10, 13 and 15 mph": 7.8,
-    "the autopilot and two friends ride it top to bottom at 4, 7 and 10.5 m/s without a wipe-out": 35.8
+    "the tread follows the real track: its length, its 90.9 m of descent, and its grade 100 m by 100 m": 3.7,
+    "never steeper than the cap a metre of trail, never climbing much, and the riding surface never steps": 2.9,
+    "Redwood riders, who only steer, hold every switchback at 10, 13 and 15 mph": 11.8,
+    "the autopilot and two friends ride it top to bottom at 4, 7 and 10.5 m/s without a wipe-out": 38.6
    }
   },
   "sidewinder-course": {
-   "s": 24.8,
+   "s": 31.9,
+   "quick": 1.8,
    "tests": {
-    "the autopilot and two friends ride it from the start line to the bottom and on, at 4, 7 and 10.5 m/s": 23.3
+    "the autopilot and two friends ride it from the start line to the bottom and on, at 4, 7 and 10.5 m/s": 39.7
    }
   },
   "signpanel": {
-   "s": 210.2,
+   "s": 197.8,
+   "quick": 16.8,
    "tests": {
-    "endless: no sign's panel stands where anyone rides the trail": 4.7,
-    "endless: every sign's panel stops a rider, and the autopilot rides past every one": 17.4,
-    "endless: two friends ride past every sign without touching one, and come back to a rider who hit one": 100.7,
-    "endless: the trail traffic goes round every panel, never through one": 22.4,
-    "the same on the Sidewinder-first course (land.js setCourse, its own process)": 52
+    "endless: no sign's panel stands where anyone rides the trail": 4.8,
+    "endless: every sign's panel stops a rider, and the autopilot rides past every one": 18,
+    "endless: two friends ride past every sign without touching one (1 of 3)": 23.8,
+    "endless: two friends ride past every sign without touching one (2 of 3)": 24.3,
+    "endless: two friends ride past every sign without touching one (3 of 3)": 24.1,
+    "endless: two friends ride past the signs they slow at as fast, and come back to a rider who hit one": 41.5,
+    "endless: the trail traffic goes round every panel, never through one": 23.9,
+    "the same on the Sidewinder-first course (land.js setCourse, its own process)": 55.5
    }
   },
   "signs": {
-   "s": 11.7,
+   "s": 12.1,
+   "quick": 12.6,
    "tests": {
-    "the arrow points the way the board has to steer (steer > 0 is right)": 4.1
+    "the arrow points the way the board has to steer (steer > 0 is right)": 4.3
    }
   },
   "skillend": {
-   "s": 51.6,
+   "s": 59.5,
+   "quick": 13.2,
    "tests": {
-    "off the end of every drop, with or without a jump, early or late, riding switch: never a bail (the owner, 2026-12-12)": 5.8,
-    "off either end of every raised kind and every split beam, both ways along it: never dropoff or skillside": 18.9,
-    "as the game sets up the player: off the end of every feature is ridden off; dropoff and skillside never": 15.7,
-    "off the end, the player's board is bit for bit the friends' (dropFalls off): the rule never touches an end": 3.5
+    "off the end of every drop, with or without a jump, early or late, riding switch: never a bail (the owner, 2026-12-12)": 5.9,
+    "off either end of every raised kind and every split beam, both ways along it: never dropoff or skillside": 25.3,
+    "as the game sets up the player: off the end of every feature is ridden off; dropoff and skillside never": 26,
+    "off the end, the player's board is bit for bit the friends' (dropFalls off): the rule never touches an end": 4.8
    }
   },
   "skills": {
-   "s": 86.4,
+   "s": 107.3,
+   "quick": 23.3,
    "tests": {
     "every one of them is ridden on, over and off at 3, 5 and 7 m/s, on the line and a little off it": 5.9,
-    "coming on at an angle, or leaving over the side, is a drop to the ground and not a wipe-out": 3.4,
-    "nothing about one throws a board: across it, onto the foot of a ramp from the side, at any angle and speed": 7.8,
-    "whoever follows the trail rides over it: the autopilot at 3 to 9 m/s, and flat out it never wipes out": 7.6,
-    "the friends ride round it on their own side of the tread, and so does anybody riding past beside it": 23.1,
-    "a wipe-out at a feature: the friends come back along the trail and stand by, off the timber": 4.3,
-    "the seesaw is 6.6 m long (\"See saws need to be a couple feet longer\"), the wave as long as its site allows, and every pick on both courses is as it was": 18.4
+    "coming on at an angle, or leaving over the side, is a drop to the ground and not a wipe-out": 3.1,
+    "nothing about one throws a board: across it, onto the foot of a ramp from the side, at any angle and speed": 10.4,
+    "whoever follows the trail rides over it: the autopilot at 3 to 9 m/s, and flat out it never wipes out": 11,
+    "the friends ride round it on their own side of the tread, and so does anybody riding past beside it": 31.2,
+    "a wipe-out at a feature: the friends come back along the trail and stand by, off the timber": 6.9,
+    "a split's balance beams: held on its line at 8 and 12 m/s (27 mph) the board rides the whole beam; 0.4 m off it rides beside; drifting off it comes down beside it": 3.1,
+    "the seesaw is 6.6 m long (\"See saws need to be a couple feet longer\"), the wave as long as its site allows, and every pick on both courses is as it was": 26.7
    }
   },
   "skills-eval": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "skillside": {
-   "s": 29.1,
+   "s": 33.4,
+   "quick": 10.3,
    "tests": {
-    "across a long edge faster than SIDE_CRASH, where the side stands over SIDE_H, is a bail: square on, at 45 and 20 degrees, riding switch": 4.1,
-    "slower than SIDE_CRASH across it is no bail: a low side is climbed, a tall one turns the board away as before": 5.4,
-    "along it from either end, and riding switch, is no bail": 10
+    "across a long edge faster than SIDE_CRASH, where the side stands over SIDE_H, is a bail: square on, at 45 and 20 degrees, riding switch": 5.2,
+    "slower than SIDE_CRASH across it is no bail: a low side is climbed, a tall one turns the board away as before": 6.4,
+    "along it from either end, and riding switch, is no bail": 17.1
    }
   },
   "slowareas": {
-   "s": 187.5,
+   "s": 187.8,
+   "quick": 24.7,
    "tests": {
-    "no area overlaps another feature: places, steeps, long steeps, ruts, brush, pump tracks, skills, bridges, berms, warning signs": 3.5,
-    "the riding surface never steps: along every lane and across the paths, every 3 cm": 4.9,
-    "which path is the left one is found by riding it: pick +1 rides on the rider's left": 2.8,
-    "the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (both paths of a split), Redwood at 10 and 13 mph too, and its followers slow for them": 42.3,
+    "no area overlaps another feature: places, steeps, long steeps, ruts, brush, pump tracks, skills, bridges, berms, warning signs": 2.7,
+    "the riding surface never steps: along every lane and across the paths, every 3 cm": 3.8,
+    "which path is the left one is found by riding it: pick +1 rides on the rider's left": 2.9,
+    "the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (both paths of a split), Redwood at 10 and 13 mph too, and its followers slow for them (1 of 3)": 21.1,
+    "the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (both paths of a split), Redwood at 10 and 13 mph too, and its followers slow for them (2 of 3)": 11.5,
+    "the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (both paths of a split), Redwood at 10 and 13 mph too, and its followers slow for them (3 of 3)": 13.3,
     "too fast is a fall, not a slowdown: at 15 and 20 mph, held, every ford is a wipe-out (rock), a fall there starts again before it, and a split or a boulder garden is no limit (the boulders themselves are solid)": 24.7,
-    "a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slowly it only stops the board": 7.2,
-    "friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams": 84.5,
-    "a boulder on each path of a split: whoever rides the path's middle meets it, the lane swerves round it with a clear line beside it": 5.1,
-    "a boulder garden: boulders scattered well out either side (no wall), so no line round it runs clear; a couple more in the corridor": 3.6
+    "a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slowly it only stops the board": 7.3,
+    "friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams (1 of 4)": 24.6,
+    "friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams (2 of 4)": 30.9,
+    "friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams (3 of 4)": 22.3,
+    "friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams (4 of 4)": 20.4,
+    "a boulder on each path of a split: whoever rides the path's middle meets it, the lane swerves round it with a clear line beside it": 6.3,
+    "a boulder garden: boulders scattered well out either side (no wall), so no line round it runs clear; a couple more in the corridor": 4.3
    }
   },
   "speedblur": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "speedscale": {
-   "s": 10.8,
+   "s": 14.6,
+   "quick": 14,
    "tests": {
-    "the board itself is as it was: four autopilot rides end where they did before the speed scale": 5.7,
-    "feel pass at AIR_STRETCH 1: a berm jump hangs as long at 1.25, carries 1.25 times as far and lands": 2.5
+    "the board itself is as it was: four autopilot rides end where they did before the speed scale": 6.8,
+    "feel pass at AIR_STRETCH 1: a berm jump hangs as long at 1.25, carries 1.25 times as far and lands": 3.9
    }
   },
   "startdelay": {
-   "s": 2,
+   "s": 1.9,
+   "quick": 2.6,
    "tests": {}
   },
   "steepdrop": {
-   "s": 90.8,
+   "s": 110.8,
+   "quick": 34.4,
    "tests": {
-    "none on a mountain, by water, on a bridge, in a cabin yard, beside a landmark or on a bend": 4.1,
-    "the profile: a level run-up, a lip, about 30 degrees for a few metres, a transition; never a step": 2.1,
-    "rolled at 3 or 6 m/s the wheel stays on the ground; at 10 m/s it is a big jump that lands; flat out it still lands": 3.5,
-    "the autopilot rides 20 km of trail, every steep drop in it, without a wipe-out": 2.4,
-    "friends in front pull up short of the lip, each at their own edge of the tread, one behind the other": 2.8,
-    "if nobody goes, the first rolls in alone after 6 to 10 s (now and then one takes longer), then the second; they wait at the bottom": 4.4,
-    "friends ride every steep drop in 20 km with a player who rolls it, and nobody wipes out": 12.1,
-    "taunted while standing at a lip (or pulling up to it): racing, nobody stands there; they roll it and ride on": 2.4,
-    "some leading friends ride a steep drop without stopping, some stop (a roll per drop, not all alike)": 6.2,
-    "the first drop is a fresh toss each ride (the owner: \"All the riders stopped at the first drop.  We wanted it to be a random thing for each rider to stop or just send it\")": 27.9,
-    "racing is all out: a leading friend never stops to think at a steep drop and comes to the lip at RACE_ROLL, nobody falls; friendly, they still stop": 18.2
+    "none on a mountain, by water, on a bridge, in a cabin yard, beside a landmark or on a bend": 4.3,
+    "the profile: a level run-up, a lip, about 30 degrees for a few metres, a transition; never a step": 2.5,
+    "rolled at 3 or 6 m/s the wheel stays on the ground; at 10 m/s it is a big jump that lands; flat out it still lands": 3.9,
+    "the autopilot rides 20 km of trail, every steep drop in it, without a wipe-out": 2.7,
+    "friends in front pull up short of the lip, each at their own edge of the tread, one behind the other": 3.3,
+    "a rider who does not stop rides between them, drops in first, and they follow": 2.6,
+    "if nobody goes, the first rolls in alone after 6 to 10 s (now and then one takes longer), then the second; they wait at the bottom": 4.8,
+    "friends ride every steep drop in 20 km with a player who rolls it, and nobody wipes out": 14.8,
+    "taunted while standing at a lip (or pulling up to it): racing, nobody stands there; they roll it and ride on": 3.1,
+    "some leading friends ride a steep drop without stopping, some stop (a roll per drop, not all alike)": 8.1,
+    "the first drop is a fresh toss each ride (the owner: \"All the riders stopped at the first drop.  We wanted it to be a random thing for each rider to stop or just send it\")": 32.1,
+    "racing is all out: a leading friend never stops to think at a steep drop and comes to the lip at RACE_ROLL, nobody falls; friendly, they still stop": 27
    }
   },
   "steersens": {
    "s": 0.7,
+   "quick": 0.7,
    "tests": {}
   },
   "stepoff": {
-   "s": 7.4,
+   "s": 10.5,
+   "quick": 10.3,
    "tests": {
-    "a quick stop on a steep face (grand hill plunge, long steeps): never a fall before it stands still": 5.6
+    "a quick stop on a steep face (grand hill plunge, long steeps): never a fall before it stands still": 8.1
    }
   },
   "stoke": {
-   "s": 8.4,
+   "s": 11,
+   "quick": 10.7,
    "tests": {
-    "skills in the world: every kind (and a split's beams) ridden end to end pays its points; veering off half way pays none": 6.9
+    "skills in the world: every kind (and a split's beams) ridden end to end pays its points; veering off half way pays none": 10
    }
   },
   "straights": {
-   "s": 13.8,
+   "s": 15.4,
+   "quick": 9.1,
    "tests": {
-    "every lake shore swells and has rollers: the surface only rises from the level, 0.75 m over the water": 7.2,
-    "the autopilot rides every shore at 17 mph with the rocks and roots on: no fall, no speed wobble": 4.3
+    "every lake shore swells and has rollers: the surface only rises from the level, 0.75 m over the water": 12.7,
+    "the autopilot rides every shore at 17 mph with the rocks and roots on: no fall, no speed wobble": 5.2
    }
   },
   "styles": {
-   "s": 0.2,
+   "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "tailscrape": {
-   "s": 23.4,
+   "s": 27.5,
+   "quick": 12.1,
    "tests": {
-    "ordinary trail and a mountain never scrape, riding at pace or braking hard down every descent": 15.6,
-    "stopped (braking) on a long steep or a grand hill plunge: it scrapes, then the rider goes down hard, cause tail": 2.5
+    "ordinary trail and a mountain never scrape, riding at pace or braking hard down every descent": 27.2,
+    "stopped (braking) on a long steep or a grand hill plunge: it scrapes, then the rider goes down hard, cause tail": 2.8
    }
   },
   "taunt": {
-   "s": 111.3,
+   "s": 121.5,
+   "quick": 28.8,
    "tests": {
-    "the report: 20 mph together, then floored. Friendly holds its few metres; a racing friend rides its own pace and is caught": 7.7,
-    "no rubber band: a racing friend in front rides the same to the last bit whether the player holds 20 or floors it, till the player is close": 5.4,
-    "catchable: a player flat out in Redwood closes a 35 m gap on a racing friend, which bursts to defend and then settles": 9.1,
-    "a 20 mph player does not catch a racing friend: the gap grows, modestly (Redwood); against Skyline, faster (RACE_PACE_OPEN)": 6.8,
-    "racing friends behind a 20 mph player gain on them, come by and pull away": 3.1,
+    "the report: 20 mph together, then floored. Friendly holds its few metres; a racing friend rides its own pace and is caught": 6.5,
+    "no rubber band: a racing friend in front rides the same to the last bit whether the player holds 20 or floors it, till the player is close": 4.6,
+    "catchable: a player flat out in Redwood closes a 35 m gap on a racing friend, which bursts to defend and then settles": 8.2,
+    "a 20 mph player does not catch a racing friend: the gap grows, modestly (Redwood); against Skyline, faster (RACE_PACE_OPEN)": 5.7,
     "the long race: from 35 m back a floored player gets by in most rides, and leads only some of the time (ebb and flow)": 12.4,
-    "on their own, racing friends stay on the tread: bridges in a bend, a brush run, a pump track, nobody down": 4.1,
-    "taunted, a fast player does not lose them: behind a player flat out in Skyline both racing friends hold within 15 m": 8,
-    "keeping up with Skyline: racing friends match a 26.5 mph player and get in front, close 30 m, and hold a 28 mph one": 11.1,
-    "friendly mode rides bit for bit as before the racing logic (five hashed rides)": 8.4,
-    "toggling back: they ease out of the race (no sudden stop) and ride the friendly pattern again": 15.5,
-    "racing is all out: nobody slows for a ford, a split, ruts, a long steep or a grand hill, a boulder garden only to RACE_BOULDER; nobody falls": 12.1
+    "on their own, racing friends stay on the tread: bridges in a bend, a brush run, a pump track, nobody down": 4,
+    "taunted, a fast player does not lose them: behind a player flat out in Skyline both racing friends hold within 15 m": 9.6,
+    "keeping up with Skyline: racing friends match a 26.5 mph player and get in front, close 30 m, and hold a 28 mph one": 14,
+    "friendly mode rides bit for bit as before the racing logic (five hashed rides)": 11.1,
+    "toggling back: they ease out of the race (no sudden stop) and ride the friendly pattern again": 20.8,
+    "deterministic, and nothing random but the seeded streams in a race": 2.7,
+    "racing is all out: nobody slows for a ford, a split, ruts, a long steep or a grand hill, a boulder garden only to RACE_BOULDER; nobody falls": 19.1
    }
   },
   "timeofday": {
-   "s": 0.2,
+   "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "tools": {
@@ -685,67 +812,81 @@
    "tests": {}
   },
   "toon": {
-   "s": 0.4,
+   "s": 0.3,
+   "quick": 0.4,
    "tests": {}
   },
   "trip": {
-   "s": 17.2,
+   "s": 19.6,
+   "quick": 14.7,
    "tests": {
-    "the field is a section of its own: open, nothing on its tread, nothing else in it (water, a cabin, a bridge, a brush run, a burn, a grand hill, a vista, ruts, a steep, a skills feature, boulders, a split, a ford)": 11.6,
-    "the mushrooms: off the tread at their own size (cap edge MUSH_CLEAR clear), 8 to 40 cm, growing toward the gate, in their cell": 2.2
+    "the field is a section of its own: open, nothing on its tread, nothing else in it (water, a cabin, a bridge, a brush run, a burn, a grand hill, a vista, ruts, a steep, a skills feature, boulders, a split, a ford)": 16.5,
+    "the mushrooms: off the tread at their own size (cap edge MUSH_CLEAR clear), 8 to 40 cm, growing toward the gate, in their cell": 2.6,
+    "the features that stood where a field is now are laid out as before and left out of the world: everything else as it was": 2.2
    }
   },
   "tripfauna": {
-   "s": 8.9,
+   "s": 11,
+   "quick": 12.2,
    "tests": {
-    "outside a trip nothing changed: the same spawns and the same ride, metre for metre, with trips on or off": 5,
-    "they come and run along beside the rider, in a lane off the tread, at the rider's speed up to their own top": 2.8
+    "outside a trip nothing changed: the same spawns and the same ride, metre for metre, with trips on or off": 6.1,
+    "they come and run along beside the rider, in a lane off the tread, at the rider's speed up to their own top": 3.6
    }
   },
   "tutorial": {
-   "s": 9.1,
+   "s": 11.1,
+   "quick": 10.8,
    "tests": {
-    "the field: a level floor with no trail, no trees and nothing on it but the two rocks and the log": 5.6
+    "the field: a level floor with no trail, no trees and nothing on it but the two rocks and the log": 6.7
    }
   },
   "vista": {
-   "s": 39.3,
+   "s": 45.9,
+   "quick": 8.6,
    "tests": {
-    "the vista changes nothing in the world: every list and the ground, with and without vistas, both courses (child processes)": 31.8,
-    "from the first legs down you see the trail far below, over the land and past no trees": 3.6
+    "the vista changes nothing in the world: every list and the ground, with and without vistas, both courses (child processes)": 46.8,
+    "from the first legs down you see the trail far below, over the land and past no trees": 4.1
    }
   },
   "voiceslice": {
-   "s": 2.3,
-   "tests": {}
+   "s": 3.1,
+   "quick": 2.3,
+   "tests": {
+    "a line cut out decodes sample for sample as the same stretch of the whole sprite (ffmpeg, as Chrome)": 2.1
+   }
   },
   "volume": {
    "s": 0.1,
+   "quick": 0.1,
    "tests": {}
   },
   "watermirror": {
-   "s": 3.8,
+   "s": 4.6,
+   "quick": 4.1,
    "tests": {
-    "the water's depth is the bed's (land.js groundHeight)": 3.1
+    "the water's depth is the bed's (land.js groundHeight)": 3.8
    }
   },
   "webgpuproto": {
    "s": 2.3,
+   "quick": 2.5,
    "tests": {}
   },
   "world": {
-   "s": 3.7,
+   "s": 3.8,
+   "quick": 3.7,
    "tests": {
     "the ground is continuous across the trail bench and the tread is level side to side": 3.3
    }
   },
   "worldedit": {
-   "s": 61,
+   "s": 84.9,
+   "quick": 9.2,
    "tests": {
-    "without an edit the world round the pump circuits is bit for bit what it was": 9.7,
-    "with an edit: every circuit changes, the base world and its pickers do not, laid first or after sampling": 32.2,
-    "the edited circuits never step and leave the trail's tread alone (sectionRidable), and say what they are": 2.6,
-    "ridden: lean 0.2 laps the edited circuit six times, in along the spur, and friends wait by it (child processes)": 15.4
+    "without an edit the world round the pump circuits is bit for bit what it was": 12.8,
+    "with an edit: every circuit changes, the base world and its pickers do not, laid first or after sampling": 47.6,
+    "the edited circuits never step and leave the trail's tread alone (sectionRidable), and say what they are": 3.4,
+    "ridden: lean 0.2 laps the edited circuit six times, in along the spur, and friends wait by it (child processes)": 32.1
    }
   }
  }

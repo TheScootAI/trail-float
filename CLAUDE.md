@@ -2,11 +2,10 @@
 
 A third-person onewheel ride on endless singletrack through a procedurally grown forest.
 three.js r188 + Vite, plain ES modules, no game engine and no physics library.
-`README.md` has the player-facing overview; this file is for whoever changes the code.
 
 **Keep this file and `README.md` current**: a change that adds a module, tool, control or gotcha updates both; a new module, test or tool goes in the Layout tree (`tests/docs.test.mjs`).
 
-**Loaded whole into every session: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry, a table row, Layout lines, a README line. Owner decisions and quotes stay here word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main`).
+**Loaded whole into every session: keep it short**. New feature: `docs/conventions.md` 2. Owner decisions and quotes stay here word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main`).
 
 ## Read first: which doc for which job
 
@@ -34,17 +33,15 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 
 **Open to-do from the owner: `docs/next.md`**. Also `docs/`: `conventions.md` (how we work), `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
 
-## Quick facts
-
-- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
-
 ## Working with subagents
 
 The owner's rule for every session and repo: give independent or substantial work to subagents (a few reads or one small edit: do it directly), in parallel where possible; pick each `model`: `fable` design; `opus` (`effort: high`) implementation, refactors, review, hard debugging (`fable` if unsettled); `sonnet` fixes, tuning, tests, docs, publishing; `haiku` lookups. Brief each fully; decisions and the final report stay here.
 
 ## Commands
 
-`node tools/testsum.mjs [pattern]`: failing tests, first errors (log saved); never raw `npm test` (about 5 minutes). Tools: `docs/measurements.md`.
+Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
+
+Tests ("Do you need to review the testing strategy?  That is a lot of tests!  Don't want to be sitting and waiting for them all to run for every change."): `node tools/testsum.mjs <pattern>` for each change, `--quick` (4 minutes) before going live, everything for big changes only; never raw `npm test` (about 16 minutes). `docs/measurements.md`.
 
 ## How the owner works
 
