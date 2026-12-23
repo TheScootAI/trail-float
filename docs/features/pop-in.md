@@ -38,7 +38,7 @@ pair of the five worst. Software GL: 3 to 25 s a step, so 12 s of riding is 4 to
   2. **LOD0 to LOD1 was a hard swap** (`d < p.lod0 ? 0 : 1`): a near tree's whole crown changed
      its leaves at 26 m on High, 15 on Low.
 - **The fixes** (no density was thinned):
-  1. **The sun-direction caster rule.** A tree casts if its shadow can reach the disc where
+  1. **The sun-direction caster rule.** (Since 2026-12-23 not the disc but what the camera sees of it, further out: "Shade further ahead".) A tree casts if its shadow can reach the disc where
      shadows are drawn: `castsInto` in `util.js` (pinned by `tests/shadowcast.test.mjs`): the
      segment from its foot, down-sun, `(top - low) / tanElev` long (top of the tree, `low` the
      lowest ground in the disc less a metre, sampled at nine points), widened by its crown,
@@ -244,14 +244,14 @@ where that comes first. The map, its size, its texels (4.7 cm on High) and its b
 
 **After**: the same patches are within 1 of the real thing out to 60 m (13 at 70 to 85 at z 745), and their change per metre ridden is the same as with real shadows all the way.
 `tools/fademeter.cjs only=shadows backend=fallback` (pixels that change by more than 10 of 255 per metre ridden, z 90, 640, 745, 1690): by day 652 -> 18, at sunset 644 -> 90.
-The worst place left is z 640 at sunset, in a turn: 2.2 m of riding there changes 4960 -> 1394 pixels, sunlit crowns 35 to 47 m off to the right where the box's side slides over them
+What is left is new in kind: the box's side swings when the camera turns, which the old ring did not do. In a turn at sunset, z 640 (the one place measured this way), 2.2 m of riding changes 4960 -> 1394 pixels, sunlit crowns 35 to 47 m off to the right where the box's side slides over them
 (`popmeter.cjs` books that as "shadowBox", 917 px/m; the old ring it cannot see at all, so its old 0 there is no comparison). A longer `casterCap` did nothing for it.
-(The meter was wrong until this change: only its first frame was presented, so culls and shadow box stood still while the camera rode on. Its rows in older notes are from then.)
+(The meter was wrong until this change: only its first frame was presented, so culls and shadow box stood still while the camera rode on: seen on `backend=fallback`, and `run()` skips `present()` the same way on every backend. Its rows in older notes are from then: suspect.)
 
 **What pays for it: casters only for what the camera sees** (`util.js` `ShadeView`, for the forest and the rocks alike). The caster set was the whole disc round the camera; now a shadow has to land
 in view (the picture's four corners over the ground, plus the turn and the step the buffers allow for), inside the box, and one shorter than 3.6 m (a rock's, a bush's
 by day: under a pixel tall out there) only within 1.25 radii. Checked against every caster in the disc at 25 views (day and sunset; along the trail, 69 degrees either side, looking back, and 5.4 degrees and 1.4 m
-short of the next refill): no more than 9 pixels of 329,160 differ in any; a third of the casters. `tests/shadowcast.test.mjs` throws 160,000 random trees at 400 random views.
+short of the next refill), and at 30 more on the steepest descents (z 1140, 4645, 6735) against a set picked as if shadows were twice as long: no more than 9 pixels of 329,160 differ in any, for a third of the casters or fewer. `tests/shadowcast.test.mjs` throws 160,000 random trees at 400 random views.
 
 **Cost** (High, triangles, `?shadefar=0` -> now; the colour pass is unchanged):
 
@@ -267,7 +267,7 @@ short of the next refill): no more than 9 pixels of 329,160 differ in any; a thi
 | forest z 1700 | 1.102M + 0.273M -> 0.335M | +5% | 0.439M -> 0.549M | +7% |
 | brush run z 6453 | 1.406M + 0.391M -> 0.367M | -1% | 0.440M -> 0.600M | +9% |
 
-The mean is -1% by day and +2% at sunset; shadow-pass draw calls change by 9 at most. Low by day -5 to +9% (+13% at sunset in the brush run at z 9090), Ultra by day -7 to +8%.
+These are without friends; z 640 by day with two of them, by `gpucost.cjs`, is +10.3%. The mean is -1% by day and +2% at sunset; shadow-pass draw calls change by 9 at most. Low by day -5 to +9% (+13% at sunset in the brush run at z 9090), Ultra by day -7 to +8%.
 
 Texture reads: ground, leaves and cards between 45.6 and 105.6 m now read the shadow map (five taps on ground and bark, one on leaves and cards) in place of two noises: 0 to 2% of the
 screen is ground there, up to 8% leaves (`gpucost.cjs`, "near"). No new target, map or program; caster buffers never full (Low, High, Ultra, the brush runs, both times).
@@ -275,7 +275,7 @@ screen is ground there, up to 8% leaves (`gpucost.cjs`, "near"). No new target, 
 **Trees too**: a crown now keeps its real shade until it turns into a billboard (62 to 72 m) instead of changing to the dapple at 34 to 46 m and to the billboard after. Whether mesh and billboard
 match any worse was checked (trees at 47 to 62 m drawn both ways, brightness in 12 px blocks, day, z 60 / 96 / 640 / 745): 12 / 13 / 16 / 12 apart before, 13 / 12 / 14 / 11 now. At sunset (z 60 / 640) 7 / 11 before, 10 / 10 now.
 
-`?shadefar=0` is what it was, all of it (the shader's text to the byte, the caster rule); `?shadefar=1.25,1.9` other radii (that one: z 640 +6%, the mean -3% by day, gone at 91 m).
+`?shadefar=0` is what it was, all of it (the shader's text to the byte, the caster rule); `?shadefar=1.25,1.9` other radii (that one, gone at 91 m: z 640 +6%, the mean -3% by day, +1% at sunset, z 499, 1700 and 6453 still +6 to 7% there; its look was not compared).
 **Not done**: a shade map baked from the trees' own shadows for past 105 m (a texture round the camera filled on the CPU): the dapple there is still made up, behind 35% haze.
 Not verified: a real GPU, a phone, and how it feels in motion.
 
@@ -289,7 +289,7 @@ Not verified: a real GPU, a phone, and how it feels in motion.
 
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls.**
 Anything entering or leaving a drawn set must dither or thin across a band, with the CPU's set
-change outside it. A tree casts if its shadow can reach the disc where shadows are drawn
+change outside it. A tree casts if its shadow can reach the ground in view where shadows are drawn (`ShadeView`; until 2026-12-23 the whole disc)
 (`castsInto` in `util.js`, `shadowPlan()` in `env.js`): at sunset that is 6.7 times its height
 up-sun, so casters are capped at `quality.shadowCap` and thin away over its last 30% in the
 depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Details:
@@ -298,7 +298,7 @@ depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Det
 ## The rock, stump and log casters (2026-12-01, graphics pass)
 
 The ground cover's shadow casters (rocks, stumps, logs) now follow the same rule as the forest's: a
-second instanced mesh per layer holds only the cells whose props can throw a shadow into the disc of
+second instanced mesh per layer holds only the cells whose props can throw a shadow into view (`ShadeView`), within the reach of
 real shadows (`shadowPlan().fade[1]` round the camera, plus the cell, 2.5 m of prop height at the sun's
 slope, and `CULL_MOVE`); before, every one in view out to 140 m was drawn into the shadow map. The set
 changes beyond where its shadows could show, so it adds no pop. The forest is also thinned beyond 22 m
