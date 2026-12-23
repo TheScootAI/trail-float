@@ -2266,7 +2266,9 @@ async function boot() {
   const MENU_VIEW_LIFT = 0.16; // of the screen's height
   const MENU_VIEW_SIDE = 0.2; // of its width, sideways, on the rider and friends steps (index.html, same aspect)
   const viewLift = { x: 0, y: 0 };
-  let restream = false;
+  // (true: the next update builds the world round the camera whole. A boot's first always: one straight into a ride, ?play, the tutorial
+  // or its Ride the trail, never changes the title's view offset, and its water, mirror and shore stones came two cells a frame)
+  let restream = true;
   function liftView(x, y) {
     viewLift.x = x;
     viewLift.y = y;

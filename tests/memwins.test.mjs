@@ -247,6 +247,7 @@ test('neverSkip: a frame that meets a pipeline still being built builds it itsel
   const m = src('src/main.js');
   assert.ok(m.includes('drawUnseen(renderer, scene, camera, list, post ? post.sceneRT : null, sync)'));
   assert.match(m.slice(m.indexOf('function resetTo(')), /^[\s\S]{0,1500}restream = true;/);
+  assert.match(m, /let restream = true;/); // (a boot straight into a ride too: its water came two cells a frame, with nothing mirrored in it)
 });
 
 test('a lost device: once again, once on WebGL 2, then stop; a minute later it counts afresh', () => {

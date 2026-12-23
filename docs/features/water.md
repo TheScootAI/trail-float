@@ -29,6 +29,9 @@ mirrored in the water beyond it, with nothing looked up by distance.**
   mirrored by `1 - gap`, so a bank's foot stays put; a read that falls under the shore's foot folds back up.
 - Directions sit on a fixed grid of angles, so nothing crawls as the camera turns.
 - `Water.reflect` runs after `env.update` and the boats: before, the first frame after a jump had the last place's haze.
+- **Milky water with no banks in it, or a straight edge with bare bed past it, is water that has not streamed in** (two cells and two lists
+  a frame; `t.water.pending.length`, `mirror.near.length`), not the shader. A boot and Start at build it whole (`restream`,
+  `main.js`); a ride keeps up (13 mph into z 5117 and 6252: none pending, the same lists as a whole build).
 - A cell the forest has not grown is looked for again every 20 frames (`RETRY`). Nothing near water: `update` returns before any work.
 
 **Thrown out** (the first version, for the record): one height for each direction in 8 rows of distance. Everything under a crown's

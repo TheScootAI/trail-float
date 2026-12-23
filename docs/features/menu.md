@@ -45,6 +45,9 @@ changes, `present()` streams with `sync` on (`restream`): the culled instance se
 the camera moves or turns, and the offset moves the frustum without either. It snaps (no easing) on
 Let's ride and on pause, under the menu's fade.
 
+A boot's first frame is always such a whole one (`let restream = true`): a boot straight into a ride (`?play`, the tutorial, its Ride the
+trail) never changes the offset, and without it the water, what it mirrors, the flowers and the shore stones came a cell or two a frame.
+
 The header holds the title, four step tabs (`1 Rider`, `2 Friends`, `3 Settings`, `4 Ride`; tap
 to jump, the current one ringed in the accent colour) and **Workshop**. The footer holds Back
 (not on step 1), Next (not on step 4) and `#start` (on step 4; on every step while paused). The
