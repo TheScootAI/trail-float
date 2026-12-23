@@ -1455,6 +1455,7 @@ async function boot() {
     rideTime = 0;
     segments.reset(trailS(), sim.distance);
     present(0, true);
+    restream = true; // (the camera only gets there with the next frame's update: that one builds the world round it whole, or there is no ground until its tiles have come one a frame)
   }
   /** Behind the fade: everything back to the start, no ambulance; then ride again (as if Ride was tapped) or the title screen. */
   function freshRide(again) {
@@ -2561,7 +2562,7 @@ async function boot() {
     if (gpu) {
       // (memwins.js drawUnseen: both passes, into the target the game draws into; three's compileAsync leaves the shadow pass out
       // and what the camera does not see. Riding, a thing a frame: turning its material into a shader is JavaScript)
-      const seen = (list) => drawUnseen(renderer, scene, camera, list, post ? post.sceneRT : null);
+      const seen = (list) => drawUnseen(renderer, scene, camera, list, post ? post.sceneRT : null, sync);
       if (sync) return seen(objects);
       return (async () => {
         for (const o of objects.flatMap((g) => (g.children.length ? g.children : [g]))) {

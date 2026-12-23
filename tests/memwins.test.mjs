@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MEMWINS, memwinsOn, memwins, releaseAfterUpload, imageBytes, callUploads, dropWithGeometry, keepShaders, drawUnseen, lostPlan, LOST_GAP, packRide, unpackRide, RESUME_AGE } from '../src/memwins.js';
+import { MEMWINS, memwinsOn, memwins, releaseAfterUpload, imageBytes, callUploads, dropWithGeometry, keepShaders, neverSkip, drawUnseen, lostPlan, LOST_GAP, packRide, unpackRide, RESUME_AGE } from '../src/memwins.js';
 import { Built, Picks } from '../src/riderload.js';
 
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -212,6 +212,43 @@ test('keepShaders: a shader state and a pipeline are used once more than their u
   ]) for (const n of names) assert.ok(src('node_modules/three/src/renderers/common/' + file).includes(n), `${file}: ${n}`);
 });
 
+test('neverSkip: a frame that meets a pipeline still being built builds it itself; drawUnseen\'s own picture and one that failed go without', () => {
+  for (const gpu of [true, false]) {
+    const data = new Map();
+    const get = (k) => data.get(k) || data.set(k, {}).get(k);
+    const built = [];
+    const finish = (o, p) => (built.push(o), (get(p).pipeline = 'made'));
+    const backend = { get, isWebGPUBackend: gpu, pipelineUtils: { createRenderPipeline: (o, jobs) => (assert.equal(jobs, null), finish(o, get(o).pipeline)) }, _completeCompile: finish };
+    if (gpu) delete backend._completeCompile;
+    else delete backend.pipelineUtils;
+    const pipelines = Object.assign(Object.create({ updateForRender() {} }), { get, isReady: (o) => get(get(o).pipeline).pipeline != null });
+    neverSkip({ _pipelines: pipelines, backend });
+    const ground = {};
+    const broken = {};
+    get(ground).pipeline = { name: 'asked for ahead' };
+    get(broken).pipeline = { name: 'broken' };
+    get(get(broken).pipeline).error = true;
+    pipelines.updateForRender = () => {}; // (drawUnseen at work)
+    assert.equal(pipelines.isReady(ground), false);
+    delete pipelines.updateForRender;
+    assert.equal(pipelines.isReady(ground), true, 'the ground is there in the first frame');
+    assert.equal(pipelines.isReady(ground), true);
+    assert.deepEqual(built, [ground], 'once');
+    assert.equal(pipelines.isReady(broken), false);
+  }
+  for (const [file, names] of [
+    ['common/Pipelines.js', ['return pipelineData.pipeline !== undefined && pipelineData.pipeline !== null;']],
+    ['common/Renderer.js', ['if ( this._pipelines.isReady( renderObject ) ) {']],
+    ['webgpu/WebGPUBackend.js', ['this.pipelineUtils = new WebGPUPipelineUtils( this );']],
+    ['webgpu/utils/WebGPUPipelineUtils.js', ['pipelineData.pipeline = device.createRenderPipeline(', 'pipelineData.error = true;']],
+    ['webgl-fallback/WebGLBackend.js', ['_completeCompile( renderObject, pipeline ) {', 'pipeline: programGPU']],
+  ]) for (const n of names) assert.ok(src('node_modules/three/src/renderers/' + file).includes(n), `${file}: ${n}`);
+  // a whole frame (Start at, a boot, a respawn) warms in line, and the frame after a jump is built where the camera then is
+  const m = src('src/main.js');
+  assert.ok(m.includes('drawUnseen(renderer, scene, camera, list, post ? post.sceneRT : null, sync)'));
+  assert.match(m.slice(m.indexOf('function resetTo(')), /^[\s\S]{0,1500}restream = true;/);
+});
+
 test('a lost device: once again, once on WebGL 2, then stop; a minute later it counts afresh', () => {
   assert.deepEqual(lostPlan(null, 1e6), { n: 1, do: 'again' });
   assert.deepEqual(lostPlan({ at: 1e6, n: 1 }, 1e6 + 5000), { n: 2, do: 'fallback' });
@@ -262,6 +299,11 @@ test('drawUnseen: only the groups and the lights are drawn, the pipelines asked 
   assert.equal(target, 'the screen');
   assert.ok(!Object.hasOwn(pipelines, 'updateForRender'));
   assert.equal(camera.layers.mask, 1);
+  const inLine = pipelines.updateForRender;
+  Object.getPrototypeOf(pipelines).updateForRender = (o) => asked.push(['now', o]);
+  drawUnseen(renderer, scene, camera, [hidden], 'the game\'s', true);
+  assert.deepEqual(asked.pop(), ['now', inner], 'now: built in line');
+  Object.getPrototypeOf(pipelines).updateForRender = inLine;
   const guest = new THREE.Mesh();
   await drawUnseen(renderer, scene, camera, [guest], 'the game\'s');
   assert.deepEqual(drawn, [light, guest], 'not in the scene yet: in it for the draw');
