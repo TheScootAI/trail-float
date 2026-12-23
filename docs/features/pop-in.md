@@ -167,7 +167,8 @@ Medium, Low and Ultra take the same shares of their own `coverRange`, `lod0` and
 **Two more things made a colour appear, whatever the reach** (found by drawing one plant from 90 m to 10):
 - **Flower cards lost their petals in the small mips.** Under the alpha cut, by mip 4 (about 22 m on a 390-line screen, 33 m at the phone's
   pixel ratio) 45% of the flower kinds had no more than a quarter of their petals left, by mip 5 70%: they came out of nothing there. `PETAL_GROW`
-  0.05 raises the cut-out's alpha with the mip, as the ferns' and clumps' does: none at mip 4, 25% at mip 5, and the mean area holds.
+  0.05 raises the cut-out's alpha with the mip, as the ferns' and clumps' does: none at mip 4, 25% at mip 5, and the
+  mean area holds. So the finest few still thin out from about 44 m (66 m at the phone's pixel ratio), short of their 65 m.
 - **Lupines took the canopy dapple.** Past the real shadows (34 to 46 m) whatever is not told it stands in the open is shaded as if under
   trees, so a lupine in a meadow went from dim violet to bright pink over that stretch, which its old 28 m reach hid. It has `aSite` now, as
   the cards beside it: ten of them in the z 496 meadow, on screen (red green blue, 0 to 255): 131 133 135 at 50 m and 174 167 152 at 34 without it, 168 164 155 and

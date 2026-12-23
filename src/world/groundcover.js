@@ -487,8 +487,8 @@ const CUT_GLSL = /* glsl */ `
     #endif
   }`;
 // The flower cards likewise. Under their cut the petals averaged away in the small mips: by mip 4 (22 m on a 390-line screen, 33 m on the
-// phone's) nearly half of the 20 flowers had no pixel left, by mip 5 70%, so whatever their reach they appeared, coloured, from
-// nothing as near as that. Fitted to the atlas: at 0.05 none is gone by mip 4 and the area holds within a quarter to mip 6.
+// phone's) nearly half of the 20 flowers had under a quarter of their pixels left, by mip 5 70%, so whatever their reach they appeared, coloured, from
+// nothing as near as that. Fitted to the atlas: at 0.05 none is by mip 4, a quarter of them by mip 5, and the mean area holds within about a quarter to mip 6.
 export const PETAL_GROW = COVER_REACH.petal;
 export const CARD_ANISO = 2;
 
