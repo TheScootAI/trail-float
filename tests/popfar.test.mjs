@@ -4,7 +4,8 @@
 // start nearer than they did, and the small plants (the bushes) hand over further out than before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickQuality, treeLod, FAR, NEAR } from '../src/quality.js';
+import { readFileSync } from 'node:fs';
+import { pickQuality, treeLod, FAR, NEAR, FAR_WAS, COVER_FAR, COVER_WAS, GROW, coverFar, coverReach } from '../src/quality.js';
 
 const CULL_MOVE = 1.5; // forest.js
 const PRESETS = ['low', 'medium', 'high', 'ultra'];
@@ -62,4 +63,54 @@ test('?popfar=key:value overrides one number of FAR', () => {
   const q = preset('high', { popfar: { smallLod1: 1 } });
   assert.equal(treeLod(q, 2, CULL_MOVE).lod1, q.lod1);
   assert.equal(treeLod(q, 2, CULL_MOVE).lod0, treeLod(preset('high'), 2, CULL_MOVE).lod0);
+});
+
+// The owner, of the lupines: "Ah yes, if those were further out then it would help tremendously.  Since they have color they are
+// really noticible when they appear"; "Anything that has color that pops pulls your eyes to them when they appear".
+const PLANTS = ['grass', 'flowers', 'lupine', 'fern', 'grass3d', 'mush'];
+/** Where the nearest plant of a kind starts to grow out of the ground (m). */
+const sprout = (q, k, table) => coverReach(q, k, table) * table.near * GROW.plant[0];
+
+test('every plant comes into view clearly further out than it did, the coloured ones furthest', () => {
+  for (const name of PRESETS) {
+    const q = preset(name);
+    for (const k of PLANTS) {
+      assert.ok(coverReach(q, k, COVER_FAR) >= coverReach(q, k, COVER_WAS) - 1e-9, `${name}, ${k}: no shorter a reach`);
+      assert.ok(sprout(q, k, COVER_FAR) > 1.6 * sprout(q, k, COVER_WAS), `${name}, ${k}: ${sprout(q, k, COVER_WAS).toFixed(1)} -> ${sprout(q, k, COVER_FAR).toFixed(1)} m`);
+    }
+    for (const c of ['flowers', 'lupine']) for (const g of ['grass', 'fern', 'grass3d']) assert.ok(sprout(q, c, COVER_FAR) > 1.2 * sprout(q, g, COVER_FAR), `${name}: ${c} before ${g}`);
+  }
+  const high = preset('high');
+  assert.ok(sprout(high, 'lupine', COVER_FAR) > 55 && sprout(high, 'flowers', COVER_FAR) > 60, 'on High nothing coloured starts nearer than 55 m');
+});
+
+test('?drawin=0 is what it was, ?drawin=key:n one other number', () => {
+  assert.equal(coverFar('0'), COVER_WAS);
+  assert.deepEqual(coverFar(null), COVER_FAR);
+  assert.deepEqual(Object.keys(COVER_WAS), Object.keys(COVER_FAR));
+  const high = preset('high');
+  assert.equal(coverReach(high, 'lupine', COVER_WAS), 64 * 0.43);
+  assert.equal(coverReach(high, 'lupine', coverFar('lupine:1,near:0.8')), 64);
+  assert.equal(coverFar('lupine:1,near:0.8').near, 0.8);
+  assert.deepEqual(coverFar('nonsense:4'), COVER_FAR);
+  for (const h of HEIGHTS) {
+    const f = Math.min(1, Math.max(0.45, h / 16));
+    const t = treeLod({ ...high, drawin: false }, h, CULL_MOVE);
+    assert.equal(t.lod0, high.lod0 * Math.max(f, 0.75));
+    assert.equal(t.lod1, high.lod1 * Math.max(f, 0.75));
+  }
+  assert.deepEqual(Object.keys(FAR_WAS), Object.keys(FAR));
+});
+
+test('both renderers and the culling take the shrink band from the one table', () => {
+  const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+  const tsl = src('gpu/foliage.js');
+  const shrink = tsl.slice(tsl.indexOf('export function owShrink'), tsl.indexOf('// --- wind and the rider'));
+  const glsl = src('world/groundcover.js');
+  const pars = glsl.slice(glsl.indexOf('export const SHRINK_PARS'), glsl.indexOf('export const WIND_PARS'));
+  for (const [name, text] of [['foliage.js owShrink', shrink], ['groundcover.js SHRINK_PARS', pars]]) {
+    assert.ok(text.includes('RANK_NEAR') && text.includes('GROW.plant') && text.includes('GROW.solid'), name);
+    assert.ok(!/0\.(5|8|85|72|98)\b/.test(text), `${name}: a number of its own`);
+  }
+  assert.match(glsl, /nearest \/ l\.reach - RANK_NEAR\) \/ \(1 - RANK_NEAR\)/);
 });

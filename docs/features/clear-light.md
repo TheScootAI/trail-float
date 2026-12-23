@@ -234,3 +234,7 @@ crawled with specks, and the conifers were rounded yellow-green lobes. Both rend
   nothing. `fademeter.cjs` itself, which rides on between samples (four of them, z 100 and 1130), had both up: trees 417 / 1102 and 125 / 578. A pop in the forest: look here first.
 - Still to do: far conifer billboards keep rounded tops (a tile is 256 x 512); charred twigs under a quarter of a pixel wide still break into dashes.
 - Cost: no texture, draw call or triangle; two `exp` a sky pixel; conifer cards draw about a fifth less area. Frame rate not measured (no GPU here).
+
+## Moved from CLAUDE.md (2026-12-23, verbatim)
+
+(the owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare what you did to what codex did"; then "combine mine with Codex's lupines and horizon".) Original only: warmer sun, warm tread, Codex's lupines and baked horizon. `env.js`, `groundcover.js`, `styles.js` `CLEAR_LIGHT`; `tests/clearlight.test.mjs`.

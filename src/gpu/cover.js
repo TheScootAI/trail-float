@@ -6,11 +6,21 @@ import { Fn, sin, vertexIndex, vec2, vec3, vec4, float, dot, fwidth, mix, int, u
 import { perMaterial, ownMap, owNoise } from './atmosphere.js';
 import { LeafMaterial, place, origin, owShrink, owGroundWind, owPushLocal } from './foliage.js';
 import { CLEAR_LIGHT, LOOK2 } from '../styles.js';
-import { PLANT_CUT, CARD2, BURNT, ROOT_BARK } from '../world/groundcover.js';
+import { PLANT_CUT, CARD2, BURNT, ROOT_BARK, PETAL_GROW, CARD_ANISO } from '../world/groundcover.js';
 import { TIME } from '../timeofday.js';
 
 /** LOOK2: how open (x) and how burnt (y) it is where an instance stands, by its cell (groundcover.js SITE_VERTEX). */
 const site = attribute('aSite', 'vec2');
+
+/** What a cut-out's alpha is raised by in the smaller mips so thin parts stay (groundcover.js mipAlpha): `at` the photo's uv, `size` its texels across. */
+const mipGrow = (at, size, grow, aniso) => {
+  const a = at.dFdx().mul(size).toVar();
+  const b = at.dFdy().mul(size).toVar();
+  const p = dot(a, a).toVar();
+  const q = dot(b, b).toVar();
+  const mip = p.min(q).max(p.max(q).div(aniso * aniso)).max(1).log2().mul(0.5).toVar();
+  return float(grow).mul(mip).mul(mip).add(1);
+};
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. `tiles`: an atlas ({ value: [Vector4] }), aTile picks. */
 export function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
@@ -32,14 +42,15 @@ export function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   }
   const photo = texture(map, at).onRenderUpdate(() => mat.map).toVar(); // (the flowers' atlas arrives later: addMeadowCards)
   let bare = photo.rgb;
-  let alpha = photo.a;
+  const cover = tiles && PETAL_GROW ? photo.a.mul(mipGrow(at, 1024, PETAL_GROW, CARD_ANISO)).toVar() : photo.a; // (the atlas is 1024 texels each way)
+  let alpha = cover;
   let fade = null;
   if (LOOK2) {
     mat.owNoCanopy = site.x;
     fade = varying(origin.xz.distance(cameraPosition.xz).smoothstep(...CARD2.fade)).toVar();
     // (groundcover.js CARD2: a ragged foot, and the Valley plants' leaves as green as the grass)
     const u = varying(uv().x.add(float(vertexIndex.div(4)).mul(0.37)));
-    alpha = up.lessThan(sin(u.mul(43)).mul(0.3).add(sin(u.mul(101).add(1)).mul(0.3)).add(0.55).mul(CARD2.foot).mul(fade.mul(CARD2.footFar).add(1))).select(float(0), photo.a);
+    alpha = up.lessThan(sin(u.mul(43)).mul(0.3).add(sin(u.mul(101).add(1)).mul(0.3)).add(0.55).mul(CARD2.foot).mul(fade.mul(CARD2.footFar).add(1))).select(float(0), cover);
     if (tiles) {
       const m = photo.r.max(photo.b).toVar();
       const leaf = photo.g.div(m.add(0.001)).smoothstep(0.86, 1).mul(m.max(photo.g).smoothstep(0.16, 0.3).oneMinus());
@@ -97,13 +108,7 @@ export function rootMaterial(bark, uRange) {
 /** The cut-out of a scanned plant (LOOK2, groundcover.js CUT_GLSL): its photo's alpha, raised in the smaller mips so thin leaves stay. */
 const cutOut = () => {
   const photo = ownMap().toVar();
-  const size = vec2(1024); // (every prop photo is: tools/build_props.mjs)
-  const a = uv().dFdx().mul(size).toVar();
-  const b = uv().dFdy().mul(size).toVar();
-  const p = dot(a, a).toVar();
-  const q = dot(b, b).toVar();
-  const mip = p.min(q).max(p.max(q).div(16)).max(1).log2().mul(0.5).toVar();
-  const alpha = photo.a.mul(perMaterial('uCutGrow', 'float').mul(mip).mul(mip).add(1)).toVar();
+  const alpha = photo.a.mul(mipGrow(uv(), 1024, perMaterial('uCutGrow', 'float'), 4)).toVar(); // (every prop photo is 1024 across: tools/build_props.mjs)
   // (read when built: groundcover.js turns alphaToCoverage on after the material is made)
   return { photo, alpha: Fn((builder) => (builder.material.alphaToCoverage ? alpha.add(fwidth(alpha).mul(0.5)) : alpha))() };
 };
@@ -156,5 +161,6 @@ export function coverMaterial(kind, uRange, sway) {
   const mat = new LeafMaterial({ vertexColors: true, side: DoubleSide });
   mat.name = 'ow-cover-plant';
   mat.ow = { uRange };
+  if (LOOK2) mat.owNoCanopy = site.x; // (a lupine in the open keeps its colour past the real shadows: groundcover.js)
   return place(mat, plantShape(sway));
 }

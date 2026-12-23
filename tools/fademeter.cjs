@@ -67,10 +67,10 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
       const coverCats = new Map();
       for (const l of t.cover.layers) {
         const kind = l.key.replace(/\d+$/, '');
-        if (kind === 'flowers') continue; // (one range object with the grass cards: the same row)
         const m = l.layer.mesh.material;
         const u = m.ow || (t.renderer.properties ? t.renderer.properties.get(m).uniforms : null); // (`ow`: a ported material's own numbers, src/gpu/atmosphere.js perMaterial)
         if (!u || !u.uRange) continue;
+        if (kind === 'flowers' && coverCats.get('grass')?.ranges.has(u.uRange)) continue; // (a build where they share one range: one row, 'grass')
         if (!coverCats.has(kind)) coverCats.set(kind, { reach: l.reach, ranked: l.layer.ranked, ranges: new Set() });
         coverCats.get(kind).ranges.add(u.uRange);
       }
@@ -84,7 +84,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
         const k = 1 - SHIFT / mid; // uRange scaled by k moves a band at `mid` SHIFT m nearer
         const keep = new Map();
         cats.push({
-          name: 'cover ' + (kind === 'grass' ? 'grass+flowers' : kind),
+          name: 'cover ' + kind,
           from: near[0],
           to: far[1],
           on() {

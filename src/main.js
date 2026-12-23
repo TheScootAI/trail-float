@@ -142,6 +142,7 @@ quality.crowd = params.has('crowd') ? +params.get('crowd') : undefined;
 quality.overhang = params.has('overhang') ? +params.get('overhang') : undefined;
 // Drawing in further out and softer (quality.js FAR: plants grow over a longer stretch, small plants keep their meshes
 // further, wider LOD bands; docs/features/pop-in.md "Drawing in"): ?popfar=0 the old bands, to compare.
+// (?drawin=0: where the plants and bushes came into view until 2026-12-23, ?drawin=lupine:1,near:0.8 other numbers: read in quality.js, COVER_FAR)
 if (params.get('popfar') === '0') quality.popfar = false;
 else if (/^(\w+:[\d.]+,?)+$/.test(params.get('popfar') || '')) quality.popfar = Object.fromEntries(params.get('popfar').split(',').filter(Boolean).map((kv) => [kv.split(':')[0], +kv.split(':')[1]])); // (?popfar=smallLod1:1,bandImp:3: try other numbers)
 if (/^[\d.]+,[\d.]+,[\d.]+$/.test(params.get('ohtune') || '')) quality.overhangTune = Object.fromEntries(['h', 'spread', 'edge'].map((k, i) => [k, +params.get('ohtune').split(',')[i]])); // (?ohtune=4.5,0.8,0: OVERHANG's h, spread, edge)

@@ -27,6 +27,7 @@ import { KIT, CLEAR_LIGHT, LOOK2 } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex, PAPER } from './paper.js';
 import { kit } from '../gpu/kit.js';
+import { RANK_NEAR, GROW, COVER_REACH, coverReach } from '../quality.js';
 import { bladeTuft, flowerClump, lowPolyProps } from './lowpoly.js';
 
 const CELL = 12;
@@ -349,16 +350,15 @@ function rootMaterial(bark, range) {
 
 // How plants come into view. A single range for a whole layer made them sprout in a
 // visible wave a few metres ahead ("the pop in of the plants is disappointing"). Instead
-// every plant has a rank 0..1 and its own range between RANK_NEAR and 1 of the layer's:
+// every plant has a rank 0..1 and its own range between RANK_NEAR (quality.js, with every reach) and 1 of the layer's:
 // far away only a few stand, small on screen, and the ground fills in as you approach.
 // The CPU drops the plants a cell cannot show yet (GroundCover.update), so the long range
 // costs little.
-const RANK_NEAR = 0.5;
 /** [start, end] of a ranked plant's (rank 0..1) or, with rank < 0, a solid's shrink band (m) for a layer's range R: owShrink's smoothstep (tools/fademeter.cjs). */
 export function coverFadeBand(R, rank) {
-  if (rank < 0) return [R * 0.72, R * 0.98];
+  if (rank < 0) return GROW.solid.map((k) => R * k);
   const r = R * (RANK_NEAR + (1 - RANK_NEAR) * rank);
-  return [r * 0.8, r * 0.98];
+  return GROW.plant.map((k) => r * k);
 }
 export const SHRINK_PARS = /* glsl */ `
 uniform float uRange;
@@ -368,10 +368,10 @@ attribute float aRank;
 // 1 near the camera, 0 at the edge of this instance's draw range
 float owShrink(vec3 origin) {
 #ifdef OW_RANKED
-  float r = uRange * mix(${RANK_NEAR.toFixed(2)}, 1.0, aRank);
-  return 1.0 - smoothstep(r * 0.8, r * 0.98, distance(origin.xz, cameraPosition.xz));
+  float r = uRange * mix(${RANK_NEAR.toFixed(3)}, 1.0, aRank);
+  return 1.0 - smoothstep(r * ${GROW.plant[0].toFixed(3)}, r * ${GROW.plant[1].toFixed(3)}, distance(origin.xz, cameraPosition.xz));
 #else
-  return 1.0 - smoothstep(uRange * 0.72, uRange * 0.98, distance(origin.xz, cameraPosition.xz));
+  return 1.0 - smoothstep(uRange * ${GROW.solid[0].toFixed(3)}, uRange * ${GROW.solid[1].toFixed(3)}, distance(origin.xz, cameraPosition.xz));
 #endif
 }
 `;
@@ -459,7 +459,7 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vOwH;${LOOK2 ? '\nvarying float vOwU;\nvarying float vOwFade;\nvarying vec2 vOwSite;' : ''}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>${LOOK2 ? CARD_FOOT + (tiles ? CARD_LEAF : CARD_FADE) : ''}\n  diffuseColor.rgb *= ${LOOK2 ? `mix(mix(${CARD2.root[tiles ? 1 : 0].toFixed(2)}, 0.95, vOwFade), 1.0, smoothstep(0.0, ${CARD2.full.toFixed(2)}, vOwH))` : 'mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH))'};${tiles && CLEAR_LIGHT ? PETAL_KNEE : ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${tiles && PETAL_GROW ? `\n  { ${mipAlpha(PETAL_GROW.toFixed(3), CARD_ANISO)} }` : ''}${LOOK2 ? CARD_FOOT + (tiles ? CARD_LEAF : CARD_FADE) : ''}\n  diffuseColor.rgb *= ${LOOK2 ? `mix(mix(${CARD2.root[tiles ? 1 : 0].toFixed(2)}, 0.95, vOwFade), 1.0, smoothstep(0.0, ${CARD2.full.toFixed(2)}, vOwH))` : 'mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH))'};${tiles && CLEAR_LIGHT ? PETAL_KNEE : ''}`)
       .replace('#include <color_fragment>', vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
     patchLeafLighting(shader);
   };
@@ -474,16 +474,23 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
 export const PLANT_CUT = 0.45;
 const CUT_GROW = { fern_02: 0, grass_medium_01: 0.035 };
 const PLANT_ANISO = 4; // (loadProps: the mip an anisotropic read lands in is finer by up to this)
-const CUT_GLSL = /* glsl */ `
-  { vec2 owA = dFdx(vMapUv) * vec2(textureSize(map, 0));
+// (`grow`, `aniso`: GLSL text and a number; the mip as the sampler picks it)
+const mipAlpha = (grow, aniso) => `vec2 owA = dFdx(vMapUv) * vec2(textureSize(map, 0));
     vec2 owB = dFdy(vMapUv) * vec2(textureSize(map, 0));
     float owP = dot(owA, owA), owQ = dot(owB, owB);
-    float owMip = 0.5 * log2(max(max(min(owP, owQ), max(owP, owQ) / ${(PLANT_ANISO * PLANT_ANISO).toFixed(1)}), 1.0));
-    diffuseColor.a *= 1.0 + uCutGrow * owMip * owMip;
+    float owMip = 0.5 * log2(max(max(min(owP, owQ), max(owP, owQ) / ${(aniso * aniso).toFixed(1)}), 1.0));
+    diffuseColor.a *= 1.0 + ${grow} * owMip * owMip;`;
+const CUT_GLSL = /* glsl */ `
+  { ${mipAlpha('uCutGrow', PLANT_ANISO)}
     #ifdef ALPHA_TO_COVERAGE
       diffuseColor.a += 0.5 * fwidth(diffuseColor.a); // (three's own ramp starts at the cut: half a pixel out, so a frond keeps its width)
     #endif
   }`;
+// The flower cards likewise. Under their cut the petals averaged away in the small mips: by mip 4 (22 m on a 390-line screen, 33 m on the
+// phone's) nearly half of the 20 flowers had no pixel left, by mip 5 70%, so whatever their reach they appeared, coloured, from
+// nothing as near as that. Fitted to the atlas: at 0.05 none is gone by mip 4 and the area holds within a quarter to mip 6.
+export const PETAL_GROW = COVER_REACH.petal;
+export const CARD_ANISO = 2;
 
 /** LOOK2: a rock, log or stump in a burn (aSite.y): no moss left, soot up its sides, ash lying on what faces up. Of its photo's own light: [scorched, sooty], ash (linear). */
 export const BURNT = { stone: [[1.25, 1.18, 1.1], [0.42, 0.405, 0.39]], ash: [0.19, 0.183, 0.174], lie: 0.7 };
@@ -578,22 +585,25 @@ function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${solid ? '' : WIND_PARS + PUSH_GLSL}${tinted ? '\nattribute float aTint;' : ''}`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${solid ? '' : WIND_PARS + PUSH_GLSL}${tinted ? '\nattribute float aTint;' : ''}${LOOK2 ? SITE_VERTEX : ''}`)
       .replace('#include <color_vertex>', tinted ? '#include <color_vertex>\n  vColor.rgb = mix(color.rgb, vColor.rgb * 1.15, aTint); // only the petals take the instance colour' : '#include <color_vertex>')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
   {
     vec3 o = instanceMatrix[3].xyz;
-    transformed *= owShrink(o);
+    transformed *= owShrink(o);${LOOK2 ? '\n    vOwSite = aSite;' : ''}
     ${solid ? '' : `float owUp = ${up};\n    transformed.xz += owGroundWind(o, owUp * owUp * ${sway.toFixed(2)});\n    transformed += owPushLocal(transformed, owUp);`}
   }
 `,
       );
+    // (LOOK2: a lupine in the open takes no canopy dapple past the real shadows, as the cards beside it do not: it went from dim violet
+    // to bright pink as it came within 45 to 34 m)
+    if (LOOK2) shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOwSite;').replace('#include <color_fragment>', '#include <color_fragment>\n  owNoCanopy = vOwSite.x;');
     if (!solid) patchLeafLighting(shader);
   };
   if (!solid) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' };
-  mat.customProgramCacheKey = () => `ow-toon-cover-${kind}-${sway}${tinted ? '-t' : ''}`;
+  mat.customProgramCacheKey = () => `ow-toon-cover-${kind}-${sway}${tinted ? '-t' : ''}${LOOK2 ? '-look2' : ''}`;
   return mat;
 }
 
@@ -798,9 +808,10 @@ export async function loadProps(base, loader) {
 // multiple of the preset's cover range, capped in metres) and how many instances to allow.
 // A full buffer drops whole cells, which shows as plants popping: keep the busiest
 // layer under about 85% (tools: the `fill` figures in the culling check, see playtest).
+// (the plants' reaches are quality.js COVER_FAR)
 const PROP_KINDS = {
-  fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.8, 56], cap: 1600, plant: true },
-  grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.5, 34], cap: 1500, plant: true },
+  fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], cap: 1600, plant: true },
+  grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], cap: 1500, plant: true },
   rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 1000, shadow: true }, // (420 until a boulder garden's flanks; since "twice as long" 113 to 156 boulders a garden in z 0 to 31200, 233 at most, about 40 a mesh, slowplan.js: the cap was left at 1000)
   stump: { meshes: ['stump_a', 'stump_b'], reach: [1.5, 110], cap: 80, shadow: true },
   log: { meshes: ['log_a'], reach: [1.5, 110], cap: 160, shadow: true },
@@ -819,11 +830,12 @@ const SHORE_DEEP = 0.24; // m of water: over physics.js WADE_DEPTH (0.22), where
 const _wl = { level: 0 };
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
-// The mushroom trip's field (tripplan.js, mushrooms.js): how far its mushrooms are drawn (a multiple of the cover range,
-// capped in metres), how many of each kind a frame may hold (the busiest layer filled 210 of 900 at High; 3 kinds of
+const FLOWER_CAP = 12000; // flower cards a frame at full density (a mushroom field wants 6865 at High, 10691 at Ultra's 1.3)
+const LUPINE_CAP = 256; // clumps (61 at most seen)
+// The mushroom trip's field (tripplan.js, mushrooms.js): how far its mushrooms are drawn is quality.js COVER_FAR;
+// here how many of each kind a frame may hold (the busiest layer filled 210 of 900 at High; 3 kinds of
 // 72 triangles, 36 in paper: at most 3 x MUSH_LAYER_CAP x 72, about 190k triangles; about 43k measured at the thickest), and the share of the grass, flowers and
 // ferns the mushrooms take the place of where the field is whole.
-const MUSH_REACH = [0.55, 48];
 const MUSH_LAYER_CAP = 3000; // (2200 until the owner's "More mushrooms throughout": tripplan.js MUSH_CELL 250 to 330; measured in mushroom-trip.md)
 const MUSH_HIGH_REACH = 35.2; // m: High's reach (0.55 x 64), which MUSH_LAYER_CAP was measured at
 const MUSH_REPLACE = 1; // (the owner: "When I said Mushroom fild I meant ALL Mushrooms": where the field is whole, no grass, meadow flowers or ferns;
@@ -905,7 +917,7 @@ export class GroundCover {
     this.twins = null; // the trip's paper twin layers: { layers, mats, geos, shown } (buildTripTwins)
 
     const d = quality.coverDensity;
-    const range = { value: quality.coverRange };
+    const range = { value: coverReach(quality, 'grass') };
     this._addMushrooms(quality);
     if (PAPER_STYLE) {
       // the low-poly style (lowpoly.js): tufts of paper blades, clumps of folded flowers, plain roots; no photos
@@ -928,9 +940,10 @@ export class GroundCover {
     // meadow plants arrive (addMeadowCards; meadowcards.js), then a baked plant per instance
     this.tiles = { value: Array.from({ length: MAX_TILES }, () => new THREE.Vector4(0, 0, 1, 1)) };
     this.meadow = null; // { kinds, tiles } once the Valley cards are in
+    const petals = { value: coverReach(quality, 'flowers') }; // (further than the grass: they have a colour, quality.js COVER_FAR)
     // (5600 a frame at full density: 5000 until a mushroom field's flowers, tripFlowers, filled 90% of it at Ultra)
     if (KIT === 'pixar') this._addLayer('flowers', new Layer(toonFlowerGeometry(), toonCoverMaterial('card', range, 0.35, true), Math.round(5600 * d)), range.value);
-    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5600 * d), { tiles: true, site: true }), range.value);
+    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range: petals, tiles: this.tiles }), Math.round(FLOWER_CAP * d), { tiles: true, site: true }), petals.value);
     const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
     this._addLayer('roots0', new Layer(LOOK2 && textures.bark?.map ? rootGeometry2() : rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
   }
@@ -943,7 +956,7 @@ export class GroundCover {
   _addMushrooms(quality) {
     this.tripGrow = quality.tripScale > 0 ? quality.tripScale : TRIP_GROW;
     const look = PAPER_STYLE ? 'paper' : ART ? 'vivid' : 'default';
-    const range = { value: Math.min(MUSH_REACH[1], quality.coverRange * MUSH_REACH[0]) };
+    const range = { value: coverReach(quality, 'mush') };
     this.mushRange = range; // (and the trip's paper twins: buildTripTwins)
     const mat = mushroomMaterial(range, SHRINK_PARS, { flat: !!PAPER_STYLE });
     // (a denser or longer-reaching preset holds more: Ultra's 1.3 x and 44 m filled 3 x 3000 of 3000 at High's cap)
@@ -987,8 +1000,8 @@ export class GroundCover {
     geo.setAttribute('normal', new THREE.BufferAttribute(b64(m.normal, Int8Array), 3, true));
     geo.setAttribute('color', new THREE.BufferAttribute(b64(m.color, Uint8Array), 3, true));
     geo.setIndex(new THREE.BufferAttribute(b64(m.index, Uint16Array), 1));
-    const range = { value: Math.min(28, this.q.coverRange * 0.43) };
-    this._addLayer('lupine', new Layer(geo, toonCoverMaterial('plant', range, 0.39), 128), range.value);
+    const range = { value: coverReach(this.q, 'lupine') };
+    this._addLayer('lupine', new Layer(geo, toonCoverMaterial('plant', range, 0.39), LUPINE_CAP, { site: true }), range.value);
     this.lupines = true;
     this.cells.clear(); // (as the props and the meadow cards do: cells built before have none)
     this.lastX = NaN;
@@ -998,7 +1011,7 @@ export class GroundCover {
   addProps({ meshes, materials }) {
     const built = new Map();
     for (const [kind, spec] of Object.entries(PROP_KINDS)) {
-      const reach = Math.min(spec.reach[1], this.q.coverRange * spec.reach[0]);
+      const reach = spec.plant ? coverReach(this.q, kind) : Math.min(spec.reach[1], this.q.coverRange * spec.reach[0]);
       const range = { value: reach };
       spec.meshes.forEach((name, i) => {
         const m = meshes[name];
@@ -1037,7 +1050,7 @@ export class GroundCover {
   addMeadowCards(texture, manifest) {
     const kinds = meadowKinds(manifest);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 2;
+    texture.anisotropy = CARD_ANISO;
     const layer = this.layers.find((l) => l.key === 'flowers').layer;
     const old = layer.mesh.material.map;
     layer.mesh.material.map = texture;

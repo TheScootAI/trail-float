@@ -133,6 +133,81 @@ everything, forest 1, the same with `?popfar=0` (the set changes are not what mo
 Not verified: how any of it feels on a phone (no GPU here: frame rate, nausea and smoothness cannot be judged; the
 numbers are pixels changed per metre in still frames, an upper bound, and SwiftShader triangle counts).
 
+## Coloured things first (2026-12-23)
+
+The owner: "I still feel like we could have way less grass objects and then not have any of them pop in.  Still seeing flowers and
+bushes pop in.  Thoughts?"; offered fewer plants plus longer distances: "Or we could try to change the pop in distance first and
+then i can do a play test". Then, told the lupines are the purple flowers: "Ah yes, if those were further out then it would help
+tremendously.  Since they have color they are really noticible when they appear"; and as a rule: "Anything that has color that pops
+pulls your eyes to them when they appear".
+
+**Distances only**: no density, `grassKeep` or placement changed (the cells' plants, trees and colliders hash the same with
+`?drawin=0` and without). One table, `COVER_FAR` in `quality.js`, read by the GLSL, the TSL (`src/gpu/foliage.js`) and the CPU cull;
+`?drawin=0` is `COVER_WAS` / `FAR_WAS`, where things came into view until now, and `?drawin=lupine:1,near:0.8` tries other numbers.
+
+A plant's own range runs from `near` (0.5, now 0.85) of its layer's reach to all of it, by its rank, and it grows over the last fifth of
+that. So the nearest it can start is 0.8 x `near` x reach. Cost goes as reach squared x (near^2 + near + 1) / 3: raising `near` is the
+cheaper way out, and what reach is spent goes to what has a colour (a flower card is 4 triangles, a lupine 532, a grass clump about 300, a fern 600 to 1,100).
+
+| High, metres from the camera | drawn to | the nearest is whole / gone at |
+| --- | --- | --- |
+| flower cards (every flower but the lupines; a burn's hope flowers, a mushroom field's too) | 64 -> 96 | 26 / 31 -> 65 / 80 |
+| lupines | 28 -> 83 | 11 / 13 -> 57 / 69 |
+| the trip's mushrooms | 35 -> 45 | 14 / 17 -> 30 / 37 |
+| grass cards | 64 (unchanged) | 26 / 31 -> 44 / 53 |
+| ferns | 51 (unchanged) | 20 / 25 -> 35 / 43 |
+| grass clumps | 32 -> 40 | 13 / 16 -> 27 / 33 |
+| bushes, saplings: mid LOD into billboard | | 44 to 54 -> 62 to 72 |
+| bushes, saplings: full mesh into mid LOD | | 12 to 18 -> 18 to 24 |
+| the brush run's bush: into billboard | | 44 to 54 -> 62 to 72 |
+| the brush run's bush: full mesh into mid LOD | | 12 to 18 (unchanged) |
+
+Medium, Low and Ultra take the same shares of their own `coverRange`, `lod0` and `lod1` (the flowers' 65 m is 53, 41 and 75).
+
+**Two more things made a colour appear, whatever the reach** (found by drawing one plant from 90 m to 10):
+- **Flower cards lost their petals in the small mips.** Under the alpha cut, by mip 4 (about 22 m on a 390-line screen, 33 m at the phone's
+  pixel ratio) 45% of the flower kinds had no more than a quarter of their petals left, by mip 5 70%: they came out of nothing there. `PETAL_GROW`
+  0.05 raises the cut-out's alpha with the mip, as the ferns' and clumps' does: none at mip 4, 25% at mip 5, and the mean area holds.
+- **Lupines took the canopy dapple.** Past the real shadows (34 to 46 m) whatever is not told it stands in the open is shaded as if under
+  trees, so a lupine in a meadow went from dim violet to bright pink over that stretch, which its old 28 m reach hid. It has `aSite` now, as
+  the cards beside it: ten of them in the z 496 meadow, on screen (red green blue, 0 to 255): 131 133 135 at 50 m and 174 167 152 at 34 without it, 168 164 155 and
+  174 167 152 with it.
+The cards' own blend toward the ground's colour (`CARD2.fade`, 9 to 36 m) is a slow one and takes only the leaves, not the petals, in both renderers.
+
+**Cost** (`tools/gpucost.cjs`, High, 844 x 390, day; the same on the new renderer and the classic, and at sunset; colour-pass triangles, `?drawin=0` -> now):
+
+| view | triangles | with the shadow pass | draw calls |
+| --- | --- | --- | --- |
+| forest z 120 | 1.190M -> 1.305M (+10%) | +7% | 189 -> 189 |
+| meadow z 496 | 0.662M -> 0.775M (+17%) | +13% | 154 -> 154 |
+| mountain z 1040 | 0.610M -> 0.697M (+14%) | +11% | 155 -> 157 |
+| stream z 1558 | 0.743M -> 0.836M (+13%) | +9% | 159 -> 165 |
+| brush run z 6450 | 1.360M -> 1.545M (+14%) | +10% | 174 -> 178 |
+| a mushroom field (`?trip=1`) | 0.779M -> 1.060M (+36%; still under a plain forest) | +26% | 176 -> 178 |
+
+Fragments drawn hardly change (cards 0.33 -> 0.35 of the screen in the meadow). **Traded**: grass clumps stop at 40 m (at 48 about another
++10% in a meadow, by the formula) and ferns only had `near` raised, so the flowers could go to 96 and 83 m. The brush run's own bush keeps its full
+mesh where it was: at 0.9 of `lod0` it would be about +25% there instead of +14%.
+
+**Fades** (`tools/fademeter.cjs`, day, changed pixels per metre ridden, z 380 / 660 / 1400, before the two colour fixes): lupines 24 -> 2, flowers
+5 -> 2, grass 39 -> 25, clumps 36 -> 16, ferns 6 -> 14; bushes into billboards 338 -> 268, bushes' full mesh 666 -> 778 (further out, but more of
+them in view there, as "After" above found), trees' full mesh 306 -> 0 (the 14 m broadleaves), trees into billboards 1045 -> 1193. The trees' and bushes'
+handovers are the largest left: a conifer sapling's billboard is denser and darker than its mesh, and shows it at 62 to 72 m now.
+
+**Instance buffers** (what each layer asks for, at eight headings a second along the ride, against its cap): flowers 1,269 of 12,000 in the
+meadows, 6,865 (57%) in a mushroom field, 10,691 of 15,600 (69%) there on Ultra (the cap was 5,600 x density); lupines 61 of 256 (it was 128);
+mushrooms 69% (57% on Ultra); grass clumps 51% (64% on Ultra); grass 27%, ferns 28%. The brush bush's full mesh wants 137 on High and 113 on
+Medium, where the cap was 120: `cap0` is now 100 / 150 / 200 / 240 (it was 80 / 120 / 160 / 240); its mid LOD 65% at most. `tools/cullcheck.cjs`:
+nothing on screen missing in the meadow and in the brush run.
+
+**Other coloured things and where they appear** (not changed): a find (the glowing rail or bumper and its beam) at once, 160 m off along z;
+animals at once at 135 m; people and riders at once, 75 m off at least; signs 170 m, orange skill pegs 230 m, landmarks and
+destinations 330 m and more; the mushroom field's glowing spores fade in from 26 to 16 m (the nearest). A bush in the open can still go from
+dapple to sun as it comes within 46 to 34 m: one of about forty measured did (its brightness 98 -> 173 of 255), a golden one seen the most
+striking; nearly all the others drift. The fix is the lupines' (tell it that it stands in the open), but it takes a number per tree in both levels and the billboards.
+
+Not verified: a real GPU or phone, and how it feels in motion.
+
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?"; then "There are a lot of pushes that I can see drawing in and it makes me a bit nautious. they need to come in further out" (it made the owner a bit nauseous: `quality.js` `FAR`, small plants fade in further out).
@@ -213,3 +288,7 @@ From "Pop-in":
 ```text
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `forest.js`, `trees.js`, `env.js` `shadowPlan`; `tests/shadowcast.test.mjs`.
 ```
+
+## Moved from CLAUDE.md (2026-12-23, verbatim)
+
+(the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `forest.js`, `trees.js`, `env.js` `shadowPlan`; `shadowcast.test`.

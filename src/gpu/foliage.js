@@ -9,6 +9,7 @@ import {
 import { live, rgb, owHash } from './atmosphere.js';
 import { shared } from '../world/env.js';
 import { TIME } from '../timeofday.js';
+import { RANK_NEAR, GROW } from '../quality.js';
 
 const time = live(shared.uTime);
 const wind = live(shared.uWind); // dir.x, dir.z, strength, speed
@@ -48,11 +49,11 @@ const turn = (n) => {
 
 /**
  * 1 near the camera, 0 at the edge of this instance's draw range (groundcover.js owShrink): multiply the vertex by it.
- * `ranked`: a plant, whose aRank gives it a range of its own (RANK_NEAR).
+ * `ranked`: a plant, whose aRank gives it a range of its own (quality.js RANK_NEAR).
  */
 export function owShrink(range, ranked) {
-  const r = ranked ? range.mul(attribute('aRank', 'float').mul(0.5).add(0.5)) : range;
-  const [a, b] = ranked ? [0.8, 0.98] : [0.72, 0.98];
+  const r = ranked ? range.mul(attribute('aRank', 'float').mul(1 - RANK_NEAR).add(RANK_NEAR)) : range;
+  const [a, b] = ranked ? GROW.plant : GROW.solid;
   return origin.xz.distance(cameraPosition.xz).smoothstep(r.mul(a), r.mul(b)).oneMinus();
 }
 

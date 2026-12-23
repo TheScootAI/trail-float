@@ -298,8 +298,9 @@ Details: `pileups.md`.
 Details: `wildlife.md`.
 
 ### Pop-in
-(the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `forest.js`, `trees.js`, `env.js` `shadowPlan`; `shadowcast.test`.
+(the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `env.js` `shadowPlan`; `shadowcast.test`.
 Then (dictated): "There are a lot of pushes that I can see drawing in and it makes me a bit nautious. they need to come in further out": `quality.js` `FAR`; `popfar.test`.
+Then "Anything that has color that pops pulls your eyes to them when they appear": `COVER_FAR`.
 Details: `pop-in.md`.
 
 ### Title screen steps
@@ -354,7 +355,7 @@ Then (quote in `docs/features/decisions.md`): a narrow beam aimed far out.
 Details: `headlight.md`.
 
 ### Clear Light
-(the owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare what you did to what codex did"; then "combine mine with Codex's lupines and horizon".) Original only: warmer sun, warm tread, Codex's lupines and baked horizon. `env.js`, `groundcover.js`, `styles.js` `CLEAR_LIGHT`; `tests/clearlight.test.mjs`.
+(the owner: "I wanted you to learn from what codex did and then apply it to the default art style so we can compare what you did to what codex did"; then "combine mine with Codex's lupines and horizon".) `env.js`, `groundcover.js`, `styles.js` `CLEAR_LIGHT`; `tests/clearlight.test.mjs`.
 Details, what must not break: `clear-light.md`. Water (`?look=0`: before; `watermirror.test`): `water.md`.
 
 ### Step off at a stop, quick stop

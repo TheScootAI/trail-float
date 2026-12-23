@@ -17,6 +17,7 @@ if (!BACKENDS.includes(BACKEND)) throw new Error(`${BACKEND}: one of ${BACKENDS.
   await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
   const r = await page.evaluate(async () => {
     const t = window.__tf, f = t.forest, cam = t.chase.camera;
+    const near = (await import('/src/quality.js')).RANK_NEAR ?? 0.5; // (a build from before it was exported)
     const snapshot = () => ({ lod: f.protos.map((p) => [p.meshes[0].n, p.meshes[1].n, p.shadow.n]), imp: f.stats.imp, cover: t.cover.layers.map((l) => [l.layer.nVisible, l.layer.n]) });
     // exact set of instance positions currently in view, from the buffers
     const keys = () => {
@@ -49,7 +50,7 @@ if (!BACKENDS.includes(BACKEND)) throw new Error(`${BACKEND}: one of ${BACKENDS.
         for (const p of f.protos) for (const lm of p.meshes) { const a = lm.bark.instanceMatrix.array; for (let i = 0; i < lm.n; i++) { const x = a[i * 16 + 12], y = a[i * 16 + 13], z = a[i * 16 + 14]; if (k > 0 && Math.hypot(x - cam.position.x, z - cam.position.z) < p.lod1 && inside(x, y + 2, z) && !have.has('t' + x.toFixed(1) + ',' + z.toFixed(1))) { miss++; trees++; } } }
         for (const l of t.cover.layers) { const a = l.layer.mesh.instanceMatrix.array, rk = l.layer.rank && l.layer.rank.array; for (let i = 0; i < l.layer.nVisible; i++) { const x = a[i * 16 + 12], y = a[i * 16 + 13], z = a[i * 16 + 14];
           const d = Math.hypot(x - cam.position.x, z - cam.position.z);
-          const range = rk ? l.reach * (0.5 + 0.5 * rk[i]) : l.reach;
+          const range = rk ? l.reach * (near + (1 - near) * rk[i]) : l.reach;
           if (k > 0 && d < range * 0.98 && inside(x, y + 0.2, z) && !have.has(l.key + x.toFixed(2) + ',' + z.toFixed(2))) { miss++; byLayer[l.key] = (byLayer[l.key] || 0) + 1; detail.push([l.key, +d.toFixed(1), +range.toFixed(1), k]); } } }
         missing += miss; worst = Math.max(worst, miss); if (miss) log.push([k, miss, +t.sim.v.toFixed(1), +(t.chase.orbit||0).toFixed(2), +cam.position.distanceTo(t.cover.cullPos).toFixed(2)]);
       }
