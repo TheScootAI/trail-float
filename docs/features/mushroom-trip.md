@@ -133,7 +133,7 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 
   hash of where (as the burn's), so nothing else moves: where the field is whole there is nothing but mushrooms
   (the owner's quote 5) and, since section 4a, the field's own bright flowers (`tripFlowers`) with them.
 - **Drawn**: one instanced layer per kind (`mush0..2`), ranked like the plants (they never appear in a wave),
-  shrinking at the edge of their range `MUSH_REACH` (0.55 of the cover range, at most 48 m), cap `MUSH_LAYER_CAP`
+  shrinking at the edge of their range (`mush` in quality.js `COVER_FAR`: 0.7 of the cover range, at most 60 m; until 2026-12-23 0.55 and 48 m), cap `MUSH_LAYER_CAP`
   3000 each (2200 before section 4a; times the cover density). No shadows. One material, `ow-mushroom` (Lambert,
   vertex colours; the cap takes the instance's hue, section 4a).
 - **The grove** (the gate to the exit band): the field whole and grown, over whatever the trail crosses there (kept out

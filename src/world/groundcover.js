@@ -990,7 +990,7 @@ export class GroundCover {
 
   /**
    * Clear Light's lupines (docs/features/clear-light.md; Codex's Forest Light clump, tools/lupine.py): two painted
-   * flower spikes on one instanced mesh, at most 128 clumps within 28 m (less on Low). The vertex-colour plant shader
+   * flower spikes on one instanced mesh, at most `LUPINE_CAP` clumps (their reach: quality.js COVER_FAR). The vertex-colour plant shader
    * gives them the wind, the board's wake and the distance fade. Optional: without the download there are none.
    */
   addLupines(m) {

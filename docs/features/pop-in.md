@@ -168,11 +168,13 @@ Medium, Low and Ultra take the same shares of their own `coverRange`, `lod0` and
 - **Flower cards lost their petals in the small mips.** Under the alpha cut, by mip 4 (about 22 m on a 390-line screen, 33 m at the phone's
   pixel ratio) 45% of the flower kinds had no more than a quarter of their petals left, by mip 5 70%: they came out of nothing there. `PETAL_GROW`
   0.05 raises the cut-out's alpha with the mip, as the ferns' and clumps' does: none at mip 4, 25% at mip 5, and the
-  mean area holds. So the finest few still thin out from about 44 m (66 m at the phone's pixel ratio), short of their 65 m.
+  mean area holds. So the finest few still thin out from about 44 m (66 m at the phone's pixel ratio), short of their 65 m. On screen,
+  eight flowers of the z 496 meadow, with `?drawin=petal:0` and as it is, the same in both renderers: 6 of 8 showed no petal at 50 m, now 1; 2 at 32 m, now 0 or 1.
 - **Lupines took the canopy dapple.** Past the real shadows (34 to 46 m) whatever is not told it stands in the open is shaded as if under
   trees, so a lupine in a meadow went from dim violet to bright pink over that stretch, which its old 28 m reach hid. It has `aSite` now, as
   the cards beside it: ten of them in the z 496 meadow, on screen (red green blue, 0 to 255): 131 133 135 at 50 m and 174 167 152 at 34 without it, 168 164 155 and
   174 167 152 with it.
+  (One in ten still read dark at 46 and 42 m in that run: a tree stood in front of it. With the trees hidden it is steady.)
 The cards' own blend toward the ground's colour (`CARD2.fade`, 9 to 36 m) is a slow one and takes only the leaves, not the petals, in both renderers.
 
 **Cost** (`tools/gpucost.cjs`, High, 844 x 390, day; the same on the new renderer and the classic, and at sunset; colour-pass triangles, `?drawin=0` -> now):
