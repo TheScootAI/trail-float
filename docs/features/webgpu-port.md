@@ -6,31 +6,44 @@ settled. Its CPU readout, its grass prototype and its headless flags still hold.
 **Scope**: Original with Clear Light on. The picture is to match today's WebGL build as closely as is practical. Gameplay,
 physics, world generation and their tests are not touched. GPU-driven culling (compute) comes after the look is ported.
 
-## Where it stands (2026-12-22)
+## Where it stands (2026-12-23)
 
-| piece | file in `src/gpu/` | state |
+**Nothing has been verified on a real GPU or phone.** Every check so far is headless Chromium drawing in software, which
+says nothing about speed or about a real device's driver.
+
+Every family in `src/gpu/` is ported. "Ported" means the code is in and merged, not that the picture has been signed off.
+
+| piece | file in `src/gpu/` | notes |
 | --- | --- | --- |
-| renderer, switch, fog, sun, sky fill, shadow fade into the canopy dapple | `index.js` `kit.js` `atmosphere.js` `lights.js` | ported |
-| shared foliage helpers: instances, wind, rider's push, shrink, LOD dither, leaf light | `foliage.js` | ported |
-| sky dome (day, sunset, Clear Light's ranges) | `sky.js` | ported |
-| ground, ruts strip, mushroom field's ground | `terrain.js` | ported |
-| trees: leaves, bark, their shadows | `trees.js` | ported |
-| grass and flower cards | `cover.js` | ported |
-| ferns, grass clumps, rocks, logs, stumps, roots, lupines | `cover.js` | stand-in: three's conversion of the classic material (no shrink, wind or push; normal maps read wrong) |
-| mushrooms | `trip.js` | stand-in, as above |
-| water, great lakes | `water.js` | stand-in: a flat sheet |
-| masts and turbines | `landmarks.js` | drawn in the ordinary haze |
-| riders | `rider.js` | drawn, without Clear Light's sky fill |
-| boards, structures, signs, finds, destinations, ambulance, workshop | none | three converts their classic materials; nothing to port, only to check |
-| far trees (impostors) | `impostors.js` | **hidden**: the forest ends where the mid level does |
-| animals, people on the trail | `herds.js` | **hidden** (their logic runs: they still speak and still cause what they cause) |
-| dust, motes, spores, warning lights | `particles.js` `trip.js` `landmarks.js` | **hidden** |
-| the trip's paper trees, twins and sky | `trip.js` | **never built** |
-| light shafts, sun fans, bloom, speed blur, grade | `post.js` | **bypassed**: the renderer tone maps to the screen |
+| renderer, switch, fog, sun, sky fill, shadow fade into the canopy dapple, headlight beam | `index.js` `kit.js` `atmosphere.js` `lights.js` | |
+| shared foliage helpers: instances, wind, rider's push, shrink, LOD dither and fades, leaf light | `foliage.js` | |
+| sky dome (day, sunset, the ranges and LOOK2's horizon) | `sky.js` | |
+| ground, ruts strip, mushroom field's ground | `terrain.js` | |
+| trees: leaves, bark, their shadows | `trees.js` | |
+| far trees: atlas bake and billboards | `impostors.js` | |
+| grass and flower cards, ferns, grass clumps, rocks, logs, stumps, roots, lupines | `cover.js` | |
+| water, great lakes, LOOK2's mirror and the wet band on ford slabs | `water.js` | |
+| animals, people on the trail | `herds.js` | posed by their bone textures |
+| masts and turbines (steel over the haze, warning lights) | `landmarks.js` | |
+| dust, motes, the sprite quads | `particles.js` | |
+| mushrooms, spores, the trip's paper trees, rocks, stumps, logs and sky | `trip.js` | |
+| riders' sky fill | `rider.js` | |
+| light shafts, sun fans, bloom, speed blur, grade, shed ladder | `post.js` | |
+| what `WebGLRenderer` did by itself: memory frees, kept shaders, warm-up, lost device | `../memwins.js` | below |
+| boards, structures, signs, finds, destinations, ambulance, Workshop | none | three converts their classic materials; nothing to port, only to check (the Workshop takes `kit.PMREMGenerator`) |
 
-**Other art styles** are locked for players ("soon"; `?style=` is refused too) and are not ported. Forced past the lock on
-this renderer: **Low-poly does not start** (`tripTerrain` has no photos to build from), **Pixar's ground is black** and its
-animals and people are missing, **Cartoon** runs with the plain stand-ins (no toon shading). Use `?backend=classic` for them.
+`standin.js`'s `hidden` is left only where nothing should draw: the sun fan meshes (post draws the fans) and the herds'
+classic depth material.
+
+**Other art styles** are locked for players ("soon"; `?style=` is refused too) and are not ported: `coverMaterial` (other
+than plants) and `paperCoverMaterial` (plants) still return null for them. Forced past the lock on this renderer, as seen on
+2026-12-22 and **not rechecked since** the later packages: Low-poly did not start (`tripTerrain` has no photos to build
+from), Pixar's ground was black and its animals and people were missing, Cartoon ran with plain materials (no toon
+shading). Use `?backend=classic` for them.
+
+**Left to do**: look at every character, the boards, the Workshop, the title, a wipe-out and the ambulance's fade
+(`alphaHash`) beside classic (no record that this was done); a whole-ride comparison; an owner build beside today's; the
+owner signing the picture off; then the cut-over (below); then GPU-driven culling in compute (grass first: `webgpu-proto.md`).
 
 ## Switches
 
@@ -42,7 +55,8 @@ animals and people are missing, **Cartoon** runs with the plain stand-ins (no to
 ## How it is built
 
 **Beside, not instead.** The GLSL builders stay where they are and are the reference; `original-shader.test` and
-`clearlight.test` still hash them, and main merges into this branch cleanly. Each builder begins with one line:
+`clearlight.test` still hash them, and main merges into this branch cleanly. A look change goes into both sides,
+with the same numbers (LOOK2, `?look=0`, is in both). Each builder begins with one line:
 
 ```js
 const ported = kit.on && kit.propMaterial({ col, nrm }, range, plant);
@@ -51,10 +65,10 @@ if (ported) return ported;
 
 `src/gpu/kit.js` is an empty object with `on: false` and no imports, so headless tests never load `three/webgpu`.
 `src/gpu/index.js` (only `main.js` imports it) makes the renderer, awaits `init()` and fills the kit from the family files.
-A kit function that returns null falls through to the classic material. **Every branch and every family file is in place**:
-a package edits its own file in `src/gpu/` and, as a rule, nothing in `src/world/`.
+A kit function that returns null falls through to the classic material. A change to the port goes in the family's file in
+`src/gpu/` and, as a rule, not in `src/world/`.
 
-When the last package is in and the owner has signed the picture off: delete the GLSL side, the kit's branches and the
+When the owner has signed the picture off: delete the GLSL side, the kit's branches and the
 `WebGLRenderer` path in one commit (the bundle carries both renderers until then), and rewrite the two hash tests.
 
 **Global pieces no material has to ask for**
@@ -66,11 +80,12 @@ When the last package is in and the owner has signed the picture off: delete the
   (found by `--linear`: leaves were 15 to 18% too dark in the shade).
 - Sky fill: `HemisphereLight` without r188's reflection of it (what `installShaderPatches` turned off).
 
-**Shared helpers**: `live(holder)` a game uniform (`shared.uTime`) as a node; `perMaterial(name, type)` a number that differs
-from material to material but not in the shader, read from `mesh.material.ow[name].value`; `ownMap()` the material's own
+**Shared helpers** (`atmosphere.js`, `foliage.js`): `live(holder)` a game uniform (`shared.uTime`) as a node;
+`perMaterial(name, type)` a number that differs from material to material but not in the shader, read from `mesh.material.ow[name].value`; `ownMap()` the material's own
 texture; `owNoise`, `owHash`, `owCanopyShade`, `owFog`, `sceneFog`; `place(mat, shape, shadowShape)`, `M`, `origin`,
-`owShrink`, `owGroundWind`, `owSway`, `owPushLocal`, `owKeep`, `owLeafLight`, `LeafMaterial`, `unpremultiply`.
-They are frozen while packages run: a package that needs a change says so in its report, it does not edit them.
+`owShrink`, `owGroundWind`, `owSway`, `owPushLocal`, `owKeep`, `owCover`, `intoSamples`, `fadeLevels`, `owLeafLight`,
+`LeafMaterial`, `unpremultiply`; `smoothBias` (`cover.js`); `quads`, `atPoint` (`particles.js`). Every family leans on
+them: a change there is checked across all the views.
 
 ## Rules for a TSL material here
 
@@ -91,11 +106,33 @@ They are frozen while packages run: a package that needs a change says so in its
 8. Materials of a family that share their nodes should share a `customProgramCacheKey` and take what differs by `perMaterial`:
    the shader is then built once. Without that each material is its own build (about the cost of a hitch when first seen).
 9. An arrow in `If(cond, () => x.assign(y))` returns a node and three warns: use braces.
-10. `texture.onUpdate` fires, `attribute.onUpload` never does (package "device").
+10. `texture.onUpdate` fires, `attribute.onUpload` never does by itself (`memwins.js` `callUploads` calls it).
 11. three leaves a thing out of the picture, and says nothing, while its pipeline is being built ahead (`compileAsync`, `drawUnseen`).
     `memwins.js` `neverSkip`: a frame of the game builds it there and then, as WebGLRenderer does (the mushroom field stood without its
     ground after Start at). A whole frame's warm-up (`warmPrograms(..., true)`) builds in line for the same reason.
 12. three's own source is the documentation: `node_modules/three/src/nodes`, `src/materials/nodes`, `src/renderers/common`.
+13. A render target's rows count from the top, on both backends, and so do its viewport and `uv` (`impostors.js`, `post.js`).
+14. The billboards' fade must stay the complement of the mesh's, or trees double or vanish at the hand-over: `owCover` with
+    `intoSamples` against `fadeLevels` (LOOK2), `1 - owHash` against `owKeep` (`?look=0`).
+15. A scan's packed normals: rebuild z, roughness from blue (`cover.js` `packedNormal`).
+16. A classic material can be patched in place by setting node properties on it (`emissiveNode`) before its first draw
+    (`rider.js`).
+17. WebGPU has 1 or 4 samples (Medium's 2 become 4) and cannot resolve depth: the sun fans read the first sample, so a change
+    of the sample count builds that shader again (`post.js` header).
+18. Instanced sprites take the classic size in pixels (`particles.js` `quads`, `atPoint`).
+
+**What the renderer needs done by hand** (`src/memwins.js`, installed by `index.js`; it changes three r188's private
+managers, whose shape `tests/memwins.test.mjs` holds): upload callbacks run; a disposed geometry takes its render objects
+along; shaders and pipelines stay once made; no thing is skipped while its pipeline is built. `drawUnseen` builds both
+passes' pipelines before a thing is seen: behind the title screen in idle steps (`?nowarm`: off), and for a mushroom trip.
+A lost device reloads the page and keeps the ride; lost twice in a minute, it comes back on WebGL 2; then it stops
+(`lostPlan`).
+
+**Before calling a change here done**: the piece is black, or near it, in the `--linear` difference (below) of the views that
+show it, those views look the same beside classic's picture by eye, day and sunset, on both backends, the console has no new
+line, a shot after `t.run(9, { speed: 8 })` is clean, and `node tools/testsum.mjs original-shader clearlight docs` passes,
+with the tests that name the files edited (`grep -l <file> tests/*`: several read the source). After merging `main` in,
+retake the standard views on both backends.
 
 ## Looking at it
 
@@ -106,7 +143,9 @@ flags the other tools use give a WebGPU device whose canvas never shows, so the 
 `t.run` only queues it: both tools wait for the queue before the picture, but a loop of many `t.run` is as slow as that.
 
 The other tools that launch a browser (`gpucost`, `popmeter`, `fademeter`, `cullcheck`, `cpuframe`, `swim`, `soundlevel`)
-need `backend=classic` in their URL for now, and some read `WebGLRenderer` internals (package "device").
+take a backend too, **classic unless told**; on the new renderer `gpucost` reports less (its header says what).
+`node tools/gpuride.cjs` counts what a long ride costs on any backend (webgpu unless told), with no frame time: pipelines
+built in the frame and by whom, shader builds, and what is alive (geometries, buffers, textures, heap) every 400 m.
 
 **The measure is `--linear`**: both renderers draw the scene into a half-float target, before any post, and the tool puts the
 same plain curve on both, without the HUD:
@@ -121,40 +160,29 @@ It takes the ride's scene, so `title` and `workshop` show the trail there: compa
 reference: the classic sky, water and impostors then reach the screen without tone mapping and the fog is mixed in after it,
 so the sky comes out dark blue and far hills nearly black. Do not edit `src/` while a set runs (Vite reloads the page).
 
-What it says today, bare ground alone (z 560, 1120, sunset 1040): mean difference 0.2 to 0.3 of 255 over 8 px blocks; what is
+Measured on 2026-12-22, before the later packages and the look passes (LOOK2), and not retaken. Bare ground alone
+(z 560, 1120, sunset 1040): mean difference 0.2 to 0.3 of 255 over 8 px blocks; what is
 left is grain in the ground photos. Sunlit ground under trees and leaves in the shade match to 0.2 on their mean; a weave shows
 there because the soft shadows' and the level-of-detail fades' dither falls on other pixels. The two port backends against each
 other: under 0.5 on the still views (more after a ride of several frames, where the dither moves).
 `?backend=classic` against `main`'s own build: 0.01 to 0.6.
 
-Built `app.js`: 1,680 kB (534 kB gzipped) on `main`, 2,344 kB (717 kB) here while it carries both renderers.
+Built `app.js` on the same day, same caveat: 1,680 kB (534 kB gzipped) on `main`, 2,344 kB (717 kB) here while it carries both
+renderers.
 
-Headless SwiftShader says nothing about speed, and nothing about a real device's driver.
+## Work packages (all merged, 2026-12-22)
 
-## Work packages
-
-Independent: each owns the files named and no two share one. `atmosphere.js`, `lights.js`, `foliage.js`, `index.js`, `kit.js`,
-`main.js` belong to the coordinator. For all: read this file and the GLSL reference named, keep its numbers and names, day and
-sunset, both backends. **Accepted when** the piece is black, or near it, in the `--linear` difference (above) of the named
-views, those views look the same beside classic's default picture by eye, the console has no new line, a shot after
-`t.run(9, { speed: 8 })` is clean, and `node tools/testsum.mjs original-shader clearlight docs`
-passes, with the tests that name the files you edited (`grep -l <file> tests/*`: several read the source).
-
-| package | owns | ports | look at |
-| --- | --- | --- | --- |
-| **impostors** (the biggest gap) | `impostors.js` | `forest.js` `_bakeImpostors`' leaf patch and `_makeImpostorMesh`'s `ShaderMaterial`. Set `impostors = true`: the bake then runs. `iPos`/`iData` are interleaved, tiles and sizes are arrays (`uniformArray`). Check the atlas first: viewport and scissor count from the top on WebGPU, `uv` of a target too. `1 - owHash` must stay the complement of `owKeep`. Lit by hand from `COLORS`: `fragmentNode` with `owFog`, or `outputNode`. May edit `forest.js` between those two functions if the atlas needs it | `forest`, `vista`, `sunset`; the band where mid level hands over (no doubled or missing trees) |
-| **cover** | `cover.js` (below `cardMaterial`) | `rootMaterial`, `propMaterial`, `toonCoverMaterial('plant')` (the lupines). Packed normals: rebuild z, roughness from blue. `aRank` only on plants. Rocks, logs and stumps cast: check their shadows | `meadow`, `ride`, `ford`, `burn` |
-| **water** | `water.js` | `makeWaterMaterial(false / true)`; `skyBand` is in `sky.js` | `ford`, `bridge`, `lake`, each at sunset too |
-| **trip** | `trip.js` | `mushroomMaterial`, `Spores`, then `makePaperMaterial`, `paperCoverMaterial`, `tripSkyMaterial`; `trip = true` last. The warm-up in `main.js` (`warmPrograms`) is WebGL's: say in the report what it needs (`compileAsync` exists) | `mushrooms`; `?tripgo` |
-| **herds** | `herds.js` | `skinned()` of `wildlife.js` and `traffic.js`: bones by `textureLoad`, 4 texels a bone, row `aSlot`; two bones a vertex; the clothes' palette; the unlit share as `emissiveNode`. Pose before the instance matrix: `place()`. The bone texture is rewritten each frame | an animal and a hiker close up and beyond 25 m, casting |
-| **sprites** | `particles.js`, `landmarks.js` | dust, motes, the landmarks' lights as instanced quads that keep the classic size in pixels; `farFog` (steel, wires) by `outputNode` with `fog = false` and `sceneFog()`. Dust rewrites its attributes each frame through the returned object's geometry. (Spores are "trip"'s; say how you made quads) | `tower`, `ride`, `sunset` |
-| **rider** | `rider.js` | `riderSkyLight(mat)`: patches a classic material in place; three honours node properties set on one (`emissiveNode`), before its first draw. Then look at every character, the boards, the Workshop (its own scene, `PMREM`), the title, a wipe-out, the ambulance's fade (`alphaHash`) beside classic and fix what differs | `title`, `workshop`, `ride` |
-| **post** | `post.js` | `src/post.js` whole: shafts, fans (`env.fanState`), bloom, speed blur, grade, vignette, dither, exposure, the shed ladder, MSAA scene target. Same constructor and methods, or `RenderPipeline` inside them. Until it lands, `main.js` renders straight to the screen; a `Post` class turns itself on. Do it after impostors: it changes every picture | all, day and sunset |
-| **device** | `src/memwins.js`, the tools above | what WebGL gave for free: `onUpload` frees (terrain tiles, trees), a lost device (today: one reload), first-seen hitches (pipelines are made in the frame: count them, propose a warm-up), `?backend=classic` in the other tools, and the tools' counters on `renderer.info`. Report changes needed in `index.js` / `main.js` | a 10 minute ride's memory |
-
-**Order**: impostors, cover, water, herds, sprites, rider, trip, device in parallel; then post; then a whole-ride comparison and
-an owner build beside today's; then the cut-over; then compute culling (grass first: `webgpu-proto.md`).
-**After each merge** the coordinator retakes the standard views on both backends.
+| package | file | commit |
+| --- | --- | --- |
+| impostors | `impostors.js` | `3ceb70a` |
+| cover | `cover.js` | `e34b4e2` |
+| water | `water.js` | `5794d30` |
+| herds | `herds.js` | `bbc1ef2` |
+| sprites | `particles.js`, `landmarks.js` | `0656108` |
+| rider | `rider.js` | `502bf0d` |
+| trip | `trip.js` (on since `4b066c4`) | `63fec97` |
+| post | `post.js` | `f304abb` |
+| device | `src/memwins.js`, the measuring tools | `5ac2bd0` `98352f3` |
 
 ## Inventory: everything that depends on the renderer
 
@@ -165,8 +193,10 @@ an owner build beside today's; then the cut-over; then compute culling (grass fi
 - `src/world/terrain.js`: ground, ruts variant, trip variant, paper ground. `src/world/trees.js`: leaf, bark, depth, paper.
 - `src/world/forest.js`: casters switched on in `onBeforeShadow`, impostor bake and material, a trip's second set.
 - `src/world/groundcover.js`: cards, props, roots, toon and paper cover. `src/world/mushrooms.js`: caps, spores.
-- `src/world/water.js` (also `greatlake.js`), `landmarks.js` (far fog, lights), `wildlife.js`, `traffic.js` (bone textures).
-- `src/rider/skin.js` (sky fill), `dust.js`, `board.js` (headlight: a `SpotLight`, needs nothing).
+- `src/world/water.js` (also `greatlake.js`), `watermirror.js` (reads the billboards' pictures back), `landmarks.js` (far fog, lights), `wildlife.js`, `traffic.js` (bone textures).
+- `src/rider/skin.js` (sky fill), `dust.js`, `board.js` (headlight: a `SpotLight`; its
+  beam's shape is `beamGLSL` there and `BeamLightNode` in `src/gpu/lights.js`).
 - `src/post.js` (four passes and their targets), `src/workshop.js` (PMREM twice, its own render), `src/memwins.js` (frees).
-- `tools/shot.cjs`, `shotset.cjs` (done); `gpucost`, `popmeter`, `fademeter`, `cullcheck`, `cpuframe`, `swim` (not).
-- Tests: `original-shader`, `clearlight` hash the GLSL.
+- `tools/`: `shot.cjs`, `shotset.cjs`, `gpuride.cjs`, `gpucost`, `popmeter`, `fademeter`, `cullcheck`, `cpuframe`, `swim`,
+  `soundlevel` all take a backend.
+- Tests: `original-shader`, `clearlight` hash the GLSL (rewritten at the cut-over); `memwins` holds three's private managers.
