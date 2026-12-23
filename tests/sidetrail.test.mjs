@@ -16,7 +16,7 @@ import {
 } from '../src/world/land.js';
 import {
   CLEAN, SIDE_GRADE_MAX, SIDE_RADIUS_MIN, SIDE_REACH, SIDE_TRAILS_DEFAULT, setSideTrails, sideDrops, sideObstacles, sideScene, sidePoint, sideSigns, sideTrailAt, sideTrailProblems, trailSideTrails,
-  EDGE_MAIN, EDGE_REACH, sideBoulders, sideBrushDepth, sideEdgeRocks, sideEdgeSolids, sideLogs, sideTreesIn,
+  EDGE_MAIN, EDGE_REACH, sideBoulders, sideBrushDepth, sideEdgeRocks, sideEdgeSolids, sideLogs, sideTreesIn, sideTrailsVersion,
 } from '../src/world/sidetrailplan.js';
 import { boulderCollide, boulderCollideAbove, rockDistance } from '../src/world/slowplan.js';
 import { deepestOverlap, deepestOverlapAbove } from '../src/util.js';
@@ -35,15 +35,51 @@ const trails = trailSideTrails(0, FAR);
  * 'tree'; its logs, kind 'rock', low enough for a body to pass over): headless there is no forest, so
  * the rides below are given them as main.js lists the game's. (The boulders are every board's own,
  * slowplan.js BOULDERS.) The game's solids were checked against this list in the browser.
+ * Laid once for each list of side trails, and looked up by z (`byZ`): there are 3800 of them, and asked one by one for
+ * every step of every ride they were most of this file's 14 minutes.
  */
-function edgeColliders(z0 = 0, z1 = FAR) {
-  const all = sideEdgeSolids(z0, z1);
+let _edges = null;
+function edgeColliders() {
+  if (_edges?.version === sideTrailsVersion()) return _edges.cols;
+  const all = sideEdgeSolids(0, FAR);
   const mk = (kind, list, top) => {
-    const solids = new Float32Array(list.flatMap((q) => [q.x, q.z, q.r]));
-    const tops = new Float32Array(list.map(top));
-    return { kind, collide: (x, z, r, out) => deepestOverlap(solids, x, z, r, out, null), collideAbove: (x, z, r, y, out) => deepestOverlapAbove(solids, tops, x, z, r, y, out, null) };
+    const near = byZ(list, (some) => ({ solids: new Float32Array(some.flatMap((q) => [q.x, q.z, q.r])), tops: new Float32Array(some.map(top)) }));
+    return {
+      kind,
+      collide: (x, z, r, out) => {
+        const q = near(z, r);
+        return q ? deepestOverlap(q.solids, x, z, r, out, null) : null;
+      },
+      collideAbove: (x, z, r, y, out) => {
+        const q = near(z, r);
+        return q ? deepestOverlapAbove(q.solids, q.tops, x, z, r, y, out, null) : null;
+      },
+    };
   };
-  return [mk('tree', all.filter((q) => q.kind === 'tree'), () => Infinity), mk('rock', all.filter((q) => q.kind === 'log'), (q) => groundHeight(q.log.x, q.log.z) + 1.75 * q.log.r)];
+  const cols = [mk('tree', all.filter((q) => q.kind === 'tree'), () => Infinity), mk('rock', all.filter((q) => q.kind === 'log'), (q) => groundHeight(q.log.x, q.log.z) + 1.75 * q.log.r)];
+  _edges = { version: sideTrailsVersion(), cols };
+  return cols;
+}
+/**
+ * `list` ({ z, r }) by world z: near(z, r) is `make` of every one a circle of radius r at z could touch, in the list's own
+ * order (so whatever takes the first of two equals takes the same one as from the whole list), or null with none.
+ */
+function byZ(list, make = (some) => some) {
+  const CELL = 2;
+  const REACH = 1.5; // (m: the widest circle asked for; physics.js NEAR_R is the board's near-miss ring)
+  const cells = new Map();
+  for (const q of list) {
+    // (+1 cm: the colliders hold them as Float32)
+    for (let k = Math.floor((q.z - q.r - REACH - 0.01) / CELL); k <= Math.floor((q.z + q.r + REACH + 0.01) / CELL); k++) {
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push(q);
+    }
+  }
+  for (const [k, some] of cells) cells.set(k, make(some));
+  return (z, r) => {
+    if (r > REACH) throw new Error(`asked ${r} m round, laid for ${REACH}`);
+    return cells.get(Math.floor(z / CELL)) || null;
+  };
 }
 
 /**
@@ -164,16 +200,21 @@ test('both ends join the main trail with no step, and the surface never steps al
     const xa = Math.min(t.x0, t.x1) - 20;
     const xb = Math.max(t.x0, t.x1) + 20;
     let row = null;
+    // (a step the base world has of its own, out where a destination's wide box reaches the main trail's features, is not this one's;
+    // and a destination's clearing, its knoll's steep face too, is tests/destinations.test.mjs's. The base world is asked only about
+    // a step bigger than the biggest so far: no other could change `grid`)
+    const own = (q) => !inScene(t, q.x, q.z) && q.h !== baseGroundHeight(q.x, q.z);
+    const step = (p1, p2) => {
+      const by = Math.abs(p1.h - p2.h);
+      if (by > grid && (own(p1) || own(p2))) grid = by;
+    };
     for (let z = t.a - 8; z <= t.b + 8; z += 0.2) {
       const cur = [];
       for (let x = xa, i = 0; x <= xb; x += 0.2, i++) {
-        const h = groundHeight(x, z);
-        const h0 = inScene(t, x, z) ? h : baseGroundHeight(x, z); // (and a destination's clearing, its knoll's steep face too, is tests/destinations.test.mjs's)
-        // (a step the base world has of its own, out where a destination's wide box reaches the main trail's features, is not this one's)
-        const own = (a, a0) => h !== h0 || a !== a0;
-        if (i > 0 && own(cur[i - 1][0], cur[i - 1][1])) grid = Math.max(grid, Math.abs(h - cur[i - 1][0]));
-        if (row && own(row[i][0], row[i][1])) grid = Math.max(grid, Math.abs(h - row[i][0]));
-        cur.push([h, h0]);
+        const q = { x, z, h: groundHeight(x, z) };
+        if (i > 0) step(q, cur[i - 1]);
+        if (row) step(q, row[i]);
+        cur.push(q);
       }
       row = cur;
     }
@@ -334,8 +375,8 @@ test('ledges: several, each a real fall within a board length and a half, none b
   }
 });
 
-test('ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall', () => {
-  for (const t of trails) {
+for (const t of trails) {
+  test(`ridden DOWN from the top fork to the bottom at a modest speed, on the tread all the way, without a fall (${t.trail.dest?.id ?? t.a})`, () => {
     const down = t.trail.down; // (-1: down from b to a, as trail 0; +1: a destination's, down from a to b)
     for (const mph of [6, 8, 10]) {
       const r = rideSide(t, down, mph);
@@ -347,8 +388,8 @@ test('ridden DOWN from the top fork to the bottom at a modest speed, on the trea
     // ... and it is technical: carrying speed it cannot be held (off the tread, or a fall)
     const fast = rideSide(t, down, 17);
     assert.ok(fast.sim.crashed || !fast.done || fast.off > t.half + 0.3, 'at 17 mph the line is lost');
-  }
-});
+  });
+}
 
 test('ridden UP: this one can be climbed with speed, and stalls at walking pace (the owner: fine if it is only ridable going down)', () => {
   const t = trails[0];
@@ -395,8 +436,9 @@ test('a fall on a side trail starts again on it, facing the way it was ridden', 
 });
 
 const EDGES = edgeColliders();
-test('a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again', () => {
-  for (const t of trails) {
+// (a test for each trail: thousands of short rides, which tools/testsum.mjs can then run side by side)
+for (const t of trails) {
+  test(`a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again (${t.trail.dest?.id ?? t.a})`, () => {
     for (let u = 4; u < t.length - 4; u += 1.3) {
       for (const dir of [-1, 1]) {
         const p = sidePoint(t.trail, u, {});
@@ -432,8 +474,8 @@ test('a fall anywhere on it starts again where a board can stand: off every ledg
         }
       }
     }
-  }
-});
+  });
+}
 
 test('only the endless trail has them: none on the Sidewinder course', () => {
   const src = `
@@ -535,10 +577,11 @@ function edgeThings(t) {
   ];
 }
 /** Is a board (BOARD_R 0.2) at (x, z) in anything solid lining a side trail (or, with `bush`, deep in its bushes)? */
-const SOLIDS = sideEdgeSolids(0, FAR);
-const blockedAt = (x, z, solids = SOLIDS, bush = true) => !!boulderCollide(x, z, 0.2, {}) || solids.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.2) || (bush && sideBrushDepth(x, z) > 0.4);
+const solidsNear = byZ(sideEdgeSolids(0, FAR));
+const solidAt = (x, z) => !!solidsNear(z, 0.2)?.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.2);
+const blockedAt = (x, z, solid = solidAt, bush = true) => !!boulderCollide(x, z, 0.2, {}) || solid(x, z) || (bush && sideBrushDepth(x, z) > 0.4);
 /** The share of places along trail t from which a board `off` m beyond the tread's edge meets something within 4 m of riding on. */
-function meetShare(t, off, solids, bush) {
+function meetShare(t, off, solid, bush) {
   const p = {};
   let n = 0;
   let hit = 0;
@@ -549,7 +592,7 @@ function meetShare(t, off, solids, bush) {
       for (let du = 0; du <= 4; du += 0.1) {
         sidePoint(t.trail, u + du, p);
         const d = side * (t.half + off);
-        if (blockedAt(p.x + Math.cos(p.yaw) * d, p.z - Math.sin(p.yaw) * d, solids, bush)) {
+        if (blockedAt(p.x + Math.cos(p.yaw) * d, p.z - Math.sin(p.yaw) * d, solid, bush)) {
           hit++;
           break;
         }
@@ -604,9 +647,9 @@ test('the edges: boulders, trees, bushes and logs line BOTH sides the whole way,
 
 test('the edges: leaving the tread by a metre meets something within 4 m in most places (and on the open trail, nowhere)', () => {
   for (const t of trails) {
-    const all = meetShare(t, 1, SOLIDS, true);
-    const solid = meetShare(t, 1, SOLIDS, false);
-    const none = bare((list) => meetShare(list[t.i], 1, [], true));
+    const all = meetShare(t, 1, solidAt, true);
+    const solid = meetShare(t, 1, solidAt, false);
+    const none = bare((list) => meetShare(list[t.i], 1, () => false, true));
     assert.ok(all >= 0.85, `${t.trail.dest?.id ?? t.a}: a metre off the tread, ${Math.round(100 * all)}% of places meet a boulder, trunk, log or the bushes within 4 m`);
     assert.ok(solid >= 0.75, `${t.trail.dest?.id ?? t.a}: ... ${Math.round(100 * solid)}% something solid`);
     assert.equal(none, 0, 'with nothing lining it, nothing there');
@@ -638,7 +681,7 @@ test('the edges keep off the tread, its clean line and the main trail: nothing n
         const z = p.z - Math.sin(p.yaw) * d;
         assert.equal(sideBrushDepth(x, z), 0);
         assert.equal(boulderCollide(x, z, 0.2, {}), null, `a boulder on the tread at ${u.toFixed(1)} m along`);
-        assert.ok(!SOLIDS.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.2), `a trunk or log on the tread at ${u.toFixed(1)} m along`);
+        assert.ok(!solidAt(x, z), `a trunk or log on the tread at ${u.toFixed(1)} m along`);
       }
     }
   }
