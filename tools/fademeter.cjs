@@ -7,10 +7,12 @@
 // 10/255) are that category's change per metre ridden, on the pop meter's scale. Printed with the
 // distances its fades span, the fog there, and how many pixels a metre is there.
 //
-//   node tools/fademeter.cjs [q=high] [time=day] [z=380,660] [seconds=4] [step=1] [speed=7] [shots] [backend=classic|fallback|webgpu]
+//   node tools/fademeter.cjs [q=high] [time=day] [z=380,660] [seconds=4] [step=1] [speed=7] [shots] [only=shadows] [shift=1] [backend=classic|fallback|webgpu]
 //
 // Needs the dev server (POPURL, default http://localhost:5173/). Samples every `step` seconds of
-// autopilot riding from each z and prints the mean over the samples.
+// autopilot riding from each z and prints the mean over the samples. `only`: the categories whose name has that in it (each
+// costs a frame a sample). `shift`: the metres moved at once (the count is for all of them: 2.2 is one of popmeter's steps, and
+// finds a slow change a single metre keeps under 10/255). "real shadows" (env.js SHADOW_FADE) is only there on the new renderer: backend=fallback.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -44,7 +46,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
     await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
     drawn = await page.evaluate('window.__tf.backend');
     await page.evaluate(`(${pageGrab.toString()})()`);
-    await page.evaluate(async () => {
+    await page.evaluate(async ([only, shift]) => {
       // (a build from before coverFadeBand: the bands as they were then, 0.8 / 0.72 to 0.98, RANK_NEAR 0.5)
       const gc = await import('/src/world/groundcover.js');
       const coverFadeBand = gc.coverFadeBand || ((R, rank) => (rank < 0 ? [R * 0.72, R * 0.98] : [R * (0.5 + 0.5 * rank) * 0.8, R * (0.5 + 0.5 * rank) * 0.98]));
@@ -63,7 +65,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
       // riding changes through that fade: px per m ridden (an upper bound: riding brings a thing at an angle
       // less than a metre nearer). A wider band changes each pixel less per metre; a farther one has smaller,
       // fogged things in it.
-      const SHIFT = 1;
+      const SHIFT = shift;
       const coverCats = new Map();
       for (const l of t.cover.layers) {
         const kind = l.key.replace(/\d+$/, '');
@@ -75,6 +77,22 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
         coverCats.get(kind).ranges.add(u.uRange);
       }
       const cats = [];
+      // the real shadows into the canopy dapple (gpu/lights.js; the classic renderer's two distances are written into its shaders)
+      // (the page's own copy of the module: Vite serves an edited one under another address)
+      const own = (f) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes(f)).pop();
+      const shade = t.backend === 'classic' || !own('/src/gpu/lights.js') ? null : (await import(own('/src/gpu/lights.js'))).fade;
+      // ... and where the shadow box ends (env.js SHADOW_EDGE): its middle moved on as far as the last metre ridden took it, turns and all
+      const box = shade && (await import(own('/src/world/env.js'))).shared.uShadeBox?.value;
+      const boxStep = box && box.clone().set(0, 0, 0);
+      let last = null;
+      if (shade) {
+        const move = (m) => {
+          shade.from.value += m;
+          shade.to.value += m;
+          if (box) box.addScaledVector(boxStep, -m);
+        };
+        cats.push({ name: 'real shadows', from: shade.from.value, to: shade.to.value, on: () => move(-SHIFT), off: () => move(SHIFT) });
+      }
       for (const [kind, c] of coverCats) {
         const R = c.reach;
         // the shrink band (groundcover.js coverFadeBand: owShrink's smoothstep, for the nearest and farthest rank)
@@ -132,13 +150,20 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
           },
         });
       }
+      if (only) cats.splice(0, cats.length, ...cats.filter((c) => c.name.includes(only)));
       window.__fade = {
         blind: imps.length ? '' : 'the far trees keep their sizes to themselves here (no uniforms.uSizes): LOD1>imp moves the near side of the fade only',
         cats: cats.map((c) => ({ name: c.name, from: +c.from.toFixed(1), to: +c.to.toFixed(1), fogFrom: +(100 * fog(c.from)).toFixed(1), fogTo: +(100 * fog(c.to)).toFixed(1), pxFrom: +pxPerM(c.from).toFixed(1), pxTo: +pxPerM(c.to).toFixed(1) })),
         step(dt, speed) {
-          t.run(dt, { speed, render: false });
+          if (box && !last) grab(), (last = { box: box.clone(), eye: t.camera.position.clone() });
+          t.run(dt - 0.02, { speed, render: false });
+          t.run(0.02, { speed }); // (presented: what is drawn, and where the shadow box is, follow the camera only then)
           if (!t.renderer.isWebGLRenderer) grab(); // (its first draw after a move is not yet the second: popmeter.cjs)
           const base = grab();
+          if (box) { // (moved when a frame is presented)
+            boxStep.copy(box).sub(last.box).divideScalar(Math.max(0.1, last.eye.distanceTo(t.camera.position)));
+            last = { box: box.clone(), eye: t.camera.position.clone() };
+          }
           const out = {};
           for (const c of cats) {
             c.on();
@@ -159,7 +184,7 @@ const BASE = process.env.POPURL || 'http://localhost:5173/';
       };
       t.run(1.5, { speed: 7, render: false });
       t.run(0.02, { speed: 7 });
-    });
+    }, [arg.only || '', +(arg.shift || 1)]);
     const meta = await page.evaluate(() => window.__fade.cats);
     for (const c of meta) info[c.name] = c;
     const blind = await page.evaluate(() => window.__fade.blind);

@@ -213,15 +213,103 @@ export function crowded(c, lists, k) {
  * runs down-sun from its foot, along the unit vector (dx, dz), for top / tanElev metres, and is
  * `width` wide either side (a crown). Shadow casters are picked with this, not by distance:
  * at a low sun a tree's shadow reaches from far up-sun of the camera (CLAUDE.md, "Pop-in").
+ * Only the stretch of it from `t0` to `t1` metres from the foot counts (ShadeView below).
  */
-export function castsInto(px, pz, reach, bx, bz, top, width, dx, dz, tanElev) {
-  const len = top > 0 ? top / tanElev : 0;
+export function castsInto(px, pz, reach, bx, bz, top, width, dx, dz, tanElev, t0 = 0, t1 = Infinity) {
+  const len = Math.min(top > 0 ? top / tanElev : 0, t1);
+  if (t0 > len) return false;
   let t = (px - bx) * dx + (pz - bz) * dz;
-  t = t < 0 ? 0 : t > len ? len : t;
+  t = t < t0 ? t0 : t > len ? len : t;
   const ex = px - bx - dx * t;
   const ez = pz - bz - dz * t;
   const r = reach + width;
   return ex * ex + ez * ez < r * r;
+}
+
+/**
+ * Where real shadows can be seen from a camera, for whoever picks shadow casters (forest.js, groundcover.js;
+ * docs/features/pop-in.md "Shade further ahead"): the ground within `plan.fade[1]` of it, inside the shadow map's box, and in view.
+ * A shadow that lands behind the rider is not seen, so its caster is left out, which is what pays for the reach ahead; and one
+ * shorter than SHORT_SHADE (a rock's, a bush's by day) is under a pixel tall past `plan.short` metres, so it goes there.
+ * `plan`: env.js shadowPlan (`plan.half` 0: the whole disc, as it was).
+ */
+const SHORT_SHADE = 3.6; // m on level ground
+export class ShadeView {
+  constructor(plan) {
+    this.plan = plan;
+    this.n = new Float64Array(4); // the view's two sides: outward normals (x, z each)
+  }
+
+  /** @param turn, move how far the camera may turn (rad) and travel (m) before the next look */
+  look(camera, turn, move) {
+    const { fade, half, lead, short } = this.plan;
+    const m = camera.matrixWorld.elements;
+    const p = camera.projectionMatrix.elements;
+    this.x = camera.position.x;
+    this.z = camera.position.z;
+    this.reach = fade[1] + move;
+    this.near = half ? Math.min(this.reach, short + move) : this.reach;
+    this.sides = this.side = false;
+    if (!half) return this;
+    const l = Math.hypot(m[8], m[10]);
+    if (l < 1e-3) return this; // (straight down: the whole disc)
+    const fx = -m[8] / l;
+    const fz = -m[10] / l;
+    // the box's two sides along the sun (its centre is `lead` ahead of the camera; env.js Environment.update)
+    this.side = true;
+    this.cx = this.x + fx * lead;
+    this.cz = this.z + fz * lead;
+    this.halfW = half + lead * turn + move;
+    // the view's sides over the ground: the widest of the picture's four corners, however the camera is pitched and rolled
+    let wide = 0;
+    for (let i = 0; i < 4; i++) {
+      const u = ((i & 1 ? 1 : -1) + p[8]) / p[0];
+      const v = ((i & 2 ? 1 : -1) + p[9]) / p[5];
+      const dx = m[0] * u + m[4] * v - m[8];
+      const dz = m[2] * u + m[6] * v - m[10];
+      wide = Math.max(wide, Math.abs(Math.atan2(dz * fx - dx * fz, dx * fx + dz * fz)));
+    }
+    wide += turn * 1.25; // (a turn of a pitched camera is a little more than that over the ground)
+    this.sides = wide < 1.5;
+    const back = move + 4;
+    this.ox = this.x - fx * back;
+    this.oz = this.z - fz * back;
+    const s = Math.sin(wide);
+    const c = Math.cos(wide);
+    this.n.set([-s * fx - c * fz, -s * fz + c * fx, -s * fx + c * fz, -s * fz - c * fx]);
+    return this;
+  }
+
+  /** Is (x, z) between the view's two sides? */
+  sees(x, z) {
+    const n = this.n;
+    return !this.sides || ((x - this.ox) * n[0] + (z - this.oz) * n[1] <= 0 && (x - this.ox) * n[2] + (z - this.oz) * n[3] <= 0);
+  }
+
+  /**
+   * Can a thing standing at (bx, bz), `top` m above the lowest ground in view, `width` m either side, throw a shadow there?
+   * `tall`: its own height (m).
+   */
+  casts(bx, bz, top, width, tall = Infinity) {
+    const { down, tanElev } = this.plan;
+    const reach = tall < SHORT_SHADE * tanElev ? this.near : this.reach;
+    if (this.side && Math.abs((bz - this.cz) * down[0] - (bx - this.cx) * down[1]) > this.halfW + width) return false;
+    let t0 = 0;
+    let t1 = Infinity;
+    if (this.sides) {
+      for (let i = 0; i < 4; i += 2) {
+        const nx = this.n[i];
+        const nz = this.n[i + 1];
+        const out = (bx - this.ox) * nx + (bz - this.oz) * nz - width; // m outside this side at the foot
+        const per = down[0] * nx + down[1] * nz; // ... and how much further out each metre down the shadow
+        if (per > 1e-6) t1 = Math.min(t1, -out / per);
+        else if (per < -1e-6) t0 = Math.max(t0, out / -per);
+        else if (out > 0) return false;
+      }
+      if (t0 > t1) return false;
+    }
+    return castsInto(this.x, this.z, reach, bx, bz, top, width, down[0], down[1], tanElev, t0, t1);
+  }
 }
 
 /**

@@ -211,6 +211,74 @@ striking; nearly all the others drift. The fix is the lupines' (tell it that it 
 
 Not verified: a real GPU or phone, and how it feels in motion.
 
+## Shade further ahead (2026-12-23)
+
+The owner, after "Coloured things first" (above): "ok much better.  Now there is another thing that is distracting and noticble when you are
+entering into a shady area especially.  You can see the ground appearing in front of you, like the shadows and the detail.  Can we try to
+extend that draw distance out a bit or any other tricks there?"
+
+**What it was, measured.** 60 patches of ground (1.4 m squares on the tread and 2 and 4 m either side of it) followed from 85 m to 5 m as a
+camera rides up to them, only the ground drawn, everything still casting; brightness 0 to 255 against the same frames with real shadows all the way
+(`shadowRadius` 130, a 4096 map), High by day, z 90 / 745 / 1690, rms by distance:
+
+| cause | 25 to 30 m | 40 to 46 | 46 to 52 | 60 to 70 |
+| --- | --- | --- | --- | --- |
+| **real shadows hand over to the canopy dapple** (33.6 to 45.6 m) | 1 / 1 / 1 | **29 / 15 / 16** | **31 / 27 / 24** | **27 / 24 / 16** |
+| the ground's bumps go flat (`GROUND2.flat`, 6 to 55 m; against never) | 3 / 1 / 1 | 10 / 1 / 1 | 5 / 1 / 1 | 9 / 1 / 1 |
+| the photos' small mips (4 taps of anisotropy; against 16) | 0 | 0 | 0 | 0 |
+| terrain tiles changing level (`popmeter.cjs`, z 745 to 782) | 8 px a metre ridden: nothing | | | |
+
+So "the detail" was the shadows too: the far ground had a made-up dapple in the forest, too bright here and too dark there, and none at all where the land
+counts as open (a treeline is), and the real pattern faded in over 12 m, 34 m ahead: 1.7 s at 7 m/s. The bumps' own fade is 49 m long and small beside it: left as it is.
+
+**The fix: use the shadow map we already draw.** Its box is centred half a radius ahead of the camera and lies slantwise on the ground along the sun,
+so on level ground it reaches 72 m straight ahead at the least on High and over 100 along the sun; a ring at 45.6 m threw that away. Now
+(`env.js` `SHADOW_FADE`, `SHADOW_EDGE`; the same in `gpu/lights.js`) real shadows go over 1.5 to 2.2 radii, or over the last 0.7 to 0.98 of the box's half width
+where that comes first. The map, its size, its texels (4.7 cm on High) and its blur are the same, so near shadows are: the lower third of the picture does not change by a pixel.
+
+| | real shadows whole to / gone at, before | now |
+| --- | --- | --- |
+| High | 33.6 / 45.6 m | 72 / 105.6 m |
+| Low, Medium, Ultra | 21 / 28.5, 28 / 38, 41 / 55 | 45 / 66, 60 / 88, 87 / 128 |
+| riding square to the sun, High | 33.6 / 45.6 | 58 / 71 straight ahead (the box's side) |
+
+**After**: the same patches are within 1 of the real thing out to 60 m (13 at 70 to 85 at z 745), and their change per metre ridden is the same as with real shadows all the way.
+`tools/fademeter.cjs only=shadows backend=fallback` (pixels that change by more than 10 of 255 per metre ridden, z 90, 640, 745, 1690): by day 652 -> 18, at sunset 644 -> 90.
+The worst place left is z 640 at sunset, in a turn: 2.2 m of riding there changes 4960 -> 1394 pixels, sunlit crowns 35 to 47 m off to the right where the box's side slides over them
+(`popmeter.cjs` books that as "shadowBox", 917 px/m; the old ring it cannot see at all, so its old 0 there is no comparison). A longer `casterCap` did nothing for it.
+(The meter was wrong until this change: only its first frame was presented, so culls and shadow box stood still while the camera rode on. Its rows in older notes are from then.)
+
+**What pays for it: casters only for what the camera sees** (`util.js` `ShadeView`, for the forest and the rocks alike). The caster set was the whole disc round the camera; now a shadow has to land
+in view (the picture's four corners over the ground, plus the turn and the step the buffers allow for), inside the box, and one shorter than 3.6 m (a rock's, a bush's
+by day: under a pixel tall out there) only within 1.25 radii. Checked against every caster in the disc at 25 views (day and sunset; along the trail, 69 degrees either side, looking back, and 5.4 degrees and 1.4 m
+short of the next refill): no more than 9 pixels of 329,160 differ in any; a third of the casters. `tests/shadowcast.test.mjs` throws 160,000 random trees at 400 random views.
+
+**Cost** (High, triangles, `?shadefar=0` -> now; the colour pass is unchanged):
+
+| view | day, colour + shadow | total | sunset, shadow | total |
+| --- | --- | --- | --- | --- |
+| forest z 60 | 1.283M + 0.562M -> 0.465M | -5% | 0.674M -> 0.602M | -4% |
+| forest z 123 | 1.204M + 0.407M -> 0.310M | -6% | 0.499M -> 0.452M | -3% |
+| meadow z 499 | 0.680M + 0.148M -> 0.151M | 0% | 0.261M -> 0.346M | +9% |
+| z 640 (the worst) | 0.946M + 0.352M -> 0.475M | +9.5% | 0.570M -> 0.698M | +8% |
+| into the forest z 763 | 1.234M + 0.508M -> 0.591M | +5% | 0.949M -> 0.830M | -5% |
+| forest z 860 | 1.384M + 0.659M -> 0.560M | -5% | 0.781M -> 0.705M | -4% |
+| mountain z 1043 | 0.616M + 0.123M -> 0.100M | -3% | 0.145M -> 0.165M | +3% |
+| forest z 1700 | 1.102M + 0.273M -> 0.335M | +5% | 0.439M -> 0.549M | +7% |
+| brush run z 6453 | 1.406M + 0.391M -> 0.367M | -1% | 0.440M -> 0.600M | +9% |
+
+The mean is -1% by day and +2% at sunset; shadow-pass draw calls change by 9 at most. Low by day -5 to +9% (+13% at sunset in the brush run at z 9090), Ultra by day -7 to +8%.
+
+Texture reads: ground, leaves and cards between 45.6 and 105.6 m now read the shadow map (five taps on ground and bark, one on leaves and cards) in place of two noises: 0 to 2% of the
+screen is ground there, up to 8% leaves (`gpucost.cjs`, "near"). No new target, map or program; caster buffers never full (Low, High, Ultra, the brush runs, both times).
+
+**Trees too**: a crown now keeps its real shade until it turns into a billboard (62 to 72 m) instead of changing to the dapple at 34 to 46 m and to the billboard after. Whether mesh and billboard
+match any worse was checked (trees at 47 to 62 m drawn both ways, brightness in 12 px blocks, day, z 60 / 96 / 640 / 745): 12 / 13 / 16 / 12 apart before, 13 / 12 / 14 / 11 now. At sunset (z 60 / 640) 7 / 11 before, 10 / 10 now.
+
+`?shadefar=0` is what it was, all of it (the shader's text to the byte, the caster rule); `?shadefar=1.25,1.9` other radii (that one: z 640 +6%, the mean -3% by day, gone at 91 m).
+**Not done**: a shade map baked from the trees' own shadows for past 105 m (a texture round the camera filled on the CPU): the dapple there is still made up, behind 35% haze.
+Not verified: a real GPU, a phone, and how it feels in motion.
+
 ## Why (docpass, 2026-12-12: the owner's intent, what was tried, the reasons for the numbers)
 
 - **The owner's intent**: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?"; then "There are a lot of pushes that I can see drawing in and it makes me a bit nautious. they need to come in further out" (it made the owner a bit nauseous: `quality.js` `FAR`, small plants fade in further out).

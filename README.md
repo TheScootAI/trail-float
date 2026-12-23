@@ -465,7 +465,7 @@ Every module has a line in `CLAUDE.md`'s Layout.
 - `node tools/shot.cjs <url> <out.png>` takes a headless screenshot: add `?frames=3` so the render
   loop stops, and drive the game through `window.__tf` (`run(seconds, opts)`, `view(from, to)`).
 - Measuring: `tools/popmeter.cjs` (pop-in, `docs/features/pop-in.md`), `tools/fademeter.cjs` (things drawing in
-  through fades by distance; `?popfar=0` the old level-of-detail distances, `?drawin=0` the plants' and bushes' of before 2026-12-23), `tools/gpucost.cjs` (GPU cost
+  through fades by distance; `?popfar=0` the old level-of-detail distances, `?drawin=0` the plants' and bushes', `?shadefar=0` the real shadows', of before 2026-12-23), `tools/gpucost.cjs` (GPU cost
   per frame), `tools/cpuframe.cjs`, `tools/imgdiff.mjs`, `tools/swim.cjs` (how much a painted style
   swims); `docs/features/graphics-pass.md`, `docs/measurements.md`.
 - URL parameters: `?play` skips the menu, `?step=1..4`, `?z=1600`, `?start=<kind>[:n]`, `?auto`

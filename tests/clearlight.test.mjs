@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 
-const CLEAR = '0b8517286308b8db12c18b2441508dd1ab18c38e3a81783793594587f83c17cd';
+const CLEAR = 'a6a5813bd23bbf41912bf15cfe5a0f5daeb5bc07d51f7f2c5f5ba259d4a12660';
 // The page's sky dome (env.js skyText(); original-shader.test.mjs does not hash it): off, the text before Clear Light; on,
 // Codex's relief strip (tRanges) and craggy near ranges in place of the three sine outlines.
 const SKY_OFF = 'f9453967a1b8d352ff7f5171107c3fb85efa8e8994778d64bf8092bf233b0f7a';

@@ -33,7 +33,7 @@ rate on the phone is not measured and cannot be; nothing here says "60 fps".
     read back bit by bit. That is the overdraw an immediate-mode GPU shades. Alpha-tested fragments
     that are discarded are shaded too but not counted;
   - the same with the far plane pulled in to where real shadows have faded into the dapple
-    (`shadowRadius * 0.95`, 45.6 m on High): near against far;
+    (`shadowRadius * 0.95`, 45.6 m on High; since 2026-12-23 `shadowPlan().fade[1]`, 105.6 m: `pop-in.md`, "Shade further ahead"): near against far;
   - **coverage**: the kind of surface left on top at each pixel (what a tile-based GPU with hidden
     surface removal, like the iPhone's, shades about once; but it cannot remove hidden alpha-tested
     foliage, so for foliage the fragment count is the better guide);

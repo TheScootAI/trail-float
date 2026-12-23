@@ -77,6 +77,8 @@ export const shared = {
   uRiderDir: { value: new THREE.Vector3(0, 0, 1) },
   // where the main camera is, for shaders that run in the shadow pass (where cameraPosition is the light's)
   uEye: { value: new THREE.Vector3() },
+  // where the shadow box's middle is (Environment.update; gpu/lights.js fades by it, the GLSL by the shadow map's own coordinates)
+  uShadeBox: { value: new THREE.Vector3() },
   // 0..1 how far into a long view the camera is (vistaplan.js rollView, eased like the haze): the terrain widens the far tread by it
   uFar: { value: 0 },
 };
@@ -171,11 +173,17 @@ const LOW_SUN_GLSL =
         reflectedLight.directDiffuse += directLight.color * ( material.diffuseColor * 0.6 + 0.4 ) * ( owRim * ${TIME.rim.toFixed(2)} * RECIPROCAL_PI * owEdge * owEdge * owEdge * owToSun * owToSun ); }`
     : '');
 
-// The shadow box is centred SHADOW_LEAD radii ahead of the camera (see Environment.update)
-// and real shadows hand over to the canopy dapple across SHADOW_FADE (in radii from the
-// camera), which must stay inside that box for everything in view.
+// The shadow box is centred SHADOW_LEAD radii ahead of the camera (see Environment.update) and real shadows hand over to
+// the canopy dapple across SHADOW_FADE (in radii from the camera), or sooner where the box itself ends (SHADOW_EDGE, of its
+// half width). The owner: "You can see the ground appearing in front of you, like the shadows and the detail": until
+// 2026-12-23 the handover was a ring at 0.7 to 0.95 radii (34 to 46 m on High), though the box reaches 1.5 radii straight ahead at
+// the least, and further along the sun, where it lies slantwise on the ground. ?shadefar=0 that ring, ?shadefar=1.3,2 others.
+const SHADEFAR = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('shadefar');
+const SHADE_AHEAD = SHADEFAR !== '0';
 const SHADOW_LEAD = 0.5;
-const SHADOW_FADE = [0.7, 0.95];
+const SHADOW_FADE = !SHADE_AHEAD ? [0.7, 0.95] : /^[\d.]+,[\d.]+$/.test(SHADEFAR || '') ? SHADEFAR.split(',').map(Number) : [1.5, 2.2];
+const SHADOW_EDGE = [0.7, 0.98];
+const SHADOW_SHORT = 1.25; // radii: how far a shadow a few metres long is drawn (ShadeView)
 
 /**
  * How shadows are drawn round the camera, for whoever picks shadow casters (forest.js):
@@ -184,6 +192,8 @@ const SHADOW_FADE = [0.7, 0.95];
  * freely; `cap` is how far up-sun casters are kept at all (the forest's casters thin away over the
  * last 30% of that, see trees.js); `down` is the way shadows fall on the ground (unit
  * x, z) and `tanElev` the sun's slope, so a top h metres above the ground throws h / tanElev.
+ * `half` (m): the shadow box's half width, `lead` (m) how far ahead of the camera its centre is, `edge` the shares of the half
+ * width over which its shadows go; `half` 0 with ?shadefar=0 (util.js ShadeView: the whole disc then).
  */
 /**
  * How far up-sun trees may cast (m): the preset's shadowCap times what the time of day asks (1 by
@@ -202,6 +212,10 @@ export function shadowPlan(quality) {
     cap: casterCap(quality),
     down: [-sunDir.x / h, -sunDir.z / h],
     tanElev: sunDir.y / h,
+    half: SHADE_AHEAD ? quality.shadowRadius : 0,
+    lead: quality.shadowRadius * SHADOW_LEAD,
+    edge: SHADE_AHEAD ? SHADOW_EDGE : null,
+    short: quality.shadowRadius * SHADOW_SHORT,
   };
 }
 
@@ -209,6 +223,13 @@ export function shadowPlan(quality) {
 // layers of cut paper; partly smooth still (fogStepMix), or the ground would show a ring at each step.
 const FOG_STEP_GLSL = PAPER_STYLE
   ? `\n    { float owF = owFog * ${PAPER_STYLE.fogSteps.toFixed(1)}; float owFl = floor(owF); owFog = mix(owFog, (owFl + smoothstep(0.3, 0.7, owF - owFl)) / ${PAPER_STYLE.fogSteps.toFixed(1)}, ${PAPER_STYLE.fogStepMix.toFixed(2)}); }`
+  : '';
+
+// ... or where the shadow box ends, whichever comes first
+const SHADE_EDGE_GLSL = SHADE_AHEAD
+  ? `
+      vec2 owBox = abs(vDirectionalShadowCoord[ i ].xy / vDirectionalShadowCoord[ i ].w * 2.0 - 1.0);
+      owFade = max(owFade, smoothstep(${SHADOW_EDGE.map((n) => n.toFixed(2)).join(', ')}, max(owBox.x, owBox.y)));`
   : '';
 
 let patched = false;
@@ -255,7 +276,7 @@ export function installShaderPatches(quality, opts = {}) {
     // (beyond the fade only the dapple is left: the five shadow-map taps are skipped there, the same
     // picture for less work on most of the far ground and foliage; docs/features/graphics-pass.md)
     (m, args) => /* glsl */ `{
-      float owFade = smoothstep(${fadeStart}, ${fadeEnd}, distance(vWPos, cameraPosition));
+      float owFade = smoothstep(${fadeStart}, ${fadeEnd}, distance(vWPos, cameraPosition));${SHADE_EDGE_GLSL}
       float owSh = 1.0;
       if (owFade < 1.0) {
 #if defined( OW_FOLIAGE_SHADOW ) && defined( SHADOWMAP_TYPE_PCF )
@@ -859,6 +880,7 @@ export class Environment {
     v.applyMatrix4(this._m);
     this.sun.target.position.copy(v);
     this.sun.position.copy(v).addScaledVector(sunDir, this.sunDistance);
+    shared.uShadeBox.value.copy(v);
     shared.uEye.value.copy(camera.position);
     this.sun.target.updateMatrixWorld();
     // motes: a constant size in metres, so in pixels it follows the drawing buffer's height and the lens

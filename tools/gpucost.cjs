@@ -229,11 +229,11 @@ async function measure(CATS, SHADOWBY) {
     return o;
   };
   out.frags = countFrags();
-  // ... and of them, those nearer than where real shadows have faded into the dapple (shadowRadius * 0.95,
-  // env.js SHADOW_FADE): the far plane pulled in to there (view depth, not distance: a little more near
+  // ... and of them, those nearer than where real shadows have faded into the dapple (env.js
+  // shadowPlan's fade[1]): the far plane pulled in to there (view depth, not distance: a little more near
   // at the screen's edges). Shading that depends on distance (the shadow map, parallax) splits on this.
   const far0 = cam.far;
-  out.nearM = t.env.quality.shadowRadius * 0.95;
+  out.nearM = f.sun.fade[1];
   cam.far = out.nearM;
   cam.updateProjectionMatrix();
   out.fragsNear = countFrags();

@@ -13,7 +13,7 @@ import { inSlow, rockDistance } from './slowplan.js';
 import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
 import { tripZone, treeLook } from './tripplan.js';
-import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
+import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, ShadeView, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, BUSH_GLOW, CONIFER, IMP_CUT, IMP_FULL, COVER_GLSL, samples, leafGlow, plantHue, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
 import { ART } from '../timeofday.js';
@@ -153,6 +153,7 @@ export class Forest {
     this.cullFov = 0;
     this.stats = { lod0: 0, lod1: 0, imp: 0, shadow: 0, shadowFull: 0 };
     this.sun = shadowPlan(quality);
+    this.shade = new ShadeView(this.sun); // where this camera can see real shadows
     this._ring = [];
 
     this.alt = null; // a mushroom trip's prototypes, while one is near (setAlt; tripplan.js treeLook)
@@ -832,17 +833,21 @@ ${UNPREMULTIPLY_GLSL}`);
     const sphere = this._sphere;
     const near = this._near;
     near.length = 0;
-    // Shadow casters: the trees whose shadow can fall inside the disc where shadows are drawn
-    // (sun.fade[1], plus the room the camera has before the next rebuild), on the lowest ground
-    // in it. A caster entering or leaving the set there changes nothing on screen. At a low sun
+    // Shadow casters: the trees whose shadow can fall where this camera can see real shadows
+    // (util.js ShadeView: out to sun.fade[1], plus the room the camera has before the next rebuild), on the lowest ground
+    // round it. A caster entering or leaving the set there changes nothing on screen. At a low sun
     // that reaches far up-sun, so the cells out there are looked at tree by tree too (ring).
     const sun = this.sun;
-    const reach = sun.fade[1] + CULL_MOVE;
+    const shade = this.shade.look(camera, CULL_TURN, CULL_MOVE);
+    const reach = shade.reach;
     let low = groundHeight(px, pz);
-    for (let k = 0; k < 8; k++) low = Math.min(low, groundHeight(px + Math.cos(k * 0.785) * reach, pz + Math.sin(k * 0.785) * reach));
+    for (let k = 0; k < (sun.half ? 16 : 8); k++) {
+      const r = k < 8 ? reach : reach * 0.5;
+      const x = px + Math.cos(k * 0.785) * r;
+      const z = pz + Math.sin(k * 0.785) * r;
+      if (shade.sees(x, z)) low = Math.min(low, groundHeight(x, z));
+    }
     low -= 1;
-    const [sdx, sdz] = sun.down;
-    const tanE = sun.tanElev;
     const ring = this._ring;
     ring.length = 0;
     for (let cz = Math.floor((pz - far) / CELL); cz <= Math.floor((pz + far) / CELL); cz++) {
@@ -865,7 +870,7 @@ ${UNPREMULTIPLY_GLSL}`);
           near.push(cell);
           continue;
         }
-        if (dc - CELL * 0.71 < sun.cap && castsInto(px, pz, reach, ccx, ccz, cell.ytop - low, CELL * 0.71 + 8, sdx, sdz, tanE)) ring.push(cell);
+        if (dc - CELL * 0.71 < sun.cap && shade.casts(ccx, ccz, cell.ytop - low, CELL * 0.71 + 8)) ring.push(cell);
         sphere.center.set(ccx, cell.cy + 12, ccz);
         sphere.radius = 44 + CULL_MOVE + dc * CULL_TURN_SIN;
         if (!this.frustum.intersectsSphere(sphere) || ni + cell.n > impCap) continue;
@@ -883,7 +888,7 @@ ${UNPREMULTIPLY_GLSL}`);
       if (d >= sun.cap) return;
       const o = i * IMP_STRIDE;
       const scale = cell.imp[o + 3];
-      if (!castsInto(px, pz, reach, cell.xs[i], cell.zs[i], cell.imp[o + 1] + p.height * scale - low, p.crownRadius * scale, sdx, sdz, tanE)) return;
+      if (!shade.casts(cell.xs[i], cell.zs[i], cell.imp[o + 1] + p.height * scale - low, p.crownRadius * scale, p.height * scale)) return;
       if (p.shadow.n >= p.shadow.cap) shadowFull++;
       else this._instance(p.shadow, cell, i);
     };

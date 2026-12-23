@@ -17,7 +17,7 @@ import { tripZone, tripAt, fieldAt, tripMushrooms, tripFlowers, TRIP_GROW } from
 import { mushroomGeometries, mushroomMaterial, Spores } from './mushrooms.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords, boulderTall, boulderTop } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
-import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap, deepestOverlapAbove } from '../util.js';
+import { clamp, hash2i, makeRng, smoothstep, CellCache, ShadeView, deepestOverlap, deepestOverlapAbove } from '../util.js';
 import { shared, shadowPlan, glcs } from './env.js';
 import { ART } from '../timeofday.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
@@ -1733,11 +1733,10 @@ export class GroundCover {
     if (!this._viewMoved(camera, rebuild)) return;
     this.frustum.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     // Shadow casters (rocks, stumps, logs): the cells whose props can throw a shadow where real shadows
-    // are drawn, the disc of plan.fade[1] round the camera (beyond it the terrain shows the dapple, env.js),
-    // as forest.js picks its casters: the disc, the cell's own reach, the longest shadow a prop throws
+    // are drawn in this view (util.js ShadeView; beyond that the terrain shows the dapple, env.js), as forest.js
+    // picks its casters: the cell's own reach, the longest shadow a prop throws
     // (2.5 m of height at this sun) and the room the camera has before the next rebuild.
-    const plan = this.plan || (this.plan = shadowPlan(this.q));
-    const shadowReach = plan.fade[1] + CULL_MOVE + CELL * 0.71 + Math.min(30, 2.5 / plan.tanElev) + 2;
+    const shade = (this.shade ||= new ShadeView(shadowPlan(this.q))).look(camera, CULL_TURN, CULL_MOVE);
     for (const l of this.layers) l.layer.begin();
     for (let pass = 0; pass < 2; pass++) {
       for (let dz = -R; dz <= R; dz++) {
@@ -1754,13 +1753,14 @@ export class GroundCover {
           if (visible !== (pass === 0)) continue;
           // the nearest the camera can get to anything in this cell before the next cull
           const nearest = Math.max(0, dist - CELL * 0.71 - CULL_MOVE);
+          const casts = shade.casts(mx, mz, 2.5, CELL * 0.71 + 2, 2.5);
           for (const l of this.layers) {
             if (dist >= l.reach + CELL) continue;
             const part = cell[l.key];
-            if (part) this._push(l, part, visible, nearest, dist < shadowReach);
+            if (part) this._push(l, part, visible, nearest, casts);
             // (a trip's paper twin: drawn by its own layer once that is shown, by this one until then, or if it never was)
             const twin = l.twin && cell[l.twin];
-            if (twin && !(this.twins && this.twins.shown && this.twins.keys.has(l.twin))) this._push(l, twin, visible, nearest, dist < shadowReach);
+            if (twin && !(this.twins && this.twins.shown && this.twins.keys.has(l.twin))) this._push(l, twin, visible, nearest, casts);
           }
         }
       }

@@ -8,13 +8,18 @@
 //   owGround    0..1: ground, which takes more of a grazing sun (sunset)
 //   owOneTap    true: one shadow-map tap instead of five (leaves and grass: nobody can tell)
 //   owRim       0..1: how much back-light edge it gets at a low sun (default 1)
-import { DirectionalLight, HemisphereLight, SpotLight } from 'three';
+import { DirectionalLight, HemisphereLight, SpotLight, Vector3 } from 'three';
 import { DirectionalLightNode, HemisphereLightNode, IrradianceNode, SpotLightNode, MeshLambertNodeMaterial, MeshPhongNodeMaterial } from 'three/webgpu';
-import { Fn, If, float, mix, texture, uniform, renderGroup, positionWorld, positionViewDirection, cameraPosition, normalView, normalWorld, diffuseColor, pmremTexture, materialEnvIntensity } from 'three/tsl';
-import { owCanopyShade } from './atmosphere.js';
+import { Fn, If, float, vec3, mix, texture, uniform, renderGroup, positionWorld, positionViewDirection, cameraPosition, normalView, normalWorld, diffuseColor, pmremTexture, materialEnvIntensity } from 'three/tsl';
+import { live, owCanopyShade } from './atmosphere.js';
+import { shared, sunDir } from '../world/env.js';
 import { TIME, BEAM } from '../timeofday.js';
 
-const fade = { from: uniform(1).setGroup(renderGroup), to: uniform(2).setGroup(renderGroup) }; // m from the camera: real shadows hand over to the dapple (env.js shadowPlan)
+export const fade = { from: uniform(1).setGroup(renderGroup), to: uniform(2).setGroup(renderGroup) }; // m from the camera: real shadows hand over to the dapple (env.js shadowPlan)
+let box = null; // ... or where the shadow box ends, whichever comes first (env.js SHADOW_EDGE): { half, edge }, or null (?shadefar=0)
+// the box's two sides as the sun sees them: level, across the sun; and square to that and to the sun (as three aims the shadow camera)
+const ACROSS = new Vector3(0, 1, 0).cross(sunDir).normalize();
+const ALONG = new Vector3().crossVectors(sunDir, ACROSS);
 
 const oneTap = Fn(({ depthTexture, shadowCoord }) => texture(depthTexture, shadowCoord.xy).compare(shadowCoord.z));
 
@@ -31,6 +36,10 @@ class SunLightNode extends DirectionalLightNode {
       const real = material.owOneTap ? this.shadowNode.context({ shadowFilter: oneTap }) : this.shadowNode;
       const shade = Fn(() => {
         const past = positionWorld.distance(cameraPosition).smoothstep(fade.from, fade.to).toVar();
+        if (box) {
+          const off = positionWorld.sub(live(shared.uShadeBox)).toVar();
+          past.assign(past.max(off.dot(vec3(...ACROSS)).abs().max(off.dot(vec3(...ALONG)).abs()).div(box.half).smoothstep(...box.edge)));
+        }
         const s = float(1).toVar();
         If(past.lessThan(1), () => {
           s.assign(real);
@@ -117,6 +126,7 @@ export function installLights(plan) {
   for (const M of [MeshLambertNodeMaterial, MeshPhongNodeMaterial]) M.prototype.setupLightMap = lambertSky;
   fade.from.value = plan.fade[0];
   fade.to.value = plan.fade[1];
+  box = plan.half ? { half: plan.half, edge: plan.edge } : null;
   DirectionalLight.registerNode(SunLightNode);
   HemisphereLight.registerNode(SkyLightNode);
   if (BEAM) SpotLight.registerNode(BeamLightNode);

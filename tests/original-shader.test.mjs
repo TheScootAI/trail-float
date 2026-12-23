@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-const ORIGINAL = '4b4428ff87d8dcd333ae37753265048f013d947309cc5feeb9b9a9edb696eb2c';
+const ORIGINAL = '3a807f96913ef383e67af63dcbc82e8d37b47de981aec600cde9ab4403f4ef0e';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const warnings = []; // console.warn from installShaderPatches ("... patch did not apply (three.js chunk changed?)")
