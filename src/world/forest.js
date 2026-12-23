@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
+import { inSlow, rockDistance } from './slowplan.js';
 import { hash2i, makeRng, clamp, CellCache, deepestOverlap, castsInto } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
@@ -337,6 +338,8 @@ export class Forest {
       if (landmarkDistance(x, z) < 1.5) return; // nor through a landmark or on its pad
       if (skillDistance(x, z) < (understory ? 2 : 1.2)) return; // nor on a skills feature, or in the lanes on and off it (world/skillplan.js); a bush's crown reaches further than a trunk
       if (pumpCircuitAt(x, z, 4)) return; // nor in a pump track's circuit: its infield is clear to ride across
+      if (rockDistance(x, z) < (understory ? 1.2 : 2)) return; // nor through a boulder (slowplan.js) ...
+      if (!understory && inSlow(x, z)) return; // ... and no tree in a boulder garden, on a split's island or in a ford's riffle
       const dens = treeDensity(x, z);
       const b = biome(x, z);
       nearestTrail(x, z, _nt);

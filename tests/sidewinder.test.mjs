@@ -12,7 +12,7 @@ import { redwoodThrottle } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
 import * as L from '../src/world/land.js';
 import { SW_GRADE_MAX } from '../src/world/sidewinder.js';
-import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, DT, offLine } from './helpers.mjs';
 
 const { bermStrength, trailBerms, biome, granite, groundHeight, nearestTrail, placeAt, signCollide, surfaceHeight, trailAhead, trailCurvature, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailSigns, trailSteepDrops, trailheadSigns, trailX, treeDensity, PLACE_PERIOD, TRAIL_HALF_WIDTH } = L;
 
@@ -284,7 +284,7 @@ test('Redwood riders, who only steer, hold every switchback at 10, 13 and 15 mph
     for (let t = 0; t < 600 && sim.z < sw.s0 + sw.half; t += DT) {
       sim.step(DT, { thr: redwoodThrottle(sim.v, mph * 0.44704), steer: autopilotSteer(sim) }); // (no slowing for the bends: trailSpeed is not asked)
       assert.equal(sim.crashed, false, `${mph} mph: ${sim.crashCause} at ${sim.z.toFixed(0)}`);
-      off = Math.max(off, Math.abs(nearestTrail(sim.x, sim.z, nt).d));
+      off = Math.max(off, offLine(sim.x, sim.z, nt));
     }
     assert.ok(sim.z >= sw.s0 + sw.half, `${mph} mph: only got to ${sim.z.toFixed(0)}`);
     assert.ok(off < 0.5, `${mph} mph: ${off.toFixed(2)} m off the centre line`);
@@ -357,12 +357,11 @@ test('the autopilot and two friends ride it top to bottom at 4, 7 and 10.5 m/s w
         b.step(DT, player);
         assert.equal(b.sim.crashed, false, `${speed} m/s: a friend wiped out (${b.sim.crashCause}) at ${b.sim.z.toFixed(0)}`);
       }
-      nearestTrail(player.x, player.z, nt);
-      off = Math.max(off, Math.abs(nt.d));
+      off = Math.max(off, offLine(player.x, player.z, nt)); // (off its line: a slow area's lane, slowplan.js)
       fastest = Math.max(fastest, player.v);
       over = Math.max(over, player.overload);
       buddies.forEach((b, i) => {
-        if (b.age - b.waitedAt > 8) friendOff[i] = Math.max(friendOff[i], Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d));
+        if (b.age - b.waitedAt > 8) friendOff[i] = Math.max(friendOff[i], offLine(b.sim.x, b.sim.z, nt));
       });
     }
     assert.ok(player.z >= end, `${speed} m/s: only got to ${player.z.toFixed(0)} in ${t.toFixed(0)} s`);

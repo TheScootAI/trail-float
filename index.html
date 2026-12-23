@@ -38,10 +38,39 @@
       .batt { width: 46px; height: 12px; border: 1.5px solid var(--dim); border-radius: 3px; padding: 1.5px; position: relative; }
       .batt::after { content: ''; position: absolute; right: -4.5px; top: 2.5px; width: 2px; height: 4px; background: var(--dim); border-radius: 0 1px 1px 0; }
       .batt i { display: block; height: 100%; width: 100%; background: var(--ink); border-radius: 1px; }
+      /* health (health.js): green, amber under 50%, red and a slow pulse under 25%. Its own row under the battery, kept left of
+         where the toasts and subtitles start (#air, centred); a phone held sideways gets slightly smaller speed digits so the
+         stack still ends above the Redwood speed picker; held upright, it shares the TOP line (a row of its own would push
+         that line into the toast row) */
+      .hp { flex-basis: 100%; display: flex; align-items: center; gap: 7px; position: relative; height: 14px; line-height: 14px; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); --hp: #6fd38a; }
+      .hp[hidden] { display: none; }
+      .hp svg { width: 12px; height: 12px; flex: none; fill: var(--hp); filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5)); }
+      .hp .hpbar { width: 72px; height: 7px; border-radius: 4px; background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.22); overflow: hidden; }
+      .hp .hpbar i { display: block; height: 100%; width: 100%; background: var(--hp); border-radius: 3px; transition: width 0.35s ease-out, background-color 0.35s; }
+      .hp #hpPct { color: var(--ink); font-weight: 600; }
+      .hp.mid { --hp: var(--accent); }
+      .hp.low { --hp: #ff5a45; }
+      .hp.hit .hpbar, .hp.hit svg { animation: tf-hp-hit 0.5s ease-out 1; }
+      .hp.low:not(.hit) .hpbar, .hp.low:not(.hit) svg { animation: tf-hp-low 1.6s ease-in-out infinite; } /* (hud.js drops .hit when the pulse ends) */
+      .hp .dmg { position: absolute; left: 164px; top: -2px; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; color: #ff6a55; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); opacity: 0; pointer-events: none; white-space: nowrap; }
+      .hp .dmg.hit { animation: tf-hp-dmg 1.2s ease-out 1 forwards; }
+      .meta .brk { display: none; }
+      @media (max-height: 480px) and (orientation: landscape) { .speed b { font-size: clamp(48px, 7.6vw, 66px); } .meta { margin-top: 4px; row-gap: 1px; } }
+      @media (orientation: portrait) {
+        .meta .brk { display: block; flex-basis: 100%; height: 0; order: 1; }
+        .meta .top { flex-basis: auto; order: 2; }
+        .hp { flex-basis: auto; order: 3; gap: 6px; }
+        .hp .hpbar { width: 56px; }
+        .hp .dmg { left: 100%; margin-left: 6px; }
+      }
+      @keyframes tf-hp-hit { 0% { transform: scale(1); filter: brightness(1); } 30% { transform: scale(1.18); filter: brightness(1.8); } 100% { transform: scale(1); filter: brightness(1); } }
+      @keyframes tf-hp-low { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+      @keyframes tf-hp-dmg { 0% { opacity: 0; transform: translate(0, 4px); } 12% { opacity: 1; transform: translate(0, 0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(14px, -5px); } }
       .lean { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); width: 180px; height: 4px; margin-left: -90px; background: rgba(255, 255, 255, 0.16); border-radius: 2px; }
       .lean i { position: absolute; top: -3px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
       #warn { position: absolute; top: max(8vh, 40px); left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(8px); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); opacity: 0; transition: opacity 0.2s; white-space: nowrap; }
       #warn.on { opacity: 1; }
+      @media (max-width: 560px) { #warn { font-size: 11px; letter-spacing: 0.08em; padding: 8px 14px; } } /* (a long crash line with its damage figure stays on one line on a phone held upright) */
       #warn.bad { color: #fff; background: rgba(200, 50, 30, 0.72); }
       #hint { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
       #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 1px 6px; margin: 0 1px; }
@@ -181,7 +210,7 @@
       #rideOver.hidden, #rideOver.hidden * { pointer-events: none; }
       #rideOver h2 { margin: 0; font-size: clamp(40px, 8vw, 76px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.95; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.5); }
       #rideOver h2 em { font-style: normal; color: var(--accent); }
-      .rostats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(100%, 680px); margin: 0; }
+      .rostats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 600px); margin: 0; } /* six tiles: distance, time, top speed, the nosedive or the last fall, falls, damage taken */
       .rostats div { padding: 10px 8px; border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.16); }
       .rostats dt { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
       .rostats dd { margin: 3px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -247,6 +276,8 @@
           <div class="batt"><i id="batt"></i></div>
           <div id="battPct">100%</div>
           <div id="dist">0.00 mi</div>
+          <i class="brk"></i>
+          <div id="hp" class="hp" aria-label="Health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2 10.6 20C5.4 15.3 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.8-8.6 11.5L12 21.2z"/></svg><div class="hpbar"><i id="hpFill"></i></div><span id="hpPct">100%</span><span id="hpDmg" class="dmg"></span></div>
           <div id="top" class="top"></div>
         </div>
       </div>
@@ -334,7 +365,7 @@
       <div class="mtail"><p id="padHints" class="padhints"></p><p id="build"></p></div>
     </div>
 
-    <!-- Ride over (rideover.js): a 30 mph+ nosedive brought the ambulance; the ride's numbers, then Ride again or Menu -->
+    <!-- Ride over (rideover.js): a 30 mph+ nosedive or an empty health meter brought the ambulance; the ride's numbers, then Ride again or Menu -->
     <div id="rideOver" class="overlay hidden" role="dialog" aria-labelledby="roTitle">
       <h2 id="roTitle">Ride <em>over</em></h2>
       <p class="sub" id="roSub">A big nosedive. The paramedics have you.</p>

@@ -344,6 +344,11 @@ export class Rider {
     } else if (cause === 'landing' || cause === 'sideways') {
       Object.assign(lower, { ankL: 0.7, ankR: 0.7, toeL: 0.7, toeR: 0.7 });
       drop = -3.2;
+    } else if (cause === 'rut') {
+      // a rut threw the wheel sideways: the feet go with the board, the body carries on and over the side it was rocked to
+      Object.assign(lower, { ankL: 0.6, ankR: 0.6, toeL: 0.6, toeR: 0.6, kneeL: 0.8, kneeR: 0.8 });
+      side = (sim.rutSide || 1) * 1.8;
+      drop = -1.2;
     } else {
       // hit something solid: the board stops dead, the rider carries on into it
       Object.assign(lower, { ankL: 0.2, ankR: 0.2, toeL: 0.2, toeR: 0.2, kneeL: 0.55, kneeR: 0.55 });

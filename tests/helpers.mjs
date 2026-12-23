@@ -1,12 +1,24 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
-import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
 import { trailAhead, trailDX, trailX, nearestTrail, groundHeight } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
+import { trailLane } from '../src/world/slowplan.js';
 import { redwoodInput } from '../src/controls.js';
 
 export const DT = 1 / 120;
 export const MPH = 2.23694;
+
+/**
+ * How far (x, z) is from the line a rider means to ride: the trail's centre line, or in a boulder
+ * garden its corridor and in a trail split the nearer of its two paths (world/slowplan.js trailLane).
+ * What a test of "off the centre line" measures now that the centre line is a boulder or an island
+ * there. Writes nearestTrail's answer into `nt` if given.
+ */
+export function offLine(x, z, nt = {}) {
+  nearestTrail(x, z, nt);
+  return Math.min(Math.abs(nt.d - trailLane(nt.s, 1)), Math.abs(nt.d - trailLane(nt.s, -1)));
+}
 
 /** The same trail-following autopilot the game uses for its menu backdrop (main.js autopilot()). */
 export function autopilotSteer(sim) {
@@ -14,9 +26,11 @@ export function autopilotSteer(sim) {
   const aim = trailAim(nt.s, sim.v); // look-ahead in metres of trail
   const tz = trailAhead(nt.s, aim);
   const dx = trailDX(tz);
-  const off = aimOffset(nt.s, tz, sim.v, aim) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside)
+  const off = (aimOffset(nt.s, tz, sim.v, aim) + laneOffset(nt.s, tz, sim.v, aim, autopilotSteer.pick)) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path)
   return steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
 }
+
+autopilotSteer.pick = 1; // which path of a split it takes (slowplan.js trailLane: > 0 the +x one)
 
 /** ... and its throttle: whatever lean `thr` asks for, but never faster than the bends ahead allow (trailSpeed). */
 export function autopilotThrottle(sim, thr) {
@@ -41,7 +55,7 @@ export function ride({ start = 0, seconds, throttle, jump = () => false, obstacl
     sim.step(DT, { thr: autopilotThrottle(sim, throttle(sim, t)), steer: autopilotSteer(sim), jump: jump(sim, t) });
     stats.maxV = Math.max(stats.maxV, sim.v);
     if (!sim.grounded) stats.maxAir = Math.max(stats.maxAir, sim.y - groundHeight(sim.x, sim.z));
-    stats.maxOffTrail = Math.max(stats.maxOffTrail, Math.abs(nearestTrail(sim.x, sim.z, {}).d));
+    stats.maxOffTrail = Math.max(stats.maxOffTrail, offLine(sim.x, sim.z)); // (off the line it rides: a slow area's lane, slowplan.js)
     if (stats.pushbackAt === null && sim.pushback > 0.25) stats.pushbackAt = sim.v;
     if (sim.crashed) {
       stats.crashedAt = t;

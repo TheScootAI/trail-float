@@ -8,7 +8,8 @@ import { BoardSim } from '../src/rider/physics.js';
 import { Buddy, CLOSE_FLOOR, CLOSE_FROM, CLOSE_TO, closeness, leadAt, RIDER_SPACE, separate, sideAt } from '../src/rider/buddy.js';
 import { world } from './passersby-harness.mjs';
 import { nearestTrail, trailHeading } from '../src/world/land.js';
-import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, DT, offLine } from './helpers.mjs';
+import { slowZone } from '../src/world/slowplan.js';
 
 /** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
 function group(start, falls = false, yields = false, ponders = false) {
@@ -46,7 +47,7 @@ test('buddies ride a little ahead at any speed, one behind the other, and stay o
       for (const b of g.buddies) {
         minGap = Math.min(minGap, b.gap);
         maxGap = Math.max(maxGap, b.gap);
-        if (b.age - b.waitedAt > 8) off = Math.max(off, Math.abs(nearestTrail(b.sim.x, b.sim.z, {}).d)); // (a friend pulled over stands off the tread)
+        if (b.age - b.waitedAt > 8) off = Math.max(off, offLine(b.sim.x, b.sim.z)); // (a friend pulled over stands off the tread)
         assert.equal(b.sim.crashed, false, `${speed} m/s: a buddy wiped out (${b.sim.crashCause})`);
       }
     });
@@ -297,7 +298,7 @@ test('closer at speed: at 20 mph the friends hold nearer than at 12 mph, never c
           sum += along;
           n++;
         }
-        if (along > 0 && along < 15 && Math.abs(dx * fz - dz * fx) < 0.35) centre++;
+        if (along > 0 && along < 15 && Math.abs(dx * fz - dz * fx) < 0.35 && !slowZone(p.z, 20)) centre++; // (in a boulder garden everybody rides the one corridor, in single file: slowplan.js)
       }
       closest = Math.min(closest, Math.hypot(w.buddies[0].sim.x - w.buddies[1].sim.x, w.buddies[0].sim.z - w.buddies[1].sim.z));
     });

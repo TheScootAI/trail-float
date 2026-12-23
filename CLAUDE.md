@@ -29,12 +29,15 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) | `brush.md` |
+| boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
-| speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` |
+| speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
+
+**Open to-do from the owner: `docs/next.md`** (read it first).
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
 (costs, ride figures), `threejs.md` (read before shadows, instancing, materials), `lessons.md` (history).
@@ -66,7 +69,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, health, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -264,7 +267,8 @@ src/
   padnav.js          menus by controller: which pad, which way, spatial focus, button actions and names (no DOM; tested)
   padui.js           the focus ring and the button hints on the menus (DOM side of padnav.js)
   rumble.js          haptics: the effect table and mixer for gamepad rumble and phone vibration (no DOM; tested)
-  ambulance.js       a 30 mph+ nosedive: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
+  ambulance.js       a 30 mph+ nosedive or no health left: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
+  health.js          health per ride: each fall's damage by speed and cause, slow healing, the knockout (no three.js; tested)
   rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
   menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
   riderload.js       rider switching: prefetch order, last pick wins, builds kept (no DOM; tested)
@@ -293,9 +297,10 @@ src/
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
-    ruts.js          a long steep's ruts: a fine strip sampled from surfaceHeight over the tread, in the ground's own material
+    ruts.js          ruts (long steeps, rut sections): a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
+    slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features on the tread (seesaw, skinny, drop, log, wave): where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (baked boxes and cylinders, a far-draw fog of their own)
@@ -322,11 +327,11 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
-  adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
+  adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
-  places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
-  signs.test.mjs skills.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
+  signs.test.mjs skills.test.mjs slowareas.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -375,8 +380,8 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
+**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -458,13 +463,8 @@ base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/
 (half to all of its layer's), so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
 
-**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls.**
-Anything entering or leaving a drawn set must dither or thin across a band, with the CPU's set
-change outside it. A tree casts if its shadow can reach the disc where shadows are drawn
-(`castsInto` in `util.js`, `shadowPlan()` in `env.js`): at sunset that is 6.7 times its height
-up-sun, so casters are capped at `quality.shadowCap` and thin away over its last 30% in the
-depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Details:
-`docs/features/pop-in.md`.
+**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
+(`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
 
 **Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
 ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and anti-aliasing
@@ -518,9 +518,9 @@ Details: `docs/features/berms-pump-tracks.md`.
 Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the face is a smooth curve, never a step; the landing transition must still be falling where a fast rider comes down.
 Details: `docs/features/steep-drops.md`.
 
-### Long steeps
-(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one.") `land.js` `trailLongSteeps` / `rutHeight`, `physics.js` `RUT_PULL` / `RUT_ALIGN`, `world/ruts.js`; `tests/longsteep.test.mjs`.
-Must not break: the picker works on place records and `smoothBase` alone and never moves a short steep drop; the rut physics runs only where `_g.r > 0`; `steepAhead` returns long steeps too, so followers, friends and traffic treat them like drops.
+### Long steeps and rut sections
+(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
+Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` (8 mph) no kick; followers ride ruts at `V_RUT`, friends never bail.
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features
@@ -563,10 +563,20 @@ Details: `docs/features/menu.md`.
 Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it in their own files; within 0.7 m of the centre line it costs nothing.
 Details: `docs/features/brush.md`.
 
+### Slow areas: boulder gardens, trail splits, fords
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: a shallow riffle with stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `ISLAND_DRAG`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+Must not break: pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
+Details: `docs/features/slowareas.md`.
+
 ### The ambulance
 (the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over.") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `tests/ambulance.test.mjs`.
-Must not break: only `nosedive` at |v| >= `AMBULANCE_V` (30 mph, the speed as the nose drops) sends it; other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.
+Must not break: only `nosedive` at |v| >= `AMBULANCE_V` (30 mph, the speed as the nose drops), or a fall that empties the health meter, sends it; other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.
 Details: `docs/features/ambulance.md`.
+
+### Health
+(the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") 100 per ride; a fall costs `damageFor(cause, speed)` (15 mph 18, 20 mph 24; a hard landing by its impact); healing ours: 1 per 15 s riding, from 15 s after a fall. `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `tests/health.test.mjs`.
+Must not break: damage only in `onCrash`, the player's, while riding with no ambulance (the same gate as the dispatch: 0 always sends it, as reason `'health'`); a 30 mph+ nosedive is 100; whole points; 5 to 7 falls at 15 to 20 mph (the test); reset on a new ride, not on Resume; `?health=off`.
+Details: `docs/features/health.md`.
 
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
@@ -585,18 +595,20 @@ Details: `docs/features/rider-motion.md`.
 
 ## Performance budgets and three.js (measured in software, not on a GPU)
 
-Costs per feature, the latest whole frame and how to measure: `docs/measurements.md`. threejs.org is
-not reachable here: read the JSDoc in `node_modules/three` and `docs/threejs.md` (read it before
-touching shadows, instancing or materials).
+Per-feature costs, the latest whole frame, what blows the budget fastest and how to measure: `docs/measurements.md`.
+
+## What the three.js documentation says that matters here
+
+threejs.org is not reachable here: read `node_modules/three` (our version) and `docs/threejs.md` before
+touching shadows, instancing or materials.
 
 ## Publishing targets
 
 - **claude.ai artifact** (what the owner plays while working):
   https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R. It only serves certain file types:
   no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
-- **GitHub Pages**: `.github/workflows/pages.yml` builds and deploys on every push to
-  `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
-  Actions"; what goes wrong when it is not: `docs/gotchas.md`).
+- **GitHub Pages**: `.github/workflows/pages.yml` deploys every push to `main`:
+  https://thescootai.github.io/Onewheel/ (Pages source "GitHub Actions"; the load-failure screens: `docs/gotchas.md`).
 
 ## Gotchas learned the hard way
 
@@ -627,20 +639,7 @@ touching shadows, instancing or materials).
   fails only when `downloads.idle` is true and something is missing. Test loading changes with a
   throttled connection (CDP `Network.emulateNetworkConditions`), not just on localhost.
 - three r187: `PCFSoftShadowMap` is deprecated (use `PCFShadowMap`); use `THREE.Timer`, not `THREE.Clock`.
-- ez-tree is imported from its source through a Vite alias (`vite.config.js`) so its
-  textures stay separate files. It shares bark textures between trees and stores tiling
-  in `texture.repeat`; `trees.js` bakes that into UVs instead.
-- ez-tree leaf PNGs are premultiplied: un-premultiply (`UNPREMULTIPLY_GLSL`) or cut-out
-  edges go dark.
-- Node's `fetch` ignores the session proxy. Download with `curl`.
-- Asset hosts are allow-listed per cloud environment (`dl.polyhaven.org`,
-  `api.polyhaven.com`, `raw.githubusercontent.com` on the "Onewheel" environment). A 403
-  on CONNECT means the host is not on the list.
-- `playwright` is preinstalled globally and only resolves with `require`, hence
-  `tools/shot.cjs` is CommonJS.
-- Instanced meshes cull themselves (`frustumCulled = false`, own `count`, `_viewMoved`): `tools/cullcheck.cjs`; details `docs/gotchas.md`.
+- More (ez-tree's imports and leaf PNGs, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`): `docs/gotchas.md`.
+- Instanced meshes manage their own culled `count` (`frustumCulled = false`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
   every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
-- Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
-  them back.
-- `prune()` keeps disposed animations' data: `tools/build_riders.mjs` disposes it itself (`docs/gotchas.md`).

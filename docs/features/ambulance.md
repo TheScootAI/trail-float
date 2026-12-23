@@ -1,6 +1,13 @@
-# The ambulance: a 30 mph+ nosedive ends the ride
+# The ambulance: a 30 mph+ nosedive, or no health left, ends the ride
 
 The owner (2026-11-30): "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over."
+Then: "And then the ambulance carts you off when you run out." (of health: `docs/features/health.md`).
+
+**Two reasons** (`ambulance.reason`): `'nosedive'` as below, and `'health'`: any fall whose damage
+empties the health meter (`ambulance.crash(cause, v, travel, out)`, `out` from `Health.fall`; it
+defaults to false, so every other caller is unchanged). Everything after the dispatch is the same;
+the Ride over screen's line says why (`rideOverLine`: "Out of health after a hard landing. The
+paramedics have you.") and its fourth tile is the last fall instead of the nosedive speed.
 
 ## What happens
 
@@ -23,7 +30,8 @@ The owner (2026-11-30): "If you crash from a 30mph+ nosedive there should be an 
    to the hi-lo. After `MEDIC_OUT` 0.5 s two medics get out (inside the van's box at first, so they
    never pop in) and walk at `MEDIC_V` 1.8 m/s to stand `MEDIC_STAND` 0.85 m from the rider.
 5. **Over**: the Ride over screen (`#rideOver`, `rideover.js`): distance (the HUD's unit), ride time,
-   top speed this ride (`hud.top`), the nosedive speed, and **Ride again** (behind the fade: back
+   top speed this ride (`hud.top`), the nosedive speed (or, out of health, the last fall), Falls and
+   Damage taken (`health.js`), in three columns (two on a narrow screen), and **Ride again** (behind the fade: back
    to the ride's start `startS`, distance and battery reset, friends placed, then `start()` from
    `'menu'` exactly as Ride on the title screen, so `hud.newRide()`) or **Menu** (the same reset,
    then the title screen on its last step). Esc / P / gamepad B there is Menu, gamepad Start is Ride again,

@@ -15,7 +15,8 @@ import { TIME } from '../timeofday.js';
 const CELL = 32;
 const STEP = 1; // metres between vertices: the shore is only as smooth as the ground mesh anyway
 const N = CELL / STEP;
-const _w = { level: 0, depth: 0 };
+const _w = { level: 0, depth: 0, ford: 0 };
+const FORD_SHORE = 0.4; // how deep a ford's riffle looks (as metres in from a shore): clear, with the gravel showing through
 
 /** @param big true for a great lake's sheet (greatlake.js): calmer, paler far off, with the sun glittering on it */
 export function makeWaterMaterial(big = false) {
@@ -96,12 +97,14 @@ function buildCell(cx, cz) {
   const R = N + 1;
   const sd = new Float32Array(R * R);
   const level = new Float32Array(R * R); // a lake is level; running water follows the land
+  const ford = new Float32Array(R * R);
   let wet = false;
   for (let j = 0; j < R; j++) {
     for (let i = 0; i < R; i++) {
       const d = waterAt(x0 + i * STEP, z0 + j * STEP, _w);
       sd[j * R + i] = d;
       level[j * R + i] = _w.level;
+      if (_w.ford > 0) ford[j * R + i] = _w.ford; // (a ford's riffle, slowplan.js: a hand of water over pale gravel, so it reads as shallow)
       if (d < 1) wet = true;
     }
   }
@@ -115,7 +118,7 @@ function buildCell(cx, cz) {
     if (index[k] < 0) {
       index[k] = pos.length / 3;
       pos.push(x0 + i * STEP, level[k], z0 + j * STEP);
-      shore.push(Math.min(sd[k], 4));
+      shore.push(Math.min(sd[k] + (Math.max(sd[k], -FORD_SHORE) - sd[k]) * ford[k], 4));
     }
     return index[k];
   };

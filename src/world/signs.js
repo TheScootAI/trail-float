@@ -17,10 +17,13 @@
 // A fifth cell on the top row is the STEEP DROP sign (land.js trailSteepSigns): painted and sized
 // like a tutorial sign (a pictogram of the tread falling away, the word STEEP, two short lines).
 // A sixth column on the top row is the LONG STEEP sign (land.js trailLongSigns): LONG over STEEP,
-// RUTS, ROLL IN SLOW, and a long face with two ruts down it.
+// BRAKE!, RUTS · GO SLOW, and a steep face with two ruts down it.
+// A third row holds the slow areas' signs (land.js trailSlowSigns, world/slowplan.js): FORD / SLOW
+// (stepping slabs over wavy water), BOULDERS / SLOW (rocks either side of a weaving line) and SPLIT /
+// NARROW (the tread forking round an island).
 
 import * as THREE from 'three';
-import { groundHeight, pumpSigns, signCollide, trailheadSigns, trailLongSigns, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
+import { groundHeight, pumpSigns, signCollide, trailheadSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
@@ -46,8 +49,9 @@ const SCALE = 2;
 const CELL_W = 256 * SCALE;
 const CELL_H = 358 * SCALE;
 const ROW2 = 768; // top of the second row (the gap keeps mipmaps of one row out of the other)
+const ROW3 = 1536; // ... and of the third
 const ATLAS_W = 7 * CELL_W; // (four to a row; in the fifth column the STEEP DROP sign on the top row and the pump track's on the second; in the sixth a Sidewinder's trailhead sign on the top row and the SKILLS sign on the second; in the seventh the LONG STEEP sign on the top row)
-const ATLAS_H = 1536;
+const ATLAS_H = 2304;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
 const SKILLS = 'skills'; // before a skills feature in the trail (world/skillplan.js): the sixth column of the second row
 const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'pump', SKILLS];
@@ -55,6 +59,7 @@ const STEEP = 'steep';
 const TRAILHEAD = 'trailhead'; // a Sidewinder's (land.js trailheadSigns): the sixth column of the top row
 const LONG = 'longsteep'; // a long steep's (land.js trailLongSigns): the seventh column of the top row
 const TOP = [STEEP, TRAILHEAD, LONG]; // the top row's tutorial-sized panels, from the fifth column on
+const SLOW = ['ford', 'boulders', 'split']; // the third row: the slow areas' (world/slowplan.js), tutorial-sized
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 // what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
 const TUT_TEXT = {
@@ -64,9 +69,12 @@ const TUT_TEXT = {
   'tut-bonk': ['BONK', 'HOLD JUMP', 'LET GO AS YOU', 'HIT A ROCK'],
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
-  [LONG]: ['LONG STEEP', 'RUTS', 'ROLL IN SLOW'],
+  [LONG]: ['LONG STEEP', 'BRAKE!', 'RUTS \u00b7 GO SLOW'],
   [SKILLS]: ['SKILLS', 'IN THE TRAIL', 'RIDE OR GO ROUND'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
+  ford: ['FORD', 'SLOW', 'STEP STONES \u00b7 WATER'],
+  boulders: ['BOULDERS', 'SLOW', 'WEAVE THROUGH'],
+  split: ['SPLIT', 'NARROW', 'PICK A SIDE'],
 };
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';
@@ -151,26 +159,76 @@ function paintTutorial(g, kind) {
     g.stroke();
     arrowHead(g, 40, 13, Math.atan2(58, 36), 12);
   } else if (kind === LONG) {
-    // a long face, not a lip: a short level, then down and down at a steady slant ...
+    // a long face, not a lip: a short level, then down and down at a steep slant ...
     g.lineWidth = 11;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(-48, -36);
-    g.lineTo(-36, -36);
-    g.lineTo(36, 26);
-    g.lineTo(48, 26);
+    g.moveTo(-50, -42);
+    g.lineTo(-38, -42);
+    g.lineTo(28, 34);
+    g.lineTo(46, 34);
     g.stroke();
     // ... worn into ruts: two grooves running down it, under the line
     g.lineWidth = 7;
     for (const o of [15, 28]) {
       // (offset square to the face, down and to the left: under it)
-      const nx = -0.65 * o;
-      const ny = 0.76 * o;
+      const nx = -0.75 * o;
+      const ny = 0.66 * o;
       g.beginPath();
-      g.moveTo(-26 + nx, -27 + ny);
-      g.lineTo(26 + nx, 17 + ny);
+      g.moveTo(-30 + nx, -33 + ny);
+      g.lineTo(18 + nx, 22 + ny);
       g.stroke();
     }
+  } else if (kind === 'ford') {
+    // flat stones across wavy water
+    g.lineWidth = 6;
+    g.lineCap = 'round';
+    for (const y of [-26, 30]) {
+      g.beginPath();
+      for (let x = -50; x <= 50; x += 4) {
+        const yy = y + 5 * Math.sin(x / 7);
+        if (x === -50) g.moveTo(x, yy);
+        else g.lineTo(x, yy);
+      }
+      g.stroke();
+    }
+    for (const [x, y, w] of [[-34, 2, 26], [-2, -6, 24], [28, 6, 26]]) {
+      roundRect(g, x - w / 2, y - 7, w, 14, 6);
+      g.fill();
+    }
+    g.lineCap = 'butt';
+  } else if (kind === 'boulders') {
+    // a weaving line between boulders
+    g.lineWidth = 6;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-6, 52);
+    g.bezierCurveTo(30, 28, -34, 2, 4, -22);
+    g.bezierCurveTo(22, -34, 10, -44, 6, -52);
+    g.stroke();
+    for (const [x, y, r] of [[-26, 30, 13], [26, 6, 12], [-22, -26, 11], [30, -40, 8]]) {
+      g.beginPath();
+      g.ellipse(x, y, r * 1.15, r, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.lineCap = 'butt';
+  } else if (kind === 'split') {
+    // the tread from above: one path forking round an island and joining again
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0, 52);
+    g.lineTo(0, 34);
+    g.bezierCurveTo(0, 22, -26, 20, -26, 4);
+    g.lineTo(-26, -8);
+    g.bezierCurveTo(-26, -24, 0, -24, 0, -36);
+    g.lineTo(0, -52);
+    g.moveTo(0, 34);
+    g.bezierCurveTo(0, 22, 26, 20, 26, 4);
+    g.lineTo(26, -8);
+    g.bezierCurveTo(26, -24, 0, -24, 0, -36);
+    g.stroke();
+    g.lineCap = 'butt';
   } else if (kind === SKILLS) {
     // a seesaw seen from the side: the plank tipped on its trestle, and the ground
     g.lineCap = 'round';
@@ -275,10 +333,11 @@ function paintTutorial(g, kind) {
     g.fillText(w1, 128, 208);
     g.fillText(w2, 128, 256);
     if (kind === LONG) {
-      // (two lines of caption, a little larger: RUTS, ROLL IN SLOW)
-      g.font = `800 24px ${FONT}`;
-      g.fillText(lines[0], 128, 290);
-      g.fillText(lines[1], 128, 320);
+      // (two lines of caption: BRAKE! large, then RUTS · GO SLOW)
+      g.font = `800 32px ${FONT}`;
+      g.fillText(lines[0], 128, 294);
+      g.font = `800 21px ${FONT}`;
+      g.fillText(lines[1], 128, 322);
       return;
     }
     g.font = `800 22px ${FONT}`;
@@ -294,6 +353,13 @@ function paintTutorial(g, kind) {
     if (w > maxW) g.font = `800 ${Math.floor((px * maxW) / w)}px ${FONT}`;
     g.fillText(text, 128, y);
   };
+  if (SLOW.includes(kind)) {
+    // (the slow areas': the word, then SLOW / NARROW large, then a short line)
+    fit(title, 56, 222, 204);
+    fit(lines[0], 40, 270, 200);
+    fit(lines[1], 22, 312, 200);
+    return;
+  }
   if (kind === TRAILHEAD) fit('SIERRA', 30, 186, 200); // (its name is two words: the small one sits over the title)
   fit(title, 60, kind === TRAILHEAD ? 226 : 222, 200);
   const n = lines.length;
@@ -405,6 +471,13 @@ function paintAtlas() {
     paintTutorial(g, kind);
     g.restore();
   });
+  SLOW.forEach((kind, i) => {
+    g.save();
+    g.translate(i * CELL_W, ROW3);
+    g.scale(SCALE, SCALE);
+    paintTutorial(g, kind);
+    g.restore();
+  });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -414,7 +487,8 @@ function paintAtlas() {
 /** The face of one kind of sign: the panel and its back. */
 function faceGeometry(kind) {
   const top = TOP.includes(kind);
-  const tut = top || TUT_KINDS.includes(kind); // (the STEEP DROP, trailhead and LONG STEEP signs are tutorial-sized panels)
+  const slow = SLOW.includes(kind);
+  const tut = top || slow || TUT_KINDS.includes(kind); // (the STEEP DROP, trailhead, LONG STEEP and slow areas' signs are tutorial-sized panels)
   const pos = [];
   const nrm = [];
   const uv = [];
@@ -437,8 +511,8 @@ function faceGeometry(kind) {
   const h = (PANEL_H / 2) * (tut ? TUT_SCALE : 1);
   const c = tut ? TUT_CENTRE : CENTRE;
   const d = [[-w, c - h], [w, c - h], [w, c + h], [-w, c + h]];
-  const tx = (top ? 4 + TOP.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
-  const ty = tut && !top ? ROW2 : 0;
+  const tx = (top ? 4 + TOP.indexOf(kind) : slow ? SLOW.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
+  const ty = slow ? ROW3 : tut && !top ? ROW2 : 0;
   quad(d, [[tx, ty + CELL_H], [tx + CELL_W, ty + CELL_H], [tx + CELL_W, ty], [tx, ty]], false);
   quad(d, BACK, true);
   const geo = new THREE.BufferGeometry();
@@ -476,7 +550,7 @@ export class Signs {
     };
     this.posts = instanced(new THREE.BoxGeometry(POST, POST_TOP + 0.5, POST).translate(0, (POST_TOP - 0.5) / 2, 0), this.postMaterial, true);
     this.faces = {};
-    for (const kind of [...KINDS, ...TUT_KINDS, ...TOP]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
+    for (const kind of [...KINDS, ...TUT_KINDS, ...TOP, ...SLOW]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
   }
@@ -493,6 +567,7 @@ export class Signs {
     trailLongSigns(z - AHEAD, z + AHEAD, this.near); // LONG STEEP, before the lip of each long steep
     skillSigns(z - AHEAD, z + AHEAD, this.near); // SKILLS, before each feature in the trail (its post is the Skills' collider)
     trailheadSigns(z - AHEAD, z + AHEAD, this.near); // SIERRA SIDEWINDER, at the top of each
+    trailSlowSigns(z - AHEAD, z + AHEAD, this.near); // FORD, BOULDERS, SPLIT: before each ford, boulder garden and trail split (world/slowplan.js)
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {

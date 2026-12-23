@@ -1,7 +1,7 @@
 // Warning signs before the sharp bends (land.js: trailBends, trailSigns, signCollide).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { A_LAT_TRAIL, BoardSim, V_PUSHBACK, steepSpeed, trailSpeed } from '../src/rider/physics.js';
+import { A_LAT_TRAIL, BoardSim, V_PUSHBACK, rutSpeed, slowSpeed, steepSpeed, trailSpeed } from '../src/rider/physics.js';
 import {
   HAIRPIN_RADIUS, SIGN_LEAD, SIGN_OFFSET, SIGN_RADIUS, TRAIL_HALF_WIDTH,
   TUTORIAL_SIGNS, tutorialSigns, tutorialRock, obstacleAt, trailObstacles, cabinDistance, nearestTrail, signCollide, signDistance, trailAhead, trailBends, trailBridges, trailDX, trailLength, trailPlaces, trailSigns, trailX, waterAt,
@@ -82,6 +82,8 @@ test('a slow stretch for the hairpins ahead (trailSpeed) always has a sign behin
   for (let s = 100; s < END - 100; s += 2) {
     if (trailSpeed(s) >= 7) continue;
     if (steepSpeed(s) < 7) continue; // slowing for a steep drop: that has a sign of its own (tests/steepdrop.test.mjs)
+    if (rutSpeed(s) < 7) continue; // slowing for ruts: riders see them (tests/ruts.test.mjs)
+    if (slowSpeed(s) < 7) continue; // slowing for a ford, a boulder garden or a split: each has a sign of its own (tests/slowareas.test.mjs)
     slow++;
     const back = trailAhead(trailAhead(trailAhead(s, -20), -20), -20);
     const near = trailSigns(back - 20, s + 0.01).filter((g) => trailLength(g.s, s) < 80 && trailLength(g.s, s) >= 0);

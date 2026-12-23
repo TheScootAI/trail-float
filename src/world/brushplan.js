@@ -123,7 +123,13 @@ function makeGroup(g, prev) {
       b = trailAhead(b, -10);
       b0 = trailAhead(b, BRUSH_RAMP + BRUSH_CLEAR);
     }
-    const len = trailLength(a, b);
+    let len = trailLength(a, b);
+    if (len > BRUSH_LEN[1] * 1.02) {
+      // (trailAhead walks 300 m in eight strides and can overshoot a winding run: bring it back to BRUSH_LEN[1] of trail)
+      b = trailAhead(b, -(len - BRUSH_LEN[1]));
+      b0 = trailAhead(b, BRUSH_RAMP + BRUSH_CLEAR);
+      len = trailLength(a, b);
+    }
     if (len < BRUSH_LEN[0]) continue;
     // longest first (a run you get lost in), then the bendiest (a corridor you cannot see down) and the flattest
     const ia = idx(a);

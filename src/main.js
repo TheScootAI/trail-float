@@ -20,7 +20,7 @@ import { Traffic } from './world/traffic.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
-import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed, SW_HZ } from './rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop } from './workshop.js';
@@ -41,7 +41,8 @@ import { Sound } from './audio.js';
 import { Chatter, HEAR_DIST, rideVoices } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
-import { Ambulance, rideStats } from './ambulance.js';
+import { Ambulance, rideOverLine, rideStats } from './ambulance.js';
+import { FALL_NAME, Health, REGEN_MIN_V, damageFor } from './health.js';
 import { Rescue } from './world/rescue.js';
 import { RideOver } from './rideover.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
@@ -208,6 +209,12 @@ async function boot() {
   const traffic = new Traffic(scene, forest);
   // a 30 mph+ nosedive: the ambulance and the end of the ride (ambulance.js; drawn by world/rescue.js, built only when needed)
   const ambulance = new Ambulance();
+  // --- health (health.js, docs/features/health.md): falls cost health by speed and cause; at 0 the ambulance comes
+  const health = new Health();
+  if (params.get('health') === 'off') health.enabled = false; // (for comparing: falls cost nothing)
+  hud.healthOff(!health.enabled);
+  let lastImpact = 0; // m/s of the last touchdown (onLand): a hard landing's damage goes by it
+  let lowPending = false; // "Take it easy" waits until the rider is back up
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
@@ -535,19 +542,34 @@ async function boot() {
 
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
+    if (cause === 'rut') hud.toast('Rutted!', 1400);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
     chatter.event({ type: 'crash', who: 'player', cause });
-    rumble.play('crash', clamp(0.55 + Math.abs(v) / 12, 0.55, 1)); // (a 30 mph nosedive: the full thump)
     respawnTimer = MAX_DOWN_TIME;
-    // a nosedive at 30 mph or more: the ambulance comes and the ride is over (ambulance.js). No getting up.
+    // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance
+    let out = false;
+    let hurt = false; // (felt once: the damage's thump when the meter took some, else the crash's)
+    if (state === 'riding' && !ambulance.holds) {
+      const hit = health.fall(cause, v, { impact: cause === 'landing' ? lastImpact : 0 });
+      out = hit.out;
+      if (hit.low) lowPending = true;
+      hud.hurt(hit.damage);
+      hurt = hit.damage > 0;
+      if (sim.onDamage) sim.onDamage(hit.damage, cause, health.value);
+    }
+    if (!hurt) rumble.play('crash', clamp(0.55 + Math.abs(v) / 12, 0.55, 1)); // (a 30 mph nosedive: the full thump)
+    // a nosedive at 30 mph or more, or a fall that empties the health meter: the ambulance comes and the ride is over (ambulance.js). No getting up.
     const sw = sim.travelSign;
-    if (state === 'riding' && ambulance.crash(cause, v, { x: Math.sin(sim.yaw) * sw, z: Math.cos(sim.yaw) * sw })) {
+    if (state === 'riding' && ambulance.crash(cause, v, { x: Math.sin(sim.yaw) * sw, z: Math.cos(sim.yaw) * sw }, out)) {
       respawnTimer = -1;
       hud.toast('Ambulance on the way', 2600);
     }
   };
+  // a fall's damage (health.js), felt: a heavy thump fading, harder the more it cost (rumble.js 'damage'; it stands in for the crash's)
+  sim.onDamage = (damage) => rumble.play('damage', clamp(0.35 + damage / 40, 0.45, 1));
   sim.onLand = (impact) => {
+    lastImpact = impact;
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
     if (impact > 1.5) rumble.play('land', clamp((impact - 1.5) / 4.5, 0.15, 1)); // 6 m/s: full
@@ -578,6 +600,12 @@ async function boot() {
       hud.toast(bonk > 0.75 && charge > 0.9 ? 'Max bonk!' : bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
       chatter.event({ type: 'bonk', who: 'player' });
     }
+  };
+  // a rut crossing rocked the board (physics.js "Ruts"): a jolt the camera feels, and a thump
+  sim.onRut = (kick) => {
+    chase.shake = Math.max(chase.shake, Math.min(0.07, kick * 0.3));
+    sound.thump(1.2 + kick * 12);
+    rumble.play('rut', clamp(kick / 0.15, 0.3, 1)); // (felt as well: rumble.js 'rut'; a kick of 0.2 throws the rider)
   };
   sim.onStick = () => {
     hud.toast('Stuck it!', 900); // a hard landing saved by pulling back on the speed stick (physics.js LAND_PULL)
@@ -705,6 +733,8 @@ async function boot() {
     if (state === 'menu') {
       chatter.event({ type: 'start' });
       hud.newRide();
+      health.reset();
+      lowPending = false;
       rideTime = 0;
       if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · ${input.pad ? 'D-pad up / down for speed' : 'pick speed or stop on the left'}`, 3200);
       try {
@@ -752,7 +782,11 @@ async function boot() {
     rumble.play('over');
     document.body.classList.remove('riding'); // (no jump or pause button)
     hud.el.hud.classList.remove('on');
-    rideOver.show(rideStats({ distance: sim.distance, time: rideTime, top: hud.top, nose: ambulance.speed, metric: hud.metric }));
+    const lastFall = FALL_NAME[ambulance.cause] || '';
+    rideOver.show(
+      rideStats({ distance: sim.distance, time: rideTime, top: hud.top, nose: ambulance.speed, metric: hud.metric, falls: health.falls, taken: health.taken, reason: ambulance.reason, lastFall }),
+      rideOverLine(ambulance.reason, lastFall),
+    );
   }
   /** Behind the fade: everything back to the start, no ambulance; then ride again (as if Ride was tapped) or the title screen. */
   function freshRide(again) {
@@ -763,6 +797,7 @@ async function boot() {
       rideOver.hide();
       rumble.stop();
       ambulance.reset();
+      health.reset();
       rescue.clear();
       sound.siren(0);
       sim.reset(startS);
@@ -1060,7 +1095,7 @@ async function boot() {
     const aim = trailAim(_nt.s, sim.v); // look-ahead, in metres of trail
     const tz = trailAhead(_nt.s, aim);
     const dx = trailDX(tz);
-    const off = aimOffset(_nt.s, tz, sim.v, aim) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside)
+    const off = (aimOffset(_nt.s, tz, sim.v, aim) + laneOffset(_nt.s, tz, sim.v, aim)) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path: slowplan.js)
     autoInput.steer = steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
     autoInput.thr = clamp((Math.min(target, trailSpeed(_nt.s)) - sim.v) * 0.7, -1, 0.85); // slow for a mountain's hairpins
     return autoInput;
@@ -1184,6 +1219,7 @@ async function boot() {
     traffic.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo, state === 'riding');
+    hud.health(health);
   }
 
   // Speed edge blur (speedblur.js): only while riding and not in a fall; eases in and out. ?speedblur=0 off, 2 doubles it.
@@ -1224,6 +1260,9 @@ async function boot() {
     if (state === 'riding') {
       if (!ambulance.holds) rideTime += simDt;
       tick(simDt, auto.on ? autopilot() : drive());
+      health.step(simDt, !ambulance.holds && !sim.crashed && !rider.fall.active && !respawning && Math.abs(sim.v) > REGEN_MIN_V); // (heals slowly while riding clean)
+      // "Take it easy" once the rider is back up after the fall that took health under LOW (held while a subtitle shows)
+      if (lowPending && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds && hud.toast(`Take it easy · ${health.shown}% health`, 2600)) lowPending = false;
       if (respawnTimer > 0) {
         if (rider.settled) respawnTimer = Math.min(respawnTimer, SETTLED_DELAY);
         respawnTimer -= simDt;
@@ -1557,6 +1596,38 @@ async function boot() {
     reach() {
       const s = navScreen();
       return s && s !== 'riding' ? padui.unreachable(navRoot(s)) : null;
+    },
+  };
+  // health for screenshots and tests: .value, damage(cause, mph) costs a fall's damage without a fall (the meter pulses, the
+  // number floats; a knockout sends the ambulance), reset(), set(v); ?health=off turns damage off
+  window.__tf.health = {
+    h: health,
+    get value() {
+      return health.value;
+    },
+    damage(cause = 'rock', mph = 15, impact = 0) {
+      if (state !== 'riding') start();
+      const v = (mph / 2.23694) * sim.travelSign;
+      if (damageFor(cause, v, { impact }) >= health.value && !sim.crashed) {
+        // a knockout: a real fall at that speed (onCrash takes the damage and sends the ambulance)
+        lastImpact = impact;
+        sim.v = v;
+        sim.crash(cause);
+        present(0, true);
+        return { damage: health.lastDamage, out: health.out };
+      }
+      const hit = health.fall(cause, v, { impact });
+      hud.hurt(hit.damage);
+      present(0, true);
+      return hit;
+    },
+    set(v) {
+      health.value = v;
+      present(0, true);
+    },
+    reset() {
+      health.reset();
+      present(0, true);
     },
   };
   window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats

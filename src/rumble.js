@@ -46,6 +46,7 @@ export const EFFECTS = {
   rut: { seg: [[60, 0.35, 0.3]], cool: 120, phone: 15 }, // a rut's sideways kick (scale by its strength)
   nearMiss: { seg: [[40, 0, 0.1], [50, 0.05, 0.25], [60, 0.12, 0.35], [70, 0, 0.12]], cool: 400, phone: 0 }, // a swell
   crash: { seg: [[100, 0.9, 0.85], [160, 0.5, 0.4], [220, 0.25, 0.18], [280, 0.1, 0.06]], cool: 500, phone: 120 }, // a heavy thump, then fading
+  damage: { seg: [[120, 0.9, 0.85], [200, 0.55, 0.45], [260, 0.3, 0.2], [320, 0.12, 0.08]], cool: 500, phone: 140 }, // a fall that cost health (in place of crash): scale by the damage
   over: { seg: [[300, 0.25, 0.2], [450, 0.15, 0.12], [600, 0.06, 0.05]], cool: 2000, phone: 0 }, // the Ride over screen: a long soft fade
 };
 

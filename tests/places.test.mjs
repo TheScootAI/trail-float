@@ -91,9 +91,9 @@ test('riding into a lake is a wipe-out; riding along its shore is not', () => {
 
 const BRIDGES = trailBridges(0, 12000);
 
-test('streams and rivers cross the trail under a bridge that is flush with the tread', () => {
-  const kinds = PLACES.filter((p) => p.type === 'stream' || p.type === 'river');
-  assert.equal(BRIDGES.length, kinds.length, 'every crossing has a bridge');
+test('rivers cross the trail under a bridge that is flush with the tread (a stream is forded: tests/slowareas.test.mjs)', () => {
+  const kinds = PLACES.filter((p) => p.type === 'river');
+  assert.equal(BRIDGES.length, kinds.length, 'every river crossing has a bridge');
   for (const br of BRIDGES) {
     const p = br.place;
     const len = br.sB - br.sA;

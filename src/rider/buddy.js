@@ -23,11 +23,12 @@
 //   ponder   out in front and coming to a steep drop (land.js trailSteepDrops): pull up short of
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
-import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
-import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
+import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
-import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
+import { slowZone, fordNear } from '../world/slowplan.js';
+import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
 const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes to 30 mph before it nosedives, so a player holding 27 or more (deep in the haptic buzz) leaves them until they ease off
@@ -70,6 +71,7 @@ const SKIRT = 0.42;
 const BRUSH_LANE = 0.05; // m off the centre line at the most in a brush run, single file (the bushes' leaves begin at 0.95; at 20 mph a friend's line strays up to 0.75 m in a 35 m bend) ...
 const BRUSH_AHEAD = 9; // ... and a quicker player this close behind (m of trail) is kept behind: nobody passes in there
 const SKIRT_FROM = [8, 16];
+const LANE_EASE = 10; // m of trail parameter over which a friend moves from its side onto a slow area's lane (world/slowplan.js)
 const PONDER_BRAKE = 2.4; // m/s^2 pulling up
 const PONDER_TIME = [6, 10]; // s of standing at the front before rolling in alone
 const PONDER_FRONT = 2.2; // s at the front at the least (one who queued does not go the moment the other has)
@@ -107,6 +109,28 @@ const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
 
+/** No bridge from just behind s to 40 m of trail ahead: somewhere a friend can pull over and stop (not out at the side of a deck, over the river). */
+function dryAhead(s) {
+  const e = trailAhead(s, 40);
+  if (fordNear(s, 50)) return false; // (nor in a ford, slowplan.js)
+  return !trailBridges(s - 600, s + 600).some((b) => b.sB > s - 8 && b.sA < e);
+}
+/**
+ * Which path of trail split z friend `index` takes (slowplan.js trailLane: > 0 the +x one, the left
+ * riding up the trail). Mostly the left, now and then the right by the split's own seed; two friends
+ * take one each, so nobody rides through anybody.
+ */
+export function splitPick(z, index) {
+  const base = hash2i(z.g, Math.round(z.a), 7121) / 4294967296 < 0.25 ? -1 : 1;
+  return index === 0 ? base : -base;
+}
+/** How much of a slow area's lane (slowplan.js) governs where a friend rides at s: 1 from where it begins to where it ends, easing in and out over LANE_EASE. */
+function laneWeight(s) {
+  const z = slowZone(s, LANE_EASE);
+  if (!z) return { z: null, k: 0 };
+  return { z, k: 1 - smoothstep(0, LANE_EASE, Math.max(z.a - s, s - z.b)) };
+}
+
 export class Buddy {
   /** @param index 0 or 1: sets how far ahead and which side of the tread this buddy keeps */
   constructor(index, colliders = []) {
@@ -121,6 +145,7 @@ export class Buddy {
     this.sim = new BoardSim(colliders, 0);
     this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together (so no knock, wobble or speed wobble either: physics.js "Consequence")
     this.sim.wobbleFalls = false; // (and should they ever meet one, never a speed wobble)
+    this.sim.rutFalls = false; // and ride ruts slowly (trailSpeed: V_RUT); a crossing may rock them, never throw them
     this.close = 0; // 0..1, closeness(player speed) smoothed: how far in the friend has come for the player's speed
     this.follow = index === 0 ? 4 : 6; // m behind the player when following
     this.mustChase = false; // true from our own fall until we are back in front
@@ -276,8 +301,9 @@ export class Buddy {
           this.easeGap = this._pick(EASE_GAP);
         }
         if (this.oblivious && (gap < EASE_UNTIL || pv >= own)) this.oblivious = false;
-        if (this.waiting && !brushZone(_b.s)) {
-          // (not in a brush run: there is nowhere to pull over, so ride on out of it first)
+        if (this.waiting && !brushZone(_b.s) && !slowZone(_b.s, 30) && dryAhead(_b.s)) {
+          // (not in a brush run: there is nowhere to pull over, so ride on out of it first; nor where
+          // it would roll to a stop on a bridge, out at the side over the river: past it first)
           this.state = 'wait';
           this.waitedAt = this.age;
         }
@@ -304,6 +330,9 @@ export class Buddy {
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
       // in a brush run there is no room to pass: a friend just ahead of a quicker player keeps ahead of them
       if (gap > 0 && gap < BRUSH_AHEAD && pv > want && brushStrength(trailAhead(_b.s, -gap)) + brushStrength(_b.s) > 0) want = pv + 0.5;
+      // ... nor in a boulder garden's slalom (slowplan.js): single file through the corridor
+      const bz = slowZone(_b.s, 10);
+      if (bz && bz.kind === 'boulders' && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
       want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
     }
@@ -326,6 +355,15 @@ export class Buddy {
     // (the side only: `cut` is what keeps the board from cutting the inside of a bend, so it stays)
     const br = Math.max(brushStrength(_b.s), brushStrength(aimS));
     if (br > 0) side += (clamp(side, -BRUSH_LANE, BRUSH_LANE) - side) * br;
+    // a boulder garden or a trail split (world/slowplan.js): the corridor, or our own path of the split
+    const lw = this.state !== 'wait' ? laneWeight(Math.min(_b.s, aimS)) : null;
+    const lw2 = lw ? laneWeight(Math.max(_b.s, aimS)) : null;
+    if (lw && (lw.k > 0 || lw2.k > 0)) {
+      const zl = lw.k >= lw2.k ? lw.z : lw2.z;
+      const k = Math.max(lw.k, lw2.k);
+      const pick = zl.kind === 'split' ? splitPick(zl, this.index) : 1;
+      side += (laneOffset(_b.s, aimS, sim.v, trailLength(_b.s, aimS), pick) - side) * k;
+    }
     const lat = side + cut;
     const ax = trailX(aimS) + inv * lat;
     const az = aimS - dx * inv * lat;
@@ -335,7 +373,7 @@ export class Buddy {
     inp.steer = want > 0.05 || Math.abs(sim.v) > 0.3 ? steerToward(yawErr) : 0;
     // turning round is done slowly, and never carried into the water beside the trail
     want = Math.max(Math.min(want, V_TURN), want * clamp(1.35 - Math.abs(yawErr), 0.12, 1));
-    if (Math.abs(_b.d) > 1.4 && waterAt(sim.x + Math.sin(sim.yaw) * 1.5, sim.z + Math.cos(sim.yaw) * 1.5) < 0.6) want = 0;
+    if (Math.abs(_b.d) > 1.4 && !fordNear(_b.s, 6) && waterAt(sim.x + Math.sin(sim.yaw) * 1.5, sim.z + Math.cos(sim.yaw) * 1.5) < 0.6) want = 0; // (a ford is crossed through the water)
     this._drive(dt, want);
 
     // everybody comes off sometimes
@@ -343,7 +381,7 @@ export class Buddy {
       this.nextFall -= dt;
       if (this.nextFall <= 0) {
         this.nextFall = this._fallIn();
-        if (waterAt(sim.x, sim.z) > 8) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock');
+        if (waterAt(sim.x, sim.z) > 8 && !slowZone(_b.s, 30)) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock'); // (not in a boulder garden or a split: a fall there is not for a friend)
       }
     }
   }

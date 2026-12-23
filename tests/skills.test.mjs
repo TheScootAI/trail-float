@@ -88,10 +88,11 @@ function rideOver(f, speed, o = {}) {
 
 test('there is one every kilometre or so of trail, of every kind, the same however the list is asked for', async () => {
   const km = trailLength(0, FAR) / 1000;
-  // (34 until the brush runs came: each has the tread to itself, and a slot with one in it found no other site)
-  assert.ok(all.length >= 27 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
+  // (34 until the brush runs came: each has the tread to itself, and a slot with one in it found no other site;
+  // 27 until the boulder gardens and trail splits came, which have it to themselves as well: 26 since, slowplan.js)
+  assert.ok(all.length >= 25 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
   const each = km / all.length;
-  assert.ok(each > 0.95 && each < 1.65, `one every ${each.toFixed(2)} km of trail`);
+  assert.ok(each > 0.95 && each < 1.75, `one every ${each.toFixed(2)} km of trail`);
   for (const kind of SKILL_KINDS) assert.ok(byKind(kind).length >= 3, `only ${byKind(kind).length} of ${kind}`);
   // the first is the one the owner named first, early, and after the tutorial stretch
   assert.equal(all[0].kind, 'seesaw');
@@ -111,7 +112,7 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   });
   // they come round in turn; where only the kind before will fit, it is that one again
   assert.ok(twice <= 3, `${twice} times the same kind twice running`);
-  assert.ok(longest < 3800, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one)
+  assert.ok(longest < 4400, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one; 3.9 since the rut sections and the longer long steeps took some; 4.3 since a brush run took the straight between the cabin and the river at s 18267)
   // windows give the same records
   const part = trailSkills(9000, 14000);
   assert.deepEqual(part.map((f) => f.s), all.filter((f) => f.s >= 9000 && f.s < 14000).map((f) => f.s));
@@ -336,7 +337,10 @@ test('nothing about one throws a board: across it, onto the foot of a ramp from 
       for (let t = 0; t < 1.6 && !sim.crashed; t += DT) {
         sim.step(DT, { thr: 0, steer: 0 });
         on = on || !!sim.deck;
-        up = Math.max(up, sim.vy);
+        // (only about the feature: a board sent on across the trail at 23 mph meets the hillside beyond it. One
+        // that did at the seesaw at s 27159, 4.6 m past the line, rose at 5.2 m/s off the land's own bank: the
+        // same ground and the same 5.2 before the slow areas came, whose new features only changed which boards were drawn)
+        if (Math.abs(skillLocal(f, sim.x, sim.z, {}).w) < f.hw + 3.2) up = Math.max(up, sim.vy);
         high = Math.max(high, sim.y - surfaceHeight(sim.x, sim.z));
       }
       if (on) crossed++;

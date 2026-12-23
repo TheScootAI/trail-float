@@ -441,3 +441,29 @@ Not verified: how it feels in motion on a phone (the stills show edge streaks wi
 black corners, no seam; the per-pixel jitter is faint grain in motion), real GPU time, a pixel diff of
 blur against no blur (the scene differs frame to frame in this container, so only the grade pass was
 compared against itself).
+
+## Wobble turned down (2026-11-30)
+
+The owner, after playing: **"There is WAAAAAAY to much wobble when going fast. I thought it was bugged.
+Just a little is needed."** The consequence stays (the knock's cost, the speed wobble you save by easing off
+or that throws you if you hold on); only what is SHOWN and how often changed. Measured in `BoardSim` (no
+GPU; feel on a phone not checked), peak roll shown on the board and rider, 18 cm rock hit near the centre:
+
+| | before | after |
+| --- | --- | --- |
+| knock, 18 cm, 15 mph | 0 | 0 |
+| knock, 18 cm, 20 mph | 5.5 deg | 2.8 deg |
+| knock, 18 cm, 25 mph | 11.1 deg | 5.5 deg |
+| knock, 12 cm, 20 / 25 mph | 3.7 / 7.4 deg | 1.9 / 3.7 deg |
+| speed wobble shown, start (swA 0.1) | 5.7 deg | 1.1 deg |
+| speed wobble shown, peak before the throw (swA 0.6) | 34 deg | 6.9 deg |
+| chase camera aim, worst frame (60 fps) | 0.14 deg | 0.09 deg (it was never the camera: `camera.js` filters the heading) |
+| speed wobbles over z 0 to 31200, Skyline 24 mph, line held | 60 (1.9 a km) | 13 (0.42 a km) |
+| same at 26 mph | 71 (2.3 a km) | 15 (0.48 a km) |
+
+What changed: `WOB_ROLL` 0.16 to 0.08, `WOB_YAW` 0.25 to 0.09, `WOB_KICK` 0.035 to 0.02; `SW_SHOW` 0.2: the
+speed wobble's `swA` and `SW_CRASH` (the logic, the 1.6 to 2.3 s timing) are untouched, only the roll and yaw
+it adds are scaled by it. A speed wobble now needs a rock of `SW_MIN_H` 0.16 m or taller met more than
+`SW_SIDE` 0.55 of its half-extent off centre (it was any glancing hit on any height). The HUD's "Wobble:
+ease off!" and the haptics (`speedWobble`) are now the main signal. The idle bob in `idle.js` is not part of it
+(hips only, centimetres). Pinned by `tests/jump.test.mjs` ("the wobble is only a little").

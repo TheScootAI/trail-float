@@ -12,7 +12,7 @@ import {
 } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { brushZone } from '../src/world/brushplan.js';
-import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, DT, offLine } from './helpers.mjs';
 
 const END = 31200; // sixty places: seven mountains (three more of their slots are Sidewinders), and so seven pump tracks
 const pumps = trailPumps(0, END);
@@ -314,7 +314,7 @@ test('the autopilot rides every bend, bermed or not: 20 km flat out, and the fir
         sim.step(DT, { thr: autopilotThrottle(sim, cruise(speed)(sim)), steer: autopilotSteer(sim) });
         assert.equal(sim.crashed, false, `${speed} m/s: ${sim.crashCause} at ${sim.z.toFixed(0)}`);
         assert.ok(t < 600, `${speed} m/s: stuck at ${sim.z.toFixed(0)}`);
-        if (sim.grounded) far = Math.max(far, Math.abs(nearestTrail(sim.x, sim.z, nt).d));
+        if (sim.grounded) far = Math.max(far, offLine(sim.x, sim.z, nt)); // (off its line: a slow area's lane, slowplan.js)
       }
       start = m.s0 + m.half + 2;
     }
@@ -427,11 +427,11 @@ function ridePump(p, { speed, thr, pumping = true, friends = false }) {
     sim.step(DT, { thr: inside && thr !== undefined ? thr : autopilotThrottle(sim, cruise(speed)(sim)), steer: autopilotSteer(sim), jump: false });
     for (const b of buddies) {
       b.step(DT, sim);
-      if (b.sim.z > p.a && b.sim.z < p.b) r.friendOff = Math.max(r.friendOff, Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d));
+      if (b.sim.z > p.a && b.sim.z < p.b) r.friendOff = Math.max(r.friendOff, offLine(b.sim.x, b.sim.z, nt));
     }
     if (!inside) continue;
     r.time += DT;
-    r.off = Math.max(r.off, Math.abs(nearestTrail(sim.x, sim.z, nt).d));
+    r.off = Math.max(r.off, offLine(sim.x, sim.z, nt));
     r.min = Math.min(r.min, sim.v);
     r.max = Math.max(r.max, sim.v);
     r.pushback = Math.max(r.pushback, sim.pushback);

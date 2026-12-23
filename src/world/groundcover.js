@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { inBrush } from './brushplan.js';
+import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
@@ -546,6 +547,7 @@ export class GroundCover {
       if (landmarkDistance(x, z) < 0.6) return null; // nor inside a landmark or on its pad
       if (skillDistance(x, z) < 0.3) return null; // nor under a skills feature, or in the lanes on and off it
       if (inBrush(x, z)) return null; // nor in a brush run's field: the bushes are all there is (forest.js), no double planting
+      if (rockDistance(x, z) < 0.25) return null; // nor inside a boulder (slowplan.js)
       return v.set(x, groundHeight(x, z), z);
     };
     const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
@@ -710,6 +712,37 @@ export class GroundCover {
         v.set(o.x, groundHeight(o.x, o.z) + o.h - size[1] * sy, o.z);
         yawQ(o.yaw);
         put(`rock${k}`);
+      }
+
+      // A boulder garden's boulders and a split island's rocks (world/slowplan.js): a rock scan the
+      // boulder's size, sunk a quarter of its radius, standing 1.1 to 1.5 radii; solid, with the
+      // circle physics.js runs every board into (here for the tumbling body and the near misses).
+      for (const zn of [...trailBoulders(z0 - 200, z0 + CELL + 200), ...trailSplits(z0 - 200, z0 + CELL + 200)]) {
+        for (const b of zn.rocks) {
+          if (b.x < x0 || b.x >= x0 + CELL || b.z < z0 || b.z >= z0 + CELL) continue;
+          const k = Math.floor(((b.seed * 7.31) % 1) * V.rock);
+          const size = this.rockSize[k];
+          const tall = b.r * (1.3 + 0.5 * ((b.seed * 3.7) % 1)) * (b.role === 'island' ? 0.7 : 1);
+          const sy = (tall + 0.25 * b.r) / size[1];
+          s.set((2.1 * b.r) / size[0], sy, (2.1 * b.r) / size[2]);
+          v.set(b.x, groundHeight(b.x, b.z) + tall - size[1] * sy, b.z);
+          yawQ(b.seed * Math.PI * 2);
+          put(`rock${k}`);
+          solids.push(b.x, b.z, b.r);
+        }
+      }
+      // ... and a ford's flat stepping slabs: a rock scan flattened to the slab, its top at the slab's (ridden over: not solid)
+      for (const f of trailFords(z0 - 40, z0 + CELL + 40)) {
+        for (const q of f.slabs) {
+          if (q.x < x0 || q.x >= x0 + CELL || q.z < z0 || q.z >= z0 + CELL) continue;
+          const k = Math.floor(q.variant * V.rock);
+          const size = this.rockSize[k];
+          const sy = (q.top - groundHeight(q.x, q.z) + 0.16) / size[1];
+          s.set((2.1 * q.b) / size[0], sy, (2.1 * q.a) / size[2]);
+          v.set(q.x, q.top + 0.04 - size[1] * sy, q.z); // (a scan's top is a dome: its crown a little over the flat the wheel rides, its shoulders under it)
+          yawQ(q.yaw);
+          put(`rock${k}`);
+        }
       }
 
       // a log holds the lip of each drop

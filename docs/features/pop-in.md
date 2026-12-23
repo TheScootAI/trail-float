@@ -113,3 +113,13 @@ pair of the five worst. Software GL: 3 to 25 s a step, so 12 s of riding is 4 to
   looks better than it is (the first version of the meter ran each once a step).
 - Not verified: how it feels on a phone, frame rate on a GPU, how the thinning far shadows read
   while riding (stills cannot show motion; the meter says each step changes a few pixels).
+
+## The rule as it stood in CLAUDE.md
+
+**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls.**
+Anything entering or leaving a drawn set must dither or thin across a band, with the CPU's set
+change outside it. A tree casts if its shadow can reach the disc where shadows are drawn
+(`castsInto` in `util.js`, `shadowPlan()` in `env.js`): at sunset that is 6.7 times its height
+up-sun, so casters are capped at `quality.shadowCap` and thin away over its last 30% in the
+depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Details:
+`docs/features/pop-in.md`.

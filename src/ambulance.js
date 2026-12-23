@@ -6,8 +6,10 @@
 //   along the trail toward the player from APPROACH metres ahead, slowing to a stop with its nose
 //   STOP_GAP short of the body, SIDE off the centre line on the other side from it) -> stopped (lights
 //   and siren for SHOW_TIME, two medics walk to the rider) -> over (main.js shows the Ride over screen).
-// Only a nosedive at AMBULANCE_V or more (|v| along the nose as the nose drops: riding switch counts)
-// sends it; every other fall is a fall as before. One per ride: reset() is "Ride again" or Menu.
+// A nosedive at AMBULANCE_V or more (|v| along the nose as the nose drops: riding switch counts)
+// sends it (reason 'nosedive'), and so does any fall that empties the health meter (reason 'health':
+// src/health.js, the owner: "And then the ambulance carts you off when you run out."); every other
+// fall is a fall as before. One per ride: reset() is "Ride again" or Menu.
 // Nothing here is solid and nothing samples anything but land.js (the trail line and surfaceHeight).
 
 import { V_NOSE } from './rider/physics.js';
@@ -56,6 +58,8 @@ export class Ambulance {
     this.t = 0; // s in the current state
     this.v = 0; // m/s along the trail
     this.speed = 0; // |v| of the nosedive that sent it
+    this.reason = ''; // 'nosedive' (30 mph+) or 'health' (the meter ran out)
+    this.cause = ''; // the crash cause of the fall that sent it
     this.dir = 1; // the way along the trail (increasing s) the player was going
     this.sStop = 0; // the trail point its middle stops at
     this.left = 0; // m of trail still to drive
@@ -80,11 +84,16 @@ export class Ambulance {
   }
 
   /**
-   * The player crashed. `travel` is the way they were going over the ground ({x, z}, any length).
+   * The player crashed. `travel` is the way they were going over the ground ({x, z}, any length);
+   * `out` true when this fall emptied the health meter (health.js): it comes whatever the cause.
    * @returns true if this sent the ambulance (only from idle: one per ride)
    */
-  crash(cause, v, travel) {
-    if (this.state !== 'idle' || !needsAmbulance(cause, v)) return false;
+  crash(cause, v, travel, out = false) {
+    if (this.state !== 'idle') return false;
+    const dive = needsAmbulance(cause, v);
+    if (!dive && !out) return false;
+    this.reason = dive ? 'nosedive' : 'health';
+    this.cause = cause;
     this.state = 'dispatched';
     this.t = 0;
     this.speed = Math.abs(v);
@@ -210,15 +219,27 @@ export function clock(seconds) {
 }
 
 /**
- * The ride's numbers, as the HUD shows them. distance m, time s, top and nose m/s, metric as the HUD's unit.
+ * The ride's numbers, as the HUD shows them. distance m, time s, top and nose m/s, metric as the HUD's unit;
+ * falls and taken (damage points) from health.js; reason the ambulance's ('nosedive' shows the nosedive
+ * speed, 'health' the fall that emptied the meter, lastFall its name).
  * @returns [[label, value], ...]
  */
-export function rideStats({ distance, time, top, nose, metric }) {
+export function rideStats({ distance, time, top, nose, metric, falls = 0, taken = 0, reason = 'nosedive', lastFall = '' }) {
   const speed = (v) => (metric ? (v * 3.6).toFixed(1) + ' km/h' : (v * MPH).toFixed(1) + ' mph');
   return [
     ['Distance', metric ? (distance / 1000).toFixed(2) + ' km' : (distance / 1609.344).toFixed(2) + ' mi'],
     ['Ride time', clock(time)],
     ['Top speed', speed(top)],
-    ['Nosedive at', speed(nose)],
+    reason === 'health' ? ['Last fall', bare(lastFall) || 'Wipe-out'] : ['Nosedive at', speed(nose)],
+    ['Falls', String(falls)],
+    ['Damage taken', String(Math.round(taken))],
   ];
+}
+
+/** "a hard landing" -> "Hard landing" (health.js FALL_NAME, for a tile). */
+const bare = (name) => name.replace(/^(a|the) /, '').replace(/^./, (c) => c.toUpperCase());
+
+/** The Ride over screen's line under the title. */
+export function rideOverLine(reason, lastFall) {
+  return reason === 'health' ? `Out of health after ${lastFall || 'one fall too many'}. The paramedics have you.` : 'A big nosedive. The paramedics have you.';
 }

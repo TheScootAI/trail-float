@@ -1,18 +1,19 @@
-// A long steep's ruts (land.js "Long steeps"): grooves a third of a metre wide along the fall line.
+// Ruts (land.js "Long steeps" and "Rut sections"): grooves a third of a metre wide down a long
+// steep's face, and along the tread of a rut section.
 // The terrain mesh has a vertex every half metre at best, so it cannot show them; and the wheel
 // rides them (they are in surfaceHeight, not groundHeight). So, like a bridge deck, they are drawn
-// here: one fine strip per long steep, laid over the tread from the top of the face to the end of the
-// ruts down the run-out, its vertices sampled from surfaceHeight itself (what the wheel rides on)
+// here: one fine strip per long steep (laid over the tread from the top of the face to the end of the
+// ruts down the run-out) and per rut section (its whole length), its vertices sampled from surfaceHeight itself (what the wheel rides on)
 // a couple of centimetres proud, so the ground under it stays whole at every detail level and
 // nothing has to be cut out of it. It uses the ground's own material (terrain.js terrainVariant: the
 // same textures and shader, the tread's look from the same distance to the centre line), with
 // vertex colours that darken the grooves and dust the ridges, and a scatter of grit.
 //
-// Cost: one draw call and about 25k triangles per long steep within BUILD of the camera (there is
-// one at a time at most); receives shadows, casts none.
+// Cost: one draw call and about 30k triangles per long steep, 15 to 30k per rut section, within BUILD
+// of the camera (one or two at a time); receives shadows, casts none.
 
 import * as THREE from 'three';
-import { biome, openness, rutHeight, surfaceHeight, trailDX, trailLongSteeps, trailX } from './land.js';
+import { biome, openness, rutHeight, surfaceHeight, trailDX, trailLongSteeps, trailRutSections, trailX } from './land.js';
 import { terrainVariant } from './terrain.js';
 
 const BUILD = 650; // m of world z: build a long steep's strip when its lip comes this close ...
@@ -21,8 +22,9 @@ const HALF = 1.45; // m either side of the centre line (the spoil ends by about 
 const ACROSS = 0.06; // m between vertices across the tread: five or six to a groove
 const ALONG = 0.2; // m of trail between rows
 const LIFT = 0.025; // m the strip lies over the riding surface, so the terrain mesh never shows through
-const T0 = -1.5; // m of trail from the lip where the strip begins (the ruts begin half a metre over it) ...
+const T0 = -1.5; // m of trail from a long steep's lip where the strip begins (the ruts begin half a metre over it) ...
 const T1 = 21; // ... and how far past the bottom of the face it runs (they fade out by 18)
+const SEC = 1; // m of trail a rut section's strip runs beyond each of its ends (its grooves are gone by them)
 
 const _r = { r: 0, g: 0 };
 const hash = (i, j) => {
@@ -32,18 +34,19 @@ const hash = (i, j) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-/** The strip of one long steep, in metres about (d.x, 0, d.z). */
+/** The strip of one long steep or rut section, in metres about (d.x, 0, d.z). */
 function buildStrip(d) {
   const cols = Math.round((2 * HALF) / ACROSS) + 1;
-  const t1 = d.len + T1;
-  const rows = Math.round((t1 - T0) / ALONG) + 1;
+  const t0 = d.kind === 'long' ? T0 : -SEC;
+  const t1 = d.kind === 'long' ? d.len + T1 : d.len + SEC;
+  const rows = Math.round((t1 - t0) / ALONG) + 1;
   const pos = new Float32Array(rows * cols * 3);
   const col = new Float32Array(rows * cols * 3);
   const land = new Float32Array(rows * cols * 3);
   const berm = new Float32Array(rows * cols * 2);
   for (let j = 0; j < rows; j++) {
-    const t = T0 + j * ALONG;
-    // the trail parameter t metres of trail from the lip (the record's arc-length table)
+    const t = t0 + j * ALONG;
+    // the trail parameter t metres of trail from the lip (the start) (the record's arc-length table)
     const u = (t / d.STEP) + d.n0;
     const iu = Math.max(0, Math.min(d.S.length - 2, Math.floor(u)));
     const s = d.S[iu] + (d.S[iu + 1] - d.S[iu]) * (u - iu);
@@ -113,7 +116,7 @@ export class Ruts {
     this.group = new THREE.Group();
     this.group.name = 'ruts';
     scene.add(this.group);
-    this.built = new Map(); // lip s -> mesh
+    this.built = new Map(); // 'long 5816' / 'ruts 2755' -> mesh
     this.at = null;
   }
 
@@ -121,23 +124,25 @@ export class Ruts {
     const z = camera.position.z;
     if (this.at !== null && Math.abs(z - this.at) < 10) return;
     this.at = z;
-    for (const d of trailLongSteeps(z - BUILD, z + BUILD)) {
-      if (this.built.has(d.s)) continue;
+    for (const d of [...trailLongSteeps(z - BUILD, z + BUILD), ...trailRutSections(z - BUILD, z + BUILD)]) {
+      const key = d.kind + ' ' + d.s;
+      if (this.built.has(key)) continue;
       const mesh = new THREE.Mesh(buildStrip(d), this.material);
       mesh.position.set(d.x, 0, d.z);
       mesh.receiveShadow = true;
       mesh.renderOrder = 1; // (with the ground: after the trunks and undergrowth, so the depth test rejects what they hide)
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
-      mesh.name = 'ruts ' + d.s;
+      mesh.name = 'ruts ' + key;
+      mesh.userData.s = d.s;
       this.group.add(mesh);
-      this.built.set(d.s, mesh);
+      this.built.set(key, mesh);
     }
-    for (const [s, mesh] of this.built) {
-      if (Math.abs(s - z) < DROP) continue;
+    for (const [key, mesh] of this.built) {
+      if (Math.abs(mesh.userData.s - z) < DROP) continue;
       this.group.remove(mesh);
       mesh.geometry.dispose();
-      this.built.delete(s);
+      this.built.delete(key);
     }
   }
 }

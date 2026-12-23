@@ -98,13 +98,27 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 
 ## Long steeps: how it rides
 
-- **How it rides** (all of them): held at 3 or 6 m/s the wheel never leaves the ground; let go at the
-  lip it reaches 3.5 to 4.6 m/s at the bottom from 3, 5.2 to 5.8 from 6, and slows to 7.0 to 7.4
-  from 9 (the rider's own `SLOPE_HOLD` and drag; nothing changed in the physics for it). The lip
-  throws no air below about 10.7 m/s. A hop at 9 or 11 m/s flies 0.4 to 0.8 s and lands on the
-  face (it falls away under you: no crash). The risk is leaning down it: held full lean from 9 m/s
-  reaches about 12.7 m/s at the bottom, through pushback, and noses over on 5 of the 19
-  (`noseSpeed`: 32 mph downhill). `CRASH_IMPACT`, `BANK_E`, `SIDE_PULL` and `SLOPE_HOLD` are untouched.
+- **Rebuilt steep and long** (the owner: "The long steep is not steep at all"; 2026-11-30, eleven in
+  65 km, `tests/longsteep.test.mjs`): held at 3 or 6 m/s the wheel never leaves the ground and
+  reaches the bottom at that speed; full brake from 6 m/s at the lip stops 8.7 to 11.2 m down the
+  face; let go at the lip it runs away (the hold gives out on the face, `RUT_HOLD`): 7.7 to 9.5 m/s
+  at the bottom from 3, 8.3 to 9.6 from 6, 8.1 to 9.7 from 9. Held full lean from 9 m/s: 5 nosedive,
+  4 are thrown by the ruts, 2 reach the bottom over 22 mph. A hop at 9 or 11 m/s lands on the face.
+- **The first version** (22 to 30 m at 20 to 32 %, nineteen in 65 km): held at 3 or 6 m/s the wheel
+  never left the ground; let go at the lip it reached 3.5 to 4.6 m/s at the bottom from 3, 5.2 to
+  5.8 from 6, and slowed to 7.0 to 7.4 from 9. Held full lean from 9 m/s it reached about 12.7 m/s
+  and nosed over on 5 of the 19.
+
+## Ruts: how they ride
+
+- Crossing (every crossable rut section in 65 km, `tests/ruts.test.mjs`): 7 mph at up to 45 degrees,
+  no kick; 10 mph at 20 degrees, kicks up to 0.12 (`RUT_BAIL` 0.2), a rock of a few degrees, never
+  thrown; 12 mph at 25 degrees and 20 mph at 15 degrees, thrown at every site. Straight down the
+  middle at 25 mph: rocked in most sections, thrown in none; weaving (steer 0.8 at 1.2 s) at 25 mph,
+  2 of 34 thrown, at 7 mph none. Redwood changing sides every 1.5 s: 10 mph none, 20 mph 5 of 34
+  (15 mph about 4). Followers at `V_RUT` 3.2 m/s: no kick anywhere.
+- Cost: a section's strip is 15 to 30k triangles and one draw call within 650 m (the long steep's
+  about 30k); building one samples `surfaceHeight` 6 to 13k times. Not measured on a GPU.
 
 ## Skills features: how they ride
 
@@ -197,3 +211,13 @@ dropped. Pop-in (`tools/popmeter.cjs`, from z 6370 into run 2, changed px per me
 the rest unchanged): Low day 838 (318 before), Low sunset 1070 (366), High day 63 (9); High sunset
 not measured (each run takes 10 minutes and more here). Culling check: nothing missing on Low and
 High, day and sunset; the brush prototype's shadow casters the fullest buffer at 64 to 71%.
+
+## The budget note that was in CLAUDE.md
+
+Per-feature costs (with and without each group) are in `docs/measurements.md`; the old baseline
+and its history in `docs/rules.md`. The latest whole frame at `z=420` (time-of-day work): Low 179
+draw calls and 0.60M triangles. What blows the budget fastest: anything instanced around the camera
+without view culling, full meshes in the shadow map, alpha-tested foliage overdraw, instancing a
+scanned mesh over ~1,500 triangles by the hundred, post passes on the multisampled target. To
+measure, set `info.autoReset = false`, render, read, then render again with
+`renderer.shadowMap.autoUpdate = false` to split colour from shadow.

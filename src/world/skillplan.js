@@ -44,11 +44,12 @@
 
 import {
   groundHeight, nearestTrail, trailX, trailDX, trailAhead, trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain,
+  trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain,
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
 import { trailBrush } from './brushplan.js'; // (the brush runs: they read nothing of this file)
+import { trailBoulders, trailSplits, trailFords } from './slowplan.js'; // (the boulder gardens, splits and fords: likewise)
 import { hash2i, makeRng } from '../util.js';
 
 const SEED = 77123;
@@ -273,6 +274,7 @@ function makeSkill(k, prev, ordinal, counts) {
   for (const p of trailPumps(B - 2 * PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([p.a - 36, p.b + 36]);
   for (const d of trailSteepDrops(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.s - 56, d.s + 62]);
   for (const d of trailLongSteeps(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]); // (and a long steep, its run-up to the end of its run-out)
+  for (const d of trailRutSections(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.a - 10, d.b + 10]); // (and a rut section: the ruts are its feature)
   // the warning signs keep their stretch, and so does whoever stands by the trail (a ranger, a truck on the shoulder)
   for (const p of postsBetween(B - 100, B + PLACE_PERIOD + 100)) no.push([p.s - 24, p.s + 24]);
   for (const g of [...trailSigns(B - 100, B + PLACE_PERIOD + 100), ...trailSteepSigns(B - 100, B + PLACE_PERIOD + 100), ...trailLongSigns(B - 100, B + PLACE_PERIOD + 100), ...pumpSigns(B - 100, B + PLACE_PERIOD + 100)]) no.push([g.s - 20, g.s + 20]);
@@ -280,6 +282,9 @@ function makeSkill(k, prev, ordinal, counts) {
   // a power line's cut: nothing is built under the wires
   for (const lm of trailLandmarks(B - 200, B + PLACE_PERIOD + 200)) if (lm.type === 'powerline') no.push([lm.s - 45, lm.s + 45]);
   for (const z of trailBrush(B - PLACE_PERIOD - 700, B + 2 * PLACE_PERIOD + 700)) no.push([z.a0 - 30, z.b0 + 30]); // a brush run has the tread to itself (brushplan.js)
+  // so does a boulder garden or a trail split, and a ford with its sign (slowplan.js: picked before this, and never reads it)
+  for (const z of [...trailBoulders(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300), ...trailSplits(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300)]) no.push([z.a0 - 12, z.b0 + 12]);
+  for (const f of trailFords(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([f.s0 - f.half - 40, f.s0 + f.half + 30]);
   // The tread's own ledges, rocks and roots: the timber stands on the tread, so none of those
   // under it, nor on the way in or the landing (a kicker: see straight, below)
   for (const d of trailDrops(B - 60, B + PLACE_PERIOD + 60)) no.push([d.s - 3, d.s + 12]);

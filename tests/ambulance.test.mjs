@@ -2,7 +2,7 @@
 // 30mph+ nosedive there should be an ambulance and the ride is over."
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Ambulance, AMBULANCE_V, APPROACH, DISPATCH_DELAY, SHOW_TIME, STOP_GAP, NOSE, needsAmbulance, rideStats, clock } from '../src/ambulance.js';
+import { Ambulance, AMBULANCE_V, APPROACH, DISPATCH_DELAY, SHOW_TIME, STOP_GAP, NOSE, needsAmbulance, rideStats, rideOverLine, clock } from '../src/ambulance.js';
 import { BoardSim, V_NOSE, steerToward } from '../src/rider/physics.js';
 import { nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
@@ -33,6 +33,24 @@ test('a slow nosedive, then a fast one in the same ride: one ambulance, for the 
   assert.equal(a.state, 'dispatched');
   assert.ok(Math.abs(a.speed * MPH - 31) < 1e-9);
   assert.equal(a.crash('nosedive', mph(33), { x: 0, z: 1 }), false, 'one per ride');
+});
+
+test('health knockout: any cause sends it once (reason health); a 30 mph+ nosedive stays reason nosedive', () => {
+  const a = new Ambulance();
+  assert.equal(a.crash('rock', mph(15), { x: 0, z: 1 }), false, 'not out: a fall as before');
+  assert.equal(a.crash('rock', mph(15), { x: 0, z: 1 }, true), true, 'out of health');
+  assert.equal(a.reason, 'health');
+  assert.equal(a.cause, 'rock');
+  assert.equal(a.holds, true, 'respawn() refuses while it holds the ride');
+  assert.equal(a.crash('landing', mph(10), { x: 0, z: 1 }, true), false, 'exactly one');
+  assert.equal(a.crash('nosedive', mph(31), { x: 0, z: 1 }, true), false);
+  a.reset();
+  assert.equal(a.reason, '');
+  assert.equal(a.crash('nosedive', mph(31), { x: 0, z: 1 }, true), true);
+  assert.equal(a.reason, 'nosedive', 'a big nosedive keeps its own reason (and its screen)');
+  const b = new Ambulance();
+  assert.equal(b.crash('water', mph(6), { x: 0, z: 1 }, true), true);
+  assert.equal(b.reason, 'health');
 });
 
 /** Run an ambulance to the end beside a body lying at trail point s; returns the states seen, in order, with their times. */
@@ -105,9 +123,14 @@ test('the ride-over numbers, in the HUD units', () => {
   assert.equal(clock(65.9), '1:05');
   assert.equal(clock(3725), '1:02:05');
   const us = Object.fromEntries(rideStats({ distance: 1609.344 * 2.5, time: 125, top: mph(31.24), nose: mph(30.4), metric: false }));
-  assert.deepEqual(us, { Distance: '2.50 mi', 'Ride time': '2:05', 'Top speed': '31.2 mph', 'Nosedive at': '30.4 mph' });
+  assert.deepEqual(us, { Distance: '2.50 mi', 'Ride time': '2:05', 'Top speed': '31.2 mph', 'Nosedive at': '30.4 mph', Falls: '0', 'Damage taken': '0' });
   const si = Object.fromEntries(rideStats({ distance: 4020, time: 59, top: 10, nose: 13.5, metric: true }));
-  assert.deepEqual(si, { Distance: '4.02 km', 'Ride time': '0:59', 'Top speed': '36.0 km/h', 'Nosedive at': '48.6 km/h' });
+  assert.deepEqual(si, { Distance: '4.02 km', 'Ride time': '0:59', 'Top speed': '36.0 km/h', 'Nosedive at': '48.6 km/h', Falls: '0', 'Damage taken': '0' });
+  // out of health: the fall that did it instead of a nosedive speed, and the falls and damage taken
+  const ko = Object.fromEntries(rideStats({ distance: 1609.344, time: 300, top: mph(20), nose: 0, metric: false, falls: 6, taken: 104.4, reason: 'health', lastFall: 'a hard landing' }));
+  assert.deepEqual(ko, { Distance: '1.00 mi', 'Ride time': '5:00', 'Top speed': '20.0 mph', 'Last fall': 'Hard landing', Falls: '6', 'Damage taken': '104' });
+  assert.match(rideOverLine('health', 'a hard landing'), /^Out of health after a hard landing\./);
+  assert.match(rideOverLine('nosedive'), /nosedive/);
 });
 
 // --- with the board: held at 31 mph with full lean on a flat stretch of the real trail, it nosedives

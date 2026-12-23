@@ -5,7 +5,8 @@
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
-import { brushHold } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
+import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
+import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -239,7 +240,7 @@ const SW_EVERY = 24;
 export function setCourse(name) {
   if (!COURSES.includes(name)) name = 'endless';
   if (name === course) return;
-  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size) throw new Error('setCourse: the world has already been sampled');
+  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size || rutSecs.size) throw new Error('setCourse: the world has already been sampled');
   course = name;
 }
 export const getCourse = () => course;
@@ -1023,7 +1024,7 @@ function makePlace(k) {
     p.wave = river ? 65 + rng() * 25 : 24 + rng() * 10;
     p.flat = [river ? 16 : 9, 45];
     p.half = p.flat[0];
-    p.water = p.level - (river ? 1.3 : 0.7); // at the crossing; further off it follows the lie of the land
+    p.water = p.level - (river ? 1.3 : FORD_LOW); // at the crossing; further off it follows the lie of the land (a stream is forded: slowplan.js fordOf)
     p.depth = river ? 1.4 : 0.45;
   } else if (type === 'cabin') {
     // A log cabin in a clearing, set back from the trail and facing it, on a levelled pad.
@@ -1069,7 +1070,8 @@ export function trailPlaces(s0, s1, out = []) {
 function ordinary(s) {
   // (a brush run has the tread to itself as well: smooth sailing, brushplan.js. Taken as the least of
   // the two, so where its ease overlaps another's nothing jumps)
-  return Math.min(ordinaryOwn(s), 1 - brushHold(s));
+  // (and so does a boulder garden or a trail split, slowplan.js)
+  return Math.min(ordinaryOwn(s), 1 - brushHold(s), 1 - slowHold(s));
 }
 function ordinaryOwn(s) {
   const pz = pumpAt(s); // a pump track has its own rollers, and nothing to trip over
@@ -1082,8 +1084,8 @@ function ordinaryOwn(s) {
       if (z && s < z.b + 14) return smoothstep(2, 14, s <= z.a ? z.a - s : s - z.b);
     }
   }
-  const steep = Math.max(steepZone(s), longZone(s));
-  if (steep > 0) return 1 - steep; // a steep drop or a long steep has the tread to itself (see "Steep drops", "Long steeps")
+  const steep = Math.max(steepZone(s), longZone(s), rutZone(s));
+  if (steep > 0) return 1 - steep; // a steep drop, a long steep or a rut section has the tread to itself (see "Steep drops", "Long steeps", "Rut sections")
   const p = placeNear(s);
   if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
   if (p && p.type === 'sidewinder') return 1 - win(s, p.s0, SW_HALF - 30, 30); // and so is a descent
@@ -1108,7 +1110,7 @@ const BERM = 0.06; // the grade at which land starts to fall away from a shore
  */
 export function waterAt(x, z, out) {
   const p = placeNear(z);
-  if (out) out.shelf = out.isle = out.great = 0;
+  if (out) out.shelf = out.isle = out.great = out.ford = 0;
   if (!p || p.water === undefined) return Infinity;
   if (p.type === 'greatlake') {
     const sd = glWater(greatLake(p.k), x, z);
@@ -1138,7 +1140,19 @@ export function waterAt(x, z, out) {
   }
   // stream or river
   const zc = p.s0 + p.amp * Math.sin((x - p.x0) / p.wave);
-  const sd = Math.abs(z - zc) - p.w;
+  let sd = Math.abs(z - zc) - p.w;
+  if (p.type === 'stream' && sd < WATER_REACH + 30) {
+    // a ford (slowplan.js): where the trail crosses, the stream spreads out into a shallow riffle along it
+    const f = fordOf(p);
+    const off = Math.abs(offTrail(x, z));
+    const k = 1 - smoothstep(FORD_WIDE[0] + 1, FORD_WIDE[1] + 8, off);
+    if (k > 0) {
+      const dx = trailDX(z);
+      const riffle = Math.abs(z - zc) * Math.sqrt(1 + dx * dx) - f.half; // (in metres of trail)
+      sd += (Math.min(sd, riffle) - sd) * k;
+    }
+    if (out) out.ford = 1 - smoothstep(FORD_WIDE[0], FORD_WIDE[1], off);
+  }
   if (sd > WATER_REACH) return Infinity;
   if (out) {
     // level where the trail crosses, then following the big shapes of the land so the
@@ -1169,7 +1183,7 @@ const BRIDGE_RAMP = 1;
 function bridgeOf(p) {
   if (p.bridge === undefined) {
     p.bridge = null;
-    if (p.type === 'stream' || p.type === 'river') {
+    if (p.type === 'river') { // (a stream is forded: slowplan.js)
       let a = Infinity;
       let b = -Infinity;
       // the water crosses at an angle, so look across the whole width of the deck
@@ -1194,7 +1208,7 @@ export function trailBridges(s0, s1, out = []) {
   return out;
 }
 const _snt = { s: 0, d: 0 };
-const _srf = { h: 0, s: 0, d: 0, q: 0, b: 0, r: 0, g: 0, deck: null, under: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
+const _srf = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
 /**
  * What a wheel rides on: the ground, a bridge deck where there is one, or a skills feature's
  * timber on the tread. Same contract as groundHeight (out.h, out.d, out.s), and out.deck:
@@ -1206,7 +1220,7 @@ export function surfaceHeight(x, z, out) {
   o.deck = null;
   o.r = o.g = 0; // (no ruts unless rutAt finds them)
   const h0 = groundHeight(x, z, o);
-  // a long steep's ruts are in the riding surface, not the ground: far too narrow for the terrain mesh (see "Long steeps")
+  // ruts (a long steep's, a rut section's) are in the riding surface, not the ground: far too narrow for the terrain mesh (see "Long steeps")
   const h = h0 + rutAt(o.s, o.d, out);
   if (out) out.h = h;
   // a skills feature on the tread (skillplan.js): timber laid over the ground, never at a bridge or a long steep
@@ -1475,15 +1489,18 @@ function trailheadNear(z) {
 // long steeps with ruts. Leave the ones you have though. That first one is a good intro one."
 // A long steep (a chute) is a second, rarer kind beside the short steep drops, which are
 // untouched (they never read this). In metres of trail from the lip (`t`, through an arc-length
-// table: the footprint is about 125 m of trail and not quite straight):
-//   * a gentle climb of LONG_CLIMB m to a level run-up of LONG_LEVEL m (where friends stand),
-//   * a lip that rolls over in LONG_LIP m, a face held at `grade` (0.27 to 0.32, 15 to 18 degrees, eased to no less than LONG_GRADE_MIN where the land climbs)
-//     for most of `len` (24 to 30 m), a transition of LONG_OUT m at the bottom,
-//   * LONG_FLAT m of level run-out and a long gentle climb (LONG_CLIMB_OUT) back to the land.
-// The tread is not the land with a shape added (6 m added to rolling hills would be a causeway
+// table: the footprint is 110 to 170 m of trail and not quite straight). Rebuilt on the owner's
+// "The long steep is not steep at all. It needs to be really steep and long.":
+//   * a climb of `cin` m (LONG_CLIMB..LONG_CLIMB_MAX, as long as what it climbs needs at LONG_RAMP) to a
+//     level run-up of LONG_LEVEL m (where friends stand),
+//   * a lip that rolls over on a LONG_LIP_R radius, a face held at `grade` (0.33 to 0.44: 18 to 24 degrees)
+//     for most of `len` (36 to 52 m, falling 11 to 17 m), a transition of LONG_OUT m at the bottom,
+//   * LONG_FLAT m of level run-out and a climb of `cout` m back up to the land.
+// The tread is not the land with a shape added (15 m added to rolling hills would be a causeway
 // and a trench): inside the footprint it IS the design, an absolute height, blended into the
-// land over the two climbs. It may not sit on land climbing hard across the face (LONG_LAND),
-// and the cut and fill are held to LONG_CUT by easing the grade where the land climbs.
+// land over the two climbs; the hillside either side follows it (longCut: a gully, not a trench).
+// It may not sit on land climbing hard across the face (LONG_LAND), the cut and fill are held to
+// LONG_CUT and LONG_FILL by easing the grade, and of the sites in a slot the one that falls furthest wins.
 //   * Ruts (rutAt): two or three worn grooves along the fall line, 0.28 to 0.38 m wide, 0.10 to
 //     0.18 m deep, 0.6 to 0.8 m apart, wandering a little, deepest and steadiest on the face and
 //     fading out over the top of the face and down the run-out. They are far too narrow for the
@@ -1498,21 +1515,26 @@ function trailheadNear(z) {
 //     bridge or a cabin, beside a landmark's half slot or a meadow's middle, nor on a bend.
 //   * Within the footprint (longZone) no rollers, kickers, ledges, rocks, roots or berms.
 export const LONG_START = 1000; // no lip before this (the first short one, at 353, is the intro)
-const LONG_CLIMB = 32; // m of trail of gentle climb up to the run-up
 const LONG_LEVEL = 8; // m of level run-up before the lip: friends stand 2.6 and 6.2 m back
-const LONG_LIP = 3.5; // m of trail over which the lip rolls over to the full grade
-const LONG_OUT = 9; // m of trail of transition at the bottom
-const LONG_FLAT = 10; // m of level run-out
-const LONG_CLIMB_OUT = 50; // m of trail back up to the lie of the land
-const LONG_BEFORE = LONG_CLIMB + LONG_LEVEL; // m of trail of footprint before the lip ...
-const LONG_TAIL = LONG_FLAT + LONG_CLIMB_OUT; // ... and after the bottom of the face
+const LONG_LIP_R = 11; // m: the radius the lip rolls over on (its length is grade * this): no air below about 10.7 m/s
+const LONG_OUT = 10; // m of trail of transition at the bottom (a 25 m radius at 0.4)
+const LONG_FLAT = 12; // m of level run-out
+// The two climbs, up to the run-up and back up out of the bottom, are as long as what they climb needs:
+// straight at LONG_RAMP between eases over LONG_EASE of their length at each end (ramp), LONG_CLIMB m at the least and LONG_CLIMB_MAX at the most.
+const LONG_RAMP = 0.18;
+const LONG_EASE = 0.3;
+const LONG_CLIMB = 26;
+const LONG_CLIMB_MAX = 90;
 const LONG_SPACING = 800; // m of trail parameter between one lip and the next, at the least
-export const LONG_CLEAR = 100; // m of ordinary trail between a long steep's footprint and a short steep drop's, at the least
+export const LONG_CLEAR = 40; // m of ordinary trail between a long steep's footprint and a short steep drop's, at the least
 const LONG_KEEP = 1; // share of the slots with room for one that have one (room is rare: the short ones take most of it)
 const LONG_LAND = [-0.08, 0.22]; // how much the land itself may fall per metre of trail across the face (a little climb is allowed)
-const LONG_CUT = 3.5; // m: the deepest the bottom may lie under the land (the run-up is never raised more than 0.7 of it)
-const LONG_GRADE_MIN = 0.2; // ...easing the face to no gentler than this to keep to it
-const LONG_EASY = 0.16; // the steepest grade anywhere in the footprint but the face (over 1 m of trail)
+const LONG_CUT = 12; // m: the deepest the bottom may lie under the land ...
+const LONG_FILL = 7; // ... and the highest the run-up may stand over it
+const LONG_GRADE_MIN = 0.33; // the face is never gentler than this (eased from the seeded grade where the land will not take it)
+const LONG_EASY = 0.24; // the steepest grade anywhere in the footprint but the face (over 1 m of trail, the land under it included)
+const LONG_TRY = 14; // sites tried in a slot, those where the land itself falls most first ...
+const LONG_GOOD = 14; // ... until one falls this far (m)
 const longs = new Map();
 
 function makeLong(k) {
@@ -1521,8 +1543,8 @@ function makeLong(k) {
   const rng = makeRng(hash2i(k, 7331, SEED));
   const keep = rng() < LONG_KEEP;
   const at = rng();
-  const len = 24 + 6 * rng();
-  const grade = 0.27 + 0.05 * rng();
+  const len = 42 + 10 * rng();
+  const grade = 0.37 + 0.07 * rng();
   const side = rng() < 0.5 ? -1 : 1;
   const ruts = [];
   const three = rng() < 0.45;
@@ -1544,102 +1566,122 @@ function makeLong(k) {
   }
   ruts.sway = sway;
   if (!keep || B + PLACE_PERIOD <= LONG_START) return null;
-  // the footprint in trail parameter (a metre of trail is never more than a metre of s), with a margin
-  const fb = LONG_BEFORE + 6;
-  const fa = len + LONG_TAIL + 6;
-  // where a lip may not be: [from, to] in trail parameter
-  const no = [[-Infinity, LONG_START]];
-  const prev = longSlot(k - 1) || longSlot(k - 2) || longSlot(k - 3);
-  if (prev) no.push([-Infinity, prev.s + LONG_SPACING]);
+  // Where the footprint may not reach, in trail parameter: [from, to, core]. A `core` one only keeps
+  // the run-up, the face and the run-out with half of each climb out of it. (a metre of trail is never
+  // more than a metre of s, so footprints in metres of trail laid on s are never too short)
+  const no = [];
   for (const p of [placeAt(k - 1), placeAt(k), placeAt(k + 1)]) {
     if (!p) continue;
     // a mountain's or a great lake's zone, the tread levelled beside water or at a cabin, a meadow's barn
     // (and the reach of any place that states a half length)
     const r = Math.max(56, p.type === 'mountain' ? MTN_HALF + 12 : 0, p.flat ? p.flat[0] + p.flat[1] + 12 : 0, p.half ? p.half + 12 : 0);
-    no.push([p.s0 - r - fa, p.s0 + r + fb]);
+    no.push([p.s0 - r, p.s0 + r, false]);
   }
   for (const j of [k - 1, k]) {
     // a pump track (the gap after a mountain)
     const pump = isMountainSlot(j) ? pumpZone(j) : null;
-    if (pump) no.push([pump.a - fa - 14, pump.b + fb + 14]);
+    if (pump) no.push([pump.a - 14, pump.b + 14, false]);
     // the landmark of the gap after place j stands within 80 m of its middle; a power line's wires cross the tread
     const lm = GAP_LANDMARK[(((j - 1) % 6) + 6) % 6];
     const m = j * PLACE_PERIOD + LANDMARK_PERIOD;
-    if (lm === 'powerline') no.push([m - 80 - fa, m + 80 + fb]);
-    else if (lm) no.push([m - 70 - fa * 0.5, m + 70 + fb * 0.5]);
+    if (lm === 'powerline') no.push([m - 80, m + 80, false]);
+    else if (lm) no.push([m - 70, m + 70, true]);
   }
-  // the short steep drops stay exactly where they are: the two footprints keep LONG_CLEAR of ordinary
-  // trail between them (fa and fb are in metres of trail, never less than the parameter they span)
+  // the short steep drops stay exactly where they are: the two footprints keep LONG_CLEAR of ordinary trail between them
   for (let i = k - 2; i <= k + 2; i++) {
     const d = steepSlot(i);
-    if (d) no.push([d.s - STEEP_BEFORE - LONG_CLEAR - fa, d.s + STEEP_AFTER + LONG_CLEAR + fb]);
+    if (d) no.push([d.s - STEEP_BEFORE - LONG_CLEAR, d.s + STEEP_AFTER + LONG_CLEAR, false]);
   }
-  const free = (s) => no.every(([a, b]) => s < a || s > b);
+  const prev = longSlot(k - 1) || longSlot(k - 2) || longSlot(k - 3);
+  const first = Math.max(LONG_START, prev ? prev.s + LONG_SPACING : -Infinity);
+  /** True if a footprint from a to b, its core from ca to cb, is clear of them all. */
+  const clear = (a, b, ca, cb) => no.every(([x, y, core]) => (core ? cb < x || ca > y : b < x || a > y));
+  const fb0 = LONG_LEVEL + LONG_CLIMB;
+  const fa0 = 36 + LONG_FLAT + LONG_CLIMB; // (the shortest face tried)
   // the face follows the trail down the fall line: no bend on it tighter than 20 m, nothing in the footprint tighter than 16 m
-  const straight = (s) => {
+  const straight = (s, a, b) => {
     for (let q = s - 6; q <= s + len + 4; q += 2) if (trailCurvature(q) > 1 / 20 || Math.abs(trailDX(q)) > 1.1) return false;
-    for (let q = s - fb; q <= s + fa; q += 4) if (trailCurvature(q) > 1 / 16) return false;
+    for (let q = a; q <= b; q += 4) if (trailCurvature(q) > 1 / 16) return false;
     return true;
   };
   // the lie of the land (smoothBase, which is not the profile): not climbing hard across the face (so
-  // the cut stays a few metres), all but level to the run-up, and neither climbing nor falling hard
-  // beyond the bottom (a falling run-out would be a second steep that nobody brakes for)
+  // the cut stays a few metres), all but level to the run-up, and not climbing hard beyond the bottom
+  // (falling beyond it, the land comes down to meet the run-out: the best sites)
   const lies = (s) => {
     const w = Math.sqrt(1 + trailDX(s) ** 2);
     const bot = s + len / w;
     const fall = (smoothBase(s) - smoothBase(bot)) / len;
     const before = (smoothBase(s) - smoothBase(s - 14 / w)) / 14;
     const after = (smoothBase(bot + 50 / w) - smoothBase(bot)) / 50;
-    return fall > LONG_LAND[0] && fall < LONG_LAND[1] && before > -0.12 && before < 0.08 && after < 0.09 && after > -0.07;
+    return fall > LONG_LAND[0] && fall < LONG_LAND[1] && before > -0.12 && before < 0.08 && after < 0.09 && after > -0.12;
   };
+  // every 2 m of the slot where the shortest footprint is clear, the land lies right and the trail is
+  // straight; tried in order of how far the land itself falls from the run-up to beyond the bottom
   const start = Math.floor(at * PLACE_PERIOD);
-  // (every 2 m of the slot; where the land will not take the seeded face, a gentler or a shorter one)
-  const fits = (s) => {
-    for (let g = grade; g >= LONG_GRADE_MIN - 1e-9; g -= 0.03) {
-      for (const l of [len, Math.max(24, len - 4), 22]) {
-        for (const share of [0.4, 0.25, 0.55]) {
+  const sites = [];
+  for (let i = 0; i < PLACE_PERIOD; i += 2) {
+    const s = B + ((start + i) % PLACE_PERIOD);
+    if (s < first || !clear(s - fb0, s + fa0, s - fb0, s + fa0) || !lies(s) || !straight(s, s - fb0, s + fa0)) continue;
+    sites.push({ s, fall: smoothBase(s - 20) - smoothBase(s + len + 30), i });
+  }
+  sites.sort((p, q) => q.fall - p.fall || p.i - q.i);
+  // where the land will not take the seeded face, a gentler or a shorter one, or another split of cut and fill
+  // (at each site the longest face that fits, then the steepest; of the sites, the one that falls furthest)
+  let best = null;
+  for (const { s } of sites.slice(0, LONG_TRY)) {
+    const d = fitLong(s);
+    if (d && (!best || d.h > best.h + 0.3)) best = d;
+    if (best && best.h >= LONG_GOOD) break;
+  }
+  return best;
+  function fitLong(s) {
+    for (const l of [len, Math.max(40, len - 6), 36]) {
+      for (let g = grade; g >= LONG_GRADE_MIN - 1e-9; g -= 0.03) {
+        for (const share of [0.38, 0.25, 0.5]) {
           const d = buildLong(k, s, l, g, side, ruts, share);
-          if (d) return d;
+          if (!d) continue;
+          if (!clear(d.a, d.b, alongTrail(d.s, -LONG_LEVEL - d.cin / 2), alongTrail(d.end, LONG_FLAT + d.cout / 2))) continue;
+          if (!straight(s, d.a, d.b)) continue;
+          return d;
         }
       }
     }
     return null;
-  };
-  for (let i = 0; i < PLACE_PERIOD; i += 2) {
-    const s = B + ((start + i) % PLACE_PERIOD);
-    if (!free(s) || !lies(s) || !straight(s)) continue;
-    const d = fits(s);
-    if (d) return d;
   }
-  return null;
 }
 /**
  * The record of a long steep with its lip at s: the arc-length table and the design heights; null
- * if the land will not take it (more than LONG_CUT of cut or fill even at the gentlest grade).
+ * if the land will not take it (more than LONG_CUT of cut or LONG_FILL of fill, or a climb steeper than LONG_EASY).
  */
-function buildLong(k, s, len, grade, side, ruts, share = 0.4) {
+function buildLong(k, s, len, grade, side, ruts, share = 0.38) {
   const STEP = 0.5;
-  const n0 = Math.ceil(LONG_BEFORE / STEP);
-  const n1 = Math.ceil((len + LONG_TAIL) / STEP);
+  const end = alongTrail(s, len);
+  const land = smoothBase(s);
+  const landFall = land - smoothBase(end); // what the land itself falls across the face
+  // the run-up is raised `up` over the land and the bottom lies `dig` under it (share and 1 - share of
+  // what the face falls beyond the land): where the land climbs, ease the grade rather than dig a canyon
+  const reachOf = (g) => (g * LONG_LIP_R) / 2 + (len - g * LONG_LIP_R - LONG_OUT) + LONG_OUT / 2; // m of trail at the full grade it takes to fall h
+  for (let i = 0; i < 4; i++) grade = Math.min(grade, (landFall + Math.min(LONG_CUT / (1 - share), LONG_FILL / share)) / reachOf(grade));
+  if (grade < LONG_GRADE_MIN) return null;
+  const lip = grade * LONG_LIP_R;
+  const run = len - lip - LONG_OUT;
+  const h = grade * reachOf(grade); // how far the face falls
+  const up = clamp(share * (h - landFall), 0.4, LONG_FILL);
+  const top = land + up;
+  const dig = land - landFall - (top - h);
+  if (dig > LONG_CUT + 0.05) return null;
+  const climb = (m) => clamp(Math.abs(m) / (LONG_RAMP * (1 - LONG_EASE)), LONG_CLIMB, LONG_CLIMB_MAX);
+  const cin = climb(up);
+  const cout = climb(dig);
+  const n0 = Math.ceil((LONG_LEVEL + cin) / STEP);
+  const n1 = Math.ceil((len + LONG_FLAT + cout) / STEP);
   const S = new Float64Array(n0 + n1 + 1); // trail parameter at t = (i - n0) * STEP metres of trail from the lip
   S[n0] = s;
   for (let i = n0 - 1; i >= 0; i--) S[i] = alongTrail(S[i + 1], -STEP);
   for (let i = n0 + 1; i <= n0 + n1; i++) S[i] = alongTrail(S[i - 1], STEP);
-  const run = len - LONG_LIP - LONG_OUT;
-  const reach = LONG_LIP / 2 + run + LONG_OUT / 2; // m of trail at the full grade it takes to fall h
-  const end = S[n0 + Math.round(len / STEP)];
-  const land = smoothBase(s);
-  const landFall = land - smoothBase(end); // what the land itself falls across the face
-  // the run-up is raised `up` over the land and the bottom lies `cut` under it (0.4 and 0.6 of what
-  // the face falls beyond the land): where the land climbs, ease the grade rather than dig a canyon
-  grade = Math.min(grade, (landFall + LONG_CUT / (1 - share)) / reach);
-  if (grade < LONG_GRADE_MIN) return null;
-  const h = grade * reach; // how far the face falls
-  const up = clamp(share * (h - landFall), 0.4, LONG_CUT * 0.7);
-  const top = land + up;
   const dx = trailDX(s);
   const d = {
-    kind: 'long', k, s, x: trailX(s), z: s, h, len, run, grade, up, top, bottom: top - h, dig: land - landFall - (top - h), side, end,
+    kind: 'long', k, s, x: trailX(s), z: s, h, len, lip, run, grade, up, top, bottom: top - h, dig, side, end: S[n0 + Math.round(len / STEP)], rutEnd: S[n0 + Math.round((len + 18) / STEP)], cin, cout,
     w: Math.sqrt(1 + dx * dx), heading: Math.atan(dx), ruts,
     a: S[0], b: S[n0 + n1], S, n0, STEP,
   };
@@ -1652,6 +1694,13 @@ function buildLong(k, s, len, grade, side, ruts, share = 0.4) {
     if ((t <= 0 || t > len + 2) && Math.abs(y - prev) > LONG_EASY * 2 * STEP) return null;
     prev = y;
   }
+  // what the design stands over the land (+) or lies under it (-), for the hillside either side (longCut)
+  const off = new Float32Array(n0 + n1 + 1);
+  for (let i = 0; i <= n0 + n1; i++) {
+    const base = smoothBase(S[i]);
+    off[i] = longProfile(d, S[i], base) - base;
+  }
+  d.off = off;
   return d;
 }
 function longSlot(k) {
@@ -1693,12 +1742,43 @@ function longZone(s) {
   const d = longNear(s, 12);
   return d ? 1 - smoothstep(0, 12, Math.max(d.a - s, s - d.b)) : 0;
 }
+const LONG_SIDE = [3, 2.6, 34]; // the hillside follows the design out to [0] m from the centre line, then eases back to the land over [1] m per metre of cut or fill (no more than [2] m in all)
+/**
+ * What a long steep's design adds to the wild ground at (x, z): its cut (-) or fill (+) at that z,
+ * carried out across the hillside on offTrail (single-valued: a wide shape), so the face runs down
+ * a gully between banks of the land's own slope rather than a trench with walls. 0 away from one.
+ */
+function longCut(x, z) {
+  const d = longNear(z);
+  if (!d) return 0;
+  const u = longT(d, z) / d.STEP + d.n0;
+  const i = Math.floor(u);
+  if (i < 0 || i >= d.off.length - 1) return 0;
+  const off = d.off[i] + (d.off[i + 1] - d.off[i]) * (u - i);
+  const across = Math.abs(offTrail(x, z));
+  const [w0, per, wmax] = LONG_SIDE;
+  return across <= w0 ? off : off * (1 - smoothstep(w0, w0 + Math.min(wmax, 4 + per * Math.abs(off)), across));
+}
+/**
+ * 0..1 how much forest a long steep leaves at (x, z): its gully is open from the run-up to the
+ * run-out, LONG_OPEN m either side of the centre line and thinning over as many again (on offTrail),
+ * so the face can be seen falling away and no bough hangs in the chase camera's face. 1 elsewhere.
+ */
+const LONG_OPEN = 11;
+function longOpen(x, z) {
+  const d = longNear(z, 0);
+  if (!d) return 1;
+  const t = longT(d, z);
+  const along = smoothstep(-LONG_LEVEL - 14, -LONG_LEVEL - 2, t) * (1 - smoothstep(d.len + LONG_FLAT, d.len + LONG_FLAT + 14, t));
+  if (along <= 0) return 1;
+  return 1 - along * (1 - smoothstep(LONG_OPEN, 2 * LONG_OPEN, Math.abs(offTrail(x, z))));
+}
 /** The tread's height at trail parameter s in a long steep's footprint, `land` being what it would be without it. */
 function longProfile(d, s, land) {
   const t = longT(d, s);
-  if (t < -LONG_LEVEL) return land + (d.top - land) * smoothstep(-LONG_BEFORE, -LONG_LEVEL, t);
+  if (t < -LONG_LEVEL) return land + (d.top - land) * ramp((t + LONG_LEVEL + d.cin) / d.cin);
   if (t <= 0) return d.top;
-  const a = LONG_LIP;
+  const a = d.lip;
   const b = a + d.run;
   let fall;
   if (t < a) fall = (t * t) / (2 * a);
@@ -1706,8 +1786,18 @@ function longProfile(d, s, land) {
   else if (t < d.len) fall = a / 2 + d.run + (t - b) - ((t - b) * (t - b)) / (2 * LONG_OUT);
   else fall = a / 2 + d.run + LONG_OUT / 2;
   const y = d.top - d.grade * fall;
-  const back = smoothstep(d.len + LONG_FLAT, d.len + LONG_TAIL, t);
+  const back = ramp((t - d.len - LONG_FLAT) / d.cout);
   return y + (land - y) * back;
+}
+/** 0..1 over u in 0..1: quadratic ease over the first and last LONG_EASE, straight between (C1, like smoothstep but less steep in the middle). */
+function ramp(u) {
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const e = LONG_EASE;
+  const m = 1 / (1 - e); // slope of the straight part
+  if (u < e) return (m * u * u) / (2 * e);
+  if (u > 1 - e) return 1 - (m * (1 - u) * (1 - u)) / (2 * e);
+  return (m * e) / 2 + m * (u - e);
 }
 /** How deep the ruts are here along a long steep (0..1): steady on the face, fading over its top and down the run-out. */
 function rutStrength(d, t) {
@@ -1720,32 +1810,56 @@ const RUT_EDGE = 0.4; // m beyond the outer grooves' walls over which the spoil 
  * side stand proud. 0 away from a long steep. `out`, if given, gets `r`: the strength here (0..1), and `g`: how far down into a groove (1 on the floor of the deepest).
  */
 function rutAt(s, dd, out) {
-  if (out) out.r = out.g = 0;
+  if (out) out.r = out.g = out.rh = out.ra = 0;
   if (Math.abs(dd) > 1.6) return 0;
-  const d = longNear(s);
+  const d = longNear(s) || rutSecNear(s);
   if (!d) return 0;
   const t = longT(d, s);
-  const st = rutStrength(d, t);
+  const long = d.kind === 'long';
+  const st = long ? rutStrength(d, t) : secStrength(d, t);
   if (st <= 0) return 0;
   if (out) out.r = st;
-  const face = smoothstep(0, 4, t) * (1 - smoothstep(d.len, d.len + 6, t)); // steadier on the face
   let top = 0;
   let cut = 0;
   let outer = 0;
-  const wob = 1.6 - 0.8 * face;
-  const sw = d.ruts.sway;
-  const shift = sw.amp * Math.sin((t * Math.PI * 2) / sw.lam + sw.ph);
+  let deep = null; // the groove the wheel is deepest in, for its direction
   for (const r of d.ruts) {
-    const c = r.c + wob * (shift + r.amp * Math.sin((t * Math.PI * 2) / r.lam + r.ph) + r.amp2 * Math.sin((t * Math.PI * 2) / r.lam2 + r.ph2) * (1 - face));
-    const dep = r.dep * (0.75 + 0.25 * face) * (1 + 0.12 * Math.sin(t * 0.9 + r.ph2));
+    const c = long ? longRutC(d, r, t) : secRutC(r, t);
+    const dep = long ? longRutDep(d, r, t) : secRutDep(r, t);
+    if (dep <= 0) continue;
     top = Math.max(top, dep);
     outer = Math.max(outer, Math.abs(c) + r.hw);
     const u = (dd - c) / r.hw;
-    if (u > -1 && u < 1) cut = Math.max(cut, dep * (0.5 + 0.5 * Math.cos(Math.PI * u)));
+    if (u > -1 && u < 1) {
+      const k = dep * (0.5 + 0.5 * Math.cos(Math.PI * u));
+      if (k > cut) {
+        cut = k;
+        deep = r;
+      }
+    }
   }
   const edge = 1 - smoothstep(outer, outer + RUT_EDGE, Math.abs(dd));
-  if (out) out.g = top > 0 ? st * Math.min(1, cut / top) : 0; // how far down into a groove: 1 on the floor of the deepest
-  return st * Math.max(0, top * edge - cut);
+  const rh = st * Math.max(0, top * edge - cut);
+  if (out) {
+    out.g = top > 0 ? st * Math.min(1, cut / top) : 0; // how far down into a groove: 1 on the floor of the deepest
+    out.rh = rh;
+    // the direction the groove runs, as an angle from the trail's own heading (+ toward +x: yaw increasing)
+    if (deep) out.ra = Math.atan(((long ? longRutC(d, deep, t + 0.25) - longRutC(d, deep, t - 0.25) : secRutC(deep, t + 0.25) - secRutC(deep, t - 0.25)) / 0.5));
+  }
+  return rh;
+}
+/** Where across the tread (m, + toward +x) a long steep's rut runs, t m of trail from the lip. */
+function longRutC(d, r, t) {
+  const face = smoothstep(0, 4, t) * (1 - smoothstep(d.len, d.len + 6, t)); // steadier on the face
+  const wob = 1.6 - 0.8 * face;
+  const sw = d.ruts.sway;
+  const shift = sw.amp * Math.sin((t * Math.PI * 2) / sw.lam + sw.ph);
+  return r.c + wob * (shift + r.amp * Math.sin((t * Math.PI * 2) / r.lam + r.ph) + r.amp2 * Math.sin((t * Math.PI * 2) / r.lam2 + r.ph2) * (1 - face));
+}
+/** ... and how deep it is there. */
+function longRutDep(d, r, t) {
+  const face = smoothstep(0, 4, t) * (1 - smoothstep(d.len, d.len + 6, t));
+  return r.dep * (0.75 + 0.25 * face) * (1 + 0.12 * Math.sin(t * 0.9 + r.ph2));
 }
 /** True at trail parameter s and `d` m from the centre line if that is within `reach` of the tread in a long steep's footprint (fauna.js blocked). */
 export function inLongSteep(s, d, reach = 10) {
@@ -1781,8 +1895,8 @@ export function trailLongSteeps(s0, s1, out = []) {
   }
   return out;
 }
-/** The LONG STEEP sign of a long steep: like the STEEP DROP sign, `kind: 'longsteep'`, LONG_SIGN_LEAD m of trail before the lip. */
-export const LONG_SIGN_LEAD = 35;
+/** The LONG STEEP sign of a long steep: like the STEEP DROP sign, `kind: 'longsteep'`, LONG_SIGN_LEAD m of trail before the lip (well before it: there is braking to do). */
+export const LONG_SIGN_LEAD = 50;
 function longSign(d) {
   if (d.sign === undefined) {
     d.sign = null;
@@ -1812,6 +1926,234 @@ function longSignNear(z) {
   const d = longAhead(z - 3, LONG_SIGN_LEAD + 16);
   const g = d ? longSign(d) : null;
   return g && Math.abs(g.z - z) < 8 ? g : null;
+}
+
+// --- Slow areas' signs ---------------------------------------------------------------------
+// A FORD / SLOW, BOULDERS / SLOW or SPLIT / NARROW sign (signs.js) SLOW_SIGN_LEAD m of trail before
+// each ford's water, boulder garden and trail split (world/slowplan.js), on a side of its own seed;
+// its post is solid (signCollide) like a STEEP DROP sign's.
+function slowSign(z) {
+  if (z.sign === undefined) {
+    z.sign = null;
+    const kind = z.kind || 'ford';
+    const at = kind === 'ford' ? z.s0 - z.half : z.a;
+    const side0 = hash2i(Math.round(at), 3301, SEED) & 1 ? 1 : -1;
+    for (const side of [side0, -side0]) {
+      for (const slide of [0, -3, 3, -6, 6]) {
+        const g = signSpot({ s0: at, dir: null, severity: kind }, SLOW_SIGN_LEAD + slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = kind;
+        g.area = z;
+        z.sign = g;
+        return g;
+      }
+    }
+  }
+  return z.sign;
+}
+/** The FORD, BOULDERS and SPLIT signs standing at trail parameters in [s0, s1), in order. */
+export function trailSlowSigns(s0, s1, out = []) {
+  const list = [...trailFords(s0 - 20, s1 + SLOW_SIGN_LEAD + 30), ...trailBoulders(s0 - 200, s1 + 200), ...trailSplits(s0 - 200, s1 + 200)];
+  const got = [];
+  for (const z of list) {
+    const g = slowSign(z);
+    if (g && g.s >= s0 && g.s < s1) got.push(g);
+  }
+  got.sort((a, b) => a.s - b.s);
+  for (const g of got) out.push(g);
+  return out;
+}
+/** The slow area sign standing within a few metres of world z, or null (for signDistance / signCollide). */
+function slowSignNear(z) {
+  const f = fordNear(z + SLOW_SIGN_LEAD, 12);
+  if (f) {
+    const g = slowSign(f);
+    if (g && Math.abs(g.z - z) < 8) return g;
+  }
+  const a = slowZone(z, SLOW_LEAD + 10);
+  if (a) {
+    const g = slowSign(a);
+    if (g && Math.abs(g.z - z) < 8) return g;
+  }
+  return null;
+}
+
+// --- Rut sections ---------------------------------------------------------------------------
+// The owner, of the long steeps: "The ruts were nice. I would actually add those in some more
+// places and we need to slow through them and they can rock your board sideways if you don't pick
+// the right lines." A rut section is a stretch of ordinary tread, RUT_LEN m of trail, worn into two
+// or three grooves like a long steep's (the same rutAt, the same strip in world/ruts.js, the same
+// physics), on level ground. The grooves do not simply run straight: in a 'wander' section they sway
+// across the tread together, in a 'cross' one two of them swap sides, in a 'fork' one a groove splits
+// and the old branch peters out. Riding a groove is smooth; riding across them at speed is not
+// (physics.js "Ruts"). Sited like a long steep, by arithmetic on the place records, smoothBase and
+// the curvature alone (never the ground, never a landmark, never anything that reads ordinary()):
+// one candidate per slot, never before RUT_START, RUT_SPACING after the last one, its footprint
+// clear of every place's zone, pump track, landmark, short steep and long steep, on straight trail.
+// Inside it (rutZone) no rollers, kickers, ledges, rocks or roots: the ruts are the feature.
+export const RUT_START = 1400; // m: none before this (past the tutorial signs and the bonk sign's rock)
+const RUT_SPACING = 450; // m of trail parameter from the end of one to the start of the next, at the least
+const RUT_KEEP = 0.85; // share of the slots with room for one that have one
+const RUT_LEN = [25, 60]; // m of trail
+const RUT_CLEAR = 20; // m kept from a steep drop's or a long steep's footprint
+const RUT_FADE = 4; // m of trail over which the grooves deepen at the start and fill in at the end
+const RUT_PATTERNS = ['wander', 'cross', 'fork'];
+const rutSecs = new Map();
+
+function makeRutSec(k) {
+  if (k < 0) return null;
+  const B = k * PLACE_PERIOD;
+  const rng = makeRng(hash2i(k, 4421, SEED));
+  const keep = rng() < RUT_KEEP;
+  const at = rng();
+  const len = RUT_LEN[0] + (RUT_LEN[1] - RUT_LEN[0]) * rng();
+  const pattern = RUT_PATTERNS[Math.floor(rng() * RUT_PATTERNS.length) % RUT_PATTERNS.length];
+  const three = pattern === 'wander' && rng() < 0.5;
+  const ruts = [];
+  const groove = (c0, c1, ta, tb) => ({
+    c0, c1, ta, tb, // across the tread (m, + toward +x): from c0 to c1 between ta and tb m of trail in
+    hw: 0.14 + 0.05 * rng(), // half its width
+    dep: 0.08 + 0.06 * rng(), // how deep
+    w: 0, lam: 20, ph: 0, // how far it sways, over how many metres
+    f: [-1e6, -1e6 + 1, 1e6, 1e6 + 1], // and where it begins and ends: deepening from f[0] to f[1], filling in from f[2] to f[3] (m of trail)
+    ph2: rng() * Math.PI * 2,
+  });
+  if (pattern === 'wander') {
+    // they sway across the tread together: riding straight down the middle crosses them
+    const w = three ? 0.1 + 0.05 * rng() : 0.18 + 0.1 * rng();
+    const lam = 18 + 12 * rng();
+    const ph = rng() * Math.PI * 2;
+    for (const c of three ? [-0.55, 0, 0.55] : [-0.38, 0.38]) ruts.push(Object.assign(groove(c, c, 0, 1), { w, lam, ph }));
+  } else if (pattern === 'cross') {
+    // two grooves swap sides on a long diagonal
+    const ta = len * (0.2 + 0.15 * rng());
+    const tb = Math.min(len - RUT_FADE - 1, ta + 14 + 6 * rng());
+    const flip = rng() < 0.5 ? 1 : -1;
+    ruts.push(groove(-0.4 * flip, 0.4 * flip, ta, tb), groove(0.4 * flip, -0.4 * flip, ta, tb));
+  } else {
+    // a fork: one groove splits, the new branch heads for the middle and the old line peters out
+    const side = rng() < 0.5 ? 1 : -1;
+    const tf = len * (0.25 + 0.15 * rng());
+    const te = Math.min(len - RUT_FADE - 1, tf + 12 + 6 * rng());
+    ruts.push(groove(-0.38 * side, -0.38 * side, 0, 1));
+    const old = groove(0.38 * side, 0.38 * side, 0, 1);
+    old.f = [-1e6, -1e6 + 1, te - 4, te];
+    const branch = groove(0.38 * side, 0.02 * side, tf, tf + 11);
+    branch.f = [tf, tf + 5, 1e6, 1e6 + 1];
+    ruts.push(old, branch);
+  }
+  if (!keep || B + PLACE_PERIOD <= RUT_START) return null;
+  // where it may not reach, in trail parameter (a metre of trail is never more than a metre of s)
+  const no = [];
+  for (const p of [placeAt(k - 1), placeAt(k), placeAt(k + 1)]) {
+    if (!p) continue;
+    const r = Math.max(56, p.type === 'mountain' ? MTN_HALF + 12 : 0, p.type === 'sidewinder' ? SW_HALF + 12 : 0, p.type === 'greatlake' ? 300 : 0, p.flat ? p.flat[0] + p.flat[1] + 12 : 0, p.half ? p.half + 12 : 0);
+    no.push([p.s0 - r, p.s0 + r]);
+  }
+  for (const j of [k - 1, k, k + 1]) {
+    const pump = isMountainSlot(j) ? pumpZone(j) : null;
+    if (pump) no.push([pump.a - 20, pump.b + 20]);
+    const lm = GAP_LANDMARK[(((j - 1) % 6) + 6) % 6];
+    const m = j * PLACE_PERIOD + LANDMARK_PERIOD;
+    if (lm === 'powerline') no.push([m - 80, m + 80]); // (the others stand off the tread, and ruts change nothing but the tread)
+  }
+  for (let i = k - 2; i <= k + 2; i++) {
+    const d = steepSlot(i);
+    if (d) no.push([d.s - STEEP_BEFORE - RUT_CLEAR, d.s + STEEP_AFTER + RUT_CLEAR]);
+    const q = longSlot(i);
+    if (q) no.push([q.a - RUT_CLEAR, q.b + RUT_CLEAR]);
+  }
+  // a brush run (brushplan.js, which never reads this: it is picked first) keeps its smooth tread and its approaches
+  for (const z of trailBrush(B - 2 * PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([z.a0 - RUT_CLEAR, z.b0 + RUT_CLEAR]);
+  const prev = rutSecSlot(k - 1) || rutSecSlot(k - 2) || rutSecSlot(k - 3);
+  const first = Math.max(RUT_START, prev ? prev.end + RUT_SPACING : -Infinity);
+  // straight (no berm on it: those begin at bends tighter than 45 m) and on level ground
+  const ok = (s) => {
+    if (s < first) return false;
+    if (!no.every(([a, b]) => s + len + 4 < a || s - 4 > b)) return false;
+    for (let q = s - 12; q <= s + len + 12; q += 2) if (trailCurvature(q) > 1 / 24 || Math.abs(trailDX(q)) > 1.1) return false;
+    return Math.abs(smoothBase(s + len) - smoothBase(s)) / len < 0.08;
+  };
+  const start = Math.floor(at * PLACE_PERIOD);
+  for (let i = 0; i < PLACE_PERIOD; i += 2) {
+    const s = B + ((start + i) % PLACE_PERIOD);
+    if (!ok(s)) continue;
+    const STEP = 0.5;
+    const n0 = 4;
+    const n1 = Math.ceil(len / STEP) + 4;
+    const S = new Float64Array(n0 + n1 + 1); // trail parameter at t = (i - n0) * STEP metres of trail from the start
+    S[n0] = s;
+    for (let j = n0 - 1; j >= 0; j--) S[j] = alongTrail(S[j + 1], -STEP);
+    for (let j = n0 + 1; j <= n0 + n1; j++) S[j] = alongTrail(S[j - 1], STEP);
+    const end = S[n0 + Math.round(len / STEP)];
+    return { kind: 'ruts', k, s, end, rutEnd: end, len, pattern, x: trailX(s), z: s, ruts, a: S[0], b: S[n0 + n1], S, n0, STEP };
+  }
+  return null;
+}
+function rutSecSlot(k) {
+  if (k < 0) return null;
+  let d = rutSecs.get(k);
+  if (d === undefined) {
+    let k0 = k;
+    while (k0 > 0 && !rutSecs.has(k0 - 1)) k0--;
+    for (let i = k0; i <= k; i++) if (!rutSecs.has(i)) rutSecs.set(i, (d = makeRutSec(i)));
+  }
+  return d;
+}
+/** The rut section whose footprint covers trail parameter s (with `margin` more either end), or null. */
+function rutSecNear(s, margin = 0) {
+  if (s < RUT_START - 100) return null;
+  const k = Math.floor(s / PLACE_PERIOD);
+  for (let i = k + 1; i >= k - 1; i--) {
+    const d = rutSecSlot(i);
+    if (d && s > d.a - margin && s < d.b + margin) return d;
+  }
+  return null;
+}
+/** 1 inside a rut section, 0 away from it, eased over 12 m beyond each end (ordinary: nothing else on the tread there). */
+function rutZone(s) {
+  const d = rutSecNear(s, 12);
+  return d ? 1 - smoothstep(0, 12, Math.max(d.a - s, s - d.b)) : 0;
+}
+/** How deep a section's grooves are, t m of trail from its start (0..1). */
+function secStrength(d, t) {
+  return smoothstep(0, RUT_FADE, t) * (1 - smoothstep(d.len - RUT_FADE, d.len, t));
+}
+/** Where across the tread (m, + toward +x) a section's groove runs, t m of trail in. */
+function secRutC(r, t) {
+  return r.c0 + (r.c1 - r.c0) * smoothstep(r.ta, r.tb, t) + r.w * Math.sin((t * Math.PI * 2) / r.lam + r.ph);
+}
+/** ... and how deep it is there (0 before it begins and after it ends). */
+function secRutDep(r, t) {
+  return r.dep * (1 + 0.1 * Math.sin(t * 0.8 + r.ph2)) * smoothstep(r.f[0], r.f[1], t) * (1 - smoothstep(r.f[2], r.f[3], t));
+}
+/**
+ * Each rut section starting in [s0, s1): { kind: 'ruts', s (start), end (trail parameter of its end),
+ * len (m of trail), pattern ('wander' | 'cross' | 'fork'), x, z, ruts: [{ c0, c1, ta, tb, hw, dep, w, lam, ph, f }],
+ * a / b (the trail parameters its strip and zone run between) }. Read-only objects, in order.
+ */
+export function trailRutSections(s0, s1, out = []) {
+  for (let k = Math.max(0, Math.floor(s0 / PLACE_PERIOD) - 1); k * PLACE_PERIOD < s1; k++) {
+    const d = rutSecSlot(k);
+    if (d && d.s >= s0 && d.s < s1) out.push(d);
+  }
+  return out;
+}
+/**
+ * The ruts a rider at trail parameter s is coming to or is in: a rut section, or a long steep (whose
+ * ruts run from its lip to `rutEnd`, down its run-out), with its start within `ahead` m of s and
+ * `rutEnd` not yet behind; or null. (physics.js rutSpeed, the HUD's warning)
+ */
+export function rutAhead(s, ahead = 40) {
+  if (s < Math.min(RUT_START, LONG_START) - 100) return null;
+  const k = Math.floor(s / PLACE_PERIOD);
+  for (let i = k - 1; i <= k + 1; i++) {
+    const d = rutSecSlot(i);
+    if (d && s < d.rutEnd + 1 && d.s - s < ahead) return d;
+    const q = longSlot(i);
+    if (q && s < q.rutEnd + 1 && q.s - s < ahead) return q;
+  }
+  return null;
 }
 
 // --- Height field ---------------------------------------------------------------
@@ -1933,7 +2275,9 @@ export function trailHeight(s) {
 }
 
 const _s = { s: 0, d: 0 };
-const _wat = { level: 0, depth: 0 };
+const _wat = { level: 0, depth: 0, shelf: 0, isle: 0, great: 0, ford: 0 };
+const _spl = { w: 0, c: 0, rw: 0.8, island: 0 };
+const ISLAND_RISE = 0.07; // m a split's island stands above its two paths, in the middle (a smooth mound: no kerb)
 /**
  * Sample the ground. Returns height; if `out` is given also writes
  * out.h, out.d (signed distance to trail centre), out.s (trail parameter).
@@ -1945,20 +2289,31 @@ export function groundHeight(x, z, out) {
   const nd = nt.d;
   const ad = Math.abs(nt.d);
   const mtn = mountainAt(z);
-  const wild = (mtn ? mtnGround(mtn, x, z, baseHeight(x, z), 1.3 * nC(x / 62, z / 62)) : baseHeight(x, z)) + detailHeight(x, z);
+  const wild = (mtn ? mtnGround(mtn, x, z, baseHeight(x, z), 1.3 * nC(x / 62, z / 62)) : baseHeight(x, z)) + detailHeight(x, z) + longCut(x, z);
   let h;
   let lumps = 0; // what the shoulder's roughness adds to h here
   // a berm on the outside of a bend: a wall of packed dirt, as smooth as the tread
   _bq = 0;
   _bh = 0;
   const berm = ad < BERM_REACH ? bermAt(nt.s, nt.d) : 0;
-  if (ad >= TRAIL_BLEND) {
+  // a trail split (slowplan.js): two paths half as wide round an island. `tad` is how far from the
+  // nearer path this is, as |d| reads on the ordinary trail (0.8 the edge); the bench is widened to
+  // take the outer path (`bad`)
+  splitShape(ns, _spl);
+  let tad = ad;
+  let bad = ad;
+  if (_spl.w > 0) {
+    tad = Math.max(0, TREAD + Math.abs(ad - _spl.c) - _spl.rw);
+    bad = Math.max(0, ad - _spl.w * _spl.island);
+  }
+  if (bad >= TRAIL_BLEND) {
     h = wild;
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder (lumpy, except where a berm's wall has been built on it)
-    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm)) * (1 - longZone(nt.s)); // (and swept off a long steep: its ruts are its roughness)
-    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + lumps;
+    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, tad) * (1 - smoothstep(0.02, 0.12, berm)) * (1 - Math.max(longZone(nt.s), rutZone(nt.s))); // (and swept off a long steep or a rut section: the ruts are its roughness)
+    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, tad)) + lumps;
+    if (_spl.w > 0 && ad < _spl.c) tread += ISLAND_RISE * smoothstep(0.9, 1.7, tad); // (a split's island: a low mound between the paths)
     // A pump track's rollers and table-top are mounds of dirt across the tread, not waves in the
     // whole hillside: beyond the shoulder the ground stays as it would lie without them, so each
     // one stands up to be seen. Their sides are packed dirt like a berm's wall.
@@ -1974,10 +2329,10 @@ export function groundHeight(x, z, out) {
         }
       }
     }
-    if (ad <= TRAIL_HALF_WIDTH + 0.15) {
+    if (bad <= TRAIL_HALF_WIDTH + 0.15) {
       h = tread;
     } else {
-      const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, ad);
+      const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, bad);
       h = tread + (wild - tread) * w;
       lumps *= 1 - w;
     }
@@ -2009,8 +2364,15 @@ export function groundHeight(x, z, out) {
   const sd = waterAt(x, z, _wat);
   if (sd < WATER_REACH) {
     const rim = _wat.level + 0.15;
-    if (sd <= 0) h = Math.max(rim + (0.45 - 0.36 * _wat.shelf) * sd, _wat.level - _wat.depth); // the bed, cut or filled
-    else h = Math.min(h, rim + (0.6 - 0.48 * _wat.shelf) * sd);
+    // (at a ford, slowplan.js, the tread itself eases down into a shallow riffle and out again: no bank is cut beside it)
+    const fd = _wat.ford;
+    if (sd <= 0) {
+      const bed = Math.max(rim + (0.45 - 0.36 * _wat.shelf) * sd, _wat.level - _wat.depth); // the bed, cut or filled
+      h = fd > 0 ? bed + (Math.max(h + FORD_BANK * sd, _wat.level - FORD_DEEP) - bed) * fd : bed;
+    } else {
+      const bank = Math.min(h, rim + (0.6 - 0.48 * _wat.shelf) * sd);
+      h = bank + (h - bank) * fd;
+    }
     if (_wat.isle) h = rim + 2.3 * smoothstep(0, 11, sd) + 0.3 * detailHeight(x, z); // a great lake's island: a low mound, whatever the land would have been
     // (the land falls away from the rim gently at first, then faster: by WATER_REACH the
     // support is far below any real ground, so nothing steps where it ends)
@@ -2020,6 +2382,7 @@ export function groundHeight(x, z, out) {
   if (out) {
     out.h = h;
     out.d = td;
+    out.t = td !== nd ? Math.abs(td) : tad; // how far from the tread, as |d| reads on the ordinary trail (a split's paths, a circuit's)
     out.s = ns;
     out.q = _bq; // where across a berm this is: 0 none, 0..1 up the wall, 1..2 down its back
     out.b = _bh; // ...and how high the berm stands here (m)
@@ -2308,6 +2671,8 @@ export function signDistance(x, z) {
   if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
   const long = longSignNear(z);
   if (long) best = Math.min(best, Math.hypot(long.x - x, long.z - z));
+  const slow = slowSignNear(z);
+  if (slow) best = Math.min(best, Math.hypot(slow.x - x, slow.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -2324,7 +2689,7 @@ export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
   const pz = pumpNear(z);
   const steep = steepSignNear(z);
-  for (const post of [pz && pumpSign(pz), steep, longSignNear(z)]) {
+  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), slowSignNear(z)]) {
     if (!post) continue;
     const ex = x - post.x;
     const ez = z - post.z;
@@ -2875,7 +3240,7 @@ export function granite(x, z) {
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
-  const open = landmarkOpen(x, z) * pumpOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing
+  const open = landmarkOpen(x, z) * pumpOpen(x, z) * longOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully
   return open > 0 ? placeDensity(x, z) * open : 0;
 }
 function placeDensity(x, z) {
@@ -3001,7 +3366,7 @@ function bermAllowed(s) {
   if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
   const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
   if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
-  a *= 1 - Math.max(steepZone(s), longZone(s), brushHold(s)); // a steep drop, a long steep or a brush run has the tread to itself
+  a *= 1 - Math.max(steepZone(s), longZone(s), rutZone(s), brushHold(s), slowCore(s)); // a steep drop, a long steep, a rut section, a brush run, a boulder garden or a split has the tread to itself
   const p = placeNear(s);
   return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
 }
@@ -3356,6 +3721,8 @@ export function circuitNearest(c, x, z, out = {}) {
  */
 export function dirtDistance(x, z, nt) {
   let d = Math.abs(nt.d);
+  splitShape(nt.s, _spl);
+  if (_spl.w > 0) return Math.max(0, TREAD + Math.abs(d - _spl.c) - _spl.rw); // a split's two paths (slowplan.js)
   if (d < BERM_REACH && bermAt(nt.s, nt.d) > 0.03) return 0;
   if (d < ROLLER_SIDE[1] - 0.5) {
     const pz = pumpAt(nt.s);

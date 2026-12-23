@@ -13,7 +13,7 @@ const MIN = 16;
 const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330 };
 const VIEW = 520;
 
-const _sample = { h: 0, d: 0, s: 0, q: 0, b: 0 };
+const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 
 function buildTileGeometry(x0, z0, size) {
   const cell = size / N;
@@ -26,7 +26,7 @@ function buildTileGeometry(x0, z0, size) {
     for (let i = 0; i < G; i++) {
       groundHeight(x0 + (i - 1) * cell, z0 + (j - 1) * cell, _sample);
       heights[j * G + i] = _sample.h;
-      trail[j * G + i] = _sample.d;
+      trail[j * G + i] = _sample.t; // (how far from the tread: a split's two paths are two ribbons, land.js groundHeight out.t)
       bermQ[j * G + i] = _sample.q;
       bermH[j * G + i] = _sample.b;
     }

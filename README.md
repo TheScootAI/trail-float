@@ -113,6 +113,11 @@ a few seconds and on to 30 only with a long stretch of it. Ease off when it buzz
 and an ambulance comes, lights and siren, and the ride is over (Ride again, or back to the menu). You hear it,
 and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
+**Health**: the heart under the battery starts every ride at 100%. Every fall costs some, more the faster you
+were going (a splash or the bushes hardly any, a hard landing by how hard you hit); ride clean and it slowly comes
+back. Run out and the ambulance carts you off: the ride is over. Five to seven falls at 15 to 20 mph will do it.
+`?health=off` turns the damage off.
+
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
 
 **The HUD**, top left: speed, battery and distance, and under them your top speed this ride and
@@ -193,17 +198,32 @@ but drift off it and the bushes grab the wheel and slow you hard; plough in deep
 15 mph and they take your legs ("Swallowed by the bushes"). Your friends ride through in single file
 and nobody comes the other way. The first is about 3.7 km in.
 
+**Slow areas.** Every couple of kilometres something makes you slow down, each behind a brown
+sign of its own. A **boulder garden** (BOULDERS / SLOW): 40 to 90 m where
+boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
+through, but hit a boulder at speed and you are down. A **trail split** (SPLIT / NARROW): the tread
+forks round an island of ferns and grass into two paths half as wide, and joins again; pick a side
+(friends usually take the left, two of them one each). A **ford** (FORD / SLOW): every stream is now
+crossed through the water on a riffle of wet gravel with a staggered line of flat stepping slabs;
+the water drags at the wheel, and a slab met fast knocks like a rock. Rivers keep their bridges.
+
 **Steep drops.** Every couple of kilometres of ordinary trail the tread climbs gently, runs level
 for a few metres and then falls away down a steep chute: about 2 m in 6 m, 30 degrees at its
 steepest. A brown STEEP DROP sign stands about 26 m before the lip, and a stake either side of the
 lip. Roll in slowly and the wheel stays on the ground; carry speed and the lip throws you into the
 air; hop off the lip at speed and you will most likely eat it. The first is about 350 m in.
 
-**Long steeps.** Rarer (about one every 5 km of trail) and much longer: a chute of 22 to 30 m at
-20 to 32 %, falling 3 to 7 m, with two or three ruts worn down it, behind a LONG STEEP sign. A wheel
-in a rut is held along it and only a firm steer climbs out. Lean hard down the face and the board
-runs into pushback, and on some of them the nose drops. The first is about 3.4 km of trail in
-(`?z=2640` starts you 60 m before its lip), the next at about 8, 11.8, 17 and 19.6 km.
+**Long steeps.** Rare (about one every 10 km of trail) and big: a chute of 36 to 52 m at 33 to 44 %
+(about 20 degrees), falling 11 to 17 m down a gully, with two or three ruts worn down it, behind a
+LONG STEEP / BRAKE! sign 50 m before the lip. On the face the board will not hold itself: let go and
+it runs away to 20 mph and more; lean back and brake. Lean hard down it and the nose drops or the ruts
+throw you. The first is about 7.7 km of trail in (`?z=5760` starts you 56 m before its lip), the
+next at about 17, 25 and 37 km.
+
+**Ruts.** Every couple of km a stretch of tread (25 to 60 m) is worn into two or three ruts that sway
+across the tread, cross or fork. Ride a groove and it is smooth; cross them faster than about 8 mph
+and the board is rocked sideways, and crossing hard (say 25 degrees at 12 mph, or a line change at
+20) throws you: "Rutted!". Slow down and pick a line. The first is about 7.2 km in (`?z=5345`).
 
 **Signs.** A brown park-style trail sign stands about 30 m before every sharp corner, its arrow
 pointing the way the bend goes; a U-turn arrow over three chevrons is a hairpin: slow right down.
@@ -283,8 +303,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
-  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants),
-  `ruts.js` (a long steep's ruts), `water.js`, `sidewinder.js` (the real trail's profile).
+  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants), `slowplan.js` (boulder gardens, trail splits, fords: drawn by `groundcover.js`),
+  `ruts.js` (ruts: long steeps, rut sections), `water.js`, `sidewinder.js` (the real trail's profile).
 - Wildlife: `fauna.js` is pure logic (who lives where, a small state machine each), `critters.js`
   builds and poses the animals, `wildlife.js` draws them. Trail traffic: `passersby.js` is pure
   logic (a seeded director, lanes, passing), `folk.js` the people and bikes, `traffic.js` draws them.
@@ -304,8 +324,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   dust, shared dimensions and draw-call merging.
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase camera),
-`input.js` and `controls.js` (Redwood mode), `hud.js`, `ambulance.js` / `rideover.js` / `world/rescue.js` (the
-ambulance after a 30 mph+ nosedive, and the Ride over screen), `audio.js` (everything you hear is
+`input.js` and `controls.js` (Redwood mode), `hud.js`, `health.js` (the health meter's numbers), `ambulance.js` / `rideover.js` / `world/rescue.js` (the
+ambulance after a 30 mph+ nosedive or when health runs out, and the Ride over screen), `audio.js` (everything you hear is
 synthesised, the tyre's grit on the dirt grain by grain, except the recorded voices), `chatter.js`
 (who says what, and when), `course.js` (which ride), `workshop.js` and `boardstyle.js` (the
 Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
@@ -346,6 +366,7 @@ scripts they use, each with `--help`:
 | `tools/shotset.cjs` | a set of screenshots with its own Vite and browser |
 | `tools/ship.mjs` | test, build and list what to publish |
 | `tools/merge_branch.mjs` | merge a helper's branch, conflicts by line, test summary |
+| `tools/blender_up.sh` / `blender_down.sh` | start / stop headless Blender with the Blender MCP server (`docs/blender.md`) |
 | `tools/wt-setup.sh` | ready a git worktree (node_modules, a free port) |
 | `tools/voice_add.mjs`, `tools/voices.mjs` | record and build voice lines |
 

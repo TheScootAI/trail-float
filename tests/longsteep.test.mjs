@@ -1,12 +1,13 @@
 // Long steeps (land.js trailLongSteeps): a second, rarer kind of steep beside the short steep
-// drops, 24 to 30 m of face at 22 to 32 % with ruts worn down it. The owner: "The steeps you have
-// are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the
-// ones you have though. That first one is a good intro one."
+// drops, 36 to 52 m of face at 33 to 44 % falling 11 to 17 m, with ruts worn down it. The owner:
+// "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps
+// with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long
+// steep is not steep at all. It needs to be really steep and long."
 // The count and "the short ones did not move" are checked over the first 31 km; everything about
-// their shape and how they ride over the first 65 km (19 of them), so that more than one site is checked.
+// their shape and how they ride over the first 65 km (11 of them), so that more than one site is checked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, RUT_ALIGN, RUT_PULL, V_PUSHBACK, V_ROLL, steepSpeed, trailSpeed } from '../src/rider/physics.js';
+import { BoardSim, RUT_ALIGN, RUT_PULL, V_PUSHBACK, V_ROLL, noseSpeed, steepSpeed, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { blocked } from '../src/world/fauna.js';
 import { steepLimit } from '../src/world/passersby.js';
@@ -43,11 +44,11 @@ test('the short steep drops are exactly where they were', () => {
   assert.ok(shorts.every((d) => d.kind === undefined), 'trailSteepDrops lists only the short ones');
 });
 
-test('one every 2 to 4 km of trail, the first soon after LONG_START, clear of each other and of every short one', () => {
-  // (the short ones take almost every gap there is between the places: see "Long steeps" in CLAUDE.md)
-  assert.ok(near.length >= 8 && near.length <= 12, `${near.length} long steeps in 31 km`);
-  assert.deepEqual(near.slice(0, 4).map((d) => d.s), [2702, 5828, 8932, 12601]);
-  assert.ok(longs.length >= 15, `${longs.length} in 65 km`);
+test('one every 8 to 15 km of trail, clear of each other and of every short one', () => {
+  // (the short ones and the places take almost every gap there is, and a footprint is 110 to 170 m: see "Long steeps" in CLAUDE.md)
+  assert.ok(near.length >= 3 && near.length <= 6, `${near.length} long steeps in 31 km`);
+  assert.deepEqual(near.slice(0, 2).map((d) => d.s), [5816, 13163]);
+  assert.ok(longs.length >= 9, `${longs.length} in 65 km`);
   assert.ok(longs.some((d) => d.ruts.length === 2) && longs.some((d) => d.ruts.length === 3), 'two ruts on some, three on others');
   const shorts = trailSteepDrops(0, FAR + 1000);
   for (let i = 0; i < longs.length; i++) {
@@ -97,15 +98,17 @@ test('none on a mountain, by water, at a bridge, a cabin, a pump track or a land
   }
 });
 
-test('the profile: a level run-up, a long face at a steady 22 to 32 %, a transition and a gentle run-out; never a step', () => {
+test('the profile: a level run-up, a long face at a steady 33 to 44 %, a transition and a run-out; never a step', () => {
   const grades = [];
+  const falls = [];
   for (const d of longs) {
-    assert.ok(d.len >= 22 && d.len <= 30, `long steep at ${d.s}: ${d.len.toFixed(1)} m of face`);
+    assert.ok(d.len >= 36 && d.len <= 52, `long steep at ${d.s}: ${d.len.toFixed(1)} m of face`);
     // a level place to stand before the lip (friends stand 2.6 and 6.2 m back)
     const run = Math.abs(trailHeight(trailAhead(d.s, -7)) - trailHeight(trailAhead(d.s, -0.5)));
     assert.ok(run < 0.05, `long steep at ${d.s}: the run-up falls ${run.toFixed(2)} m`);
     const fall = trailHeight(d.s) - trailHeight(d.end);
-    assert.ok(fall > 3 && fall < 8, `long steep at ${d.s} falls ${fall.toFixed(2)} m`);
+    assert.ok(fall > 10 && fall < 18.5, `long steep at ${d.s} falls ${fall.toFixed(2)} m`);
+    falls.push(fall);
     // the grade per metre of trail over half a metre: steady down most of the face
     let max = 0;
     let held = 0;
@@ -116,29 +119,41 @@ test('the profile: a level run-up, a long face at a steady 22 to 32 %, a transit
       max = Math.max(max, g);
       if (g > d.grade - 0.02) held += 0.25;
     }
-    assert.ok(max > 0.19 && max < 0.34, `long steep at ${d.s}: steepest ${max.toFixed(3)}`);
-    assert.ok(held > 8, `long steep at ${d.s}: only ${held} m at the full grade`);
+    assert.ok(max > 0.32 && max < 0.46, `long steep at ${d.s}: steepest ${max.toFixed(3)}`);
+    assert.ok(held > 15, `long steep at ${d.s}: only ${held} m at the full grade`);
     grades.push(max);
-    // everything else in the footprint is gentle (with the lie of the land in it)
-    for (let t = -40; t < d.len + 59; t += 1) {
+    // everything else in the footprint is gentle (with the lie of the land in it): the climbs at LONG_EASY
+    const t0 = -8 - d.cin;
+    const t1 = d.len + 12 + d.cout;
+    for (let t = t0; t < t1 - 1; t += 1) {
       if (t > -1 && t < d.len + 2) continue;
       const g = Math.abs(trailHeight(trailAhead(d.s, t + 1)) - trailHeight(trailAhead(d.s, t)));
-      assert.ok(g < 0.19, `long steep at ${d.s}: ${g.toFixed(3)} at ${t} m from the lip`); // (the climb out of the hollow: LONG_EASY, with the land under it)
+      assert.ok(g < 0.25, `long steep at ${d.s}: ${g.toFixed(3)} at ${t} m from the lip`);
     }
-    // no more than a few metres of cut or fill
-    assert.ok(d.up <= 2.5 && d.dig <= 3.55, `long steep at ${d.s}: raised ${d.up.toFixed(2)}, dug ${d.dig.toFixed(2)}`);
-    // smooth all the way, on the centre line and down each rut: no step along the trail, sampled every 5 cm
+    // the cut and fill are held to LONG_CUT and LONG_FILL
+    assert.ok(d.up <= 7.05 && d.dig <= 12.05, `long steep at ${d.s}: raised ${d.up.toFixed(2)}, dug ${d.dig.toFixed(2)}`);
+    // smooth all the way, on the centre line and down each rut: no step along the trail, sampled every 3 cm
     for (const q of [0, ...d.ruts.map((r) => r.c), -0.95, 0.95]) {
-      let prev = at(d, -38, q).y; // (the footprint: beyond it the ordinary trail has ledges, which are steps by design)
-      for (let t = -38; t < d.len + 58; t += 0.05) {
+      let prev = at(d, t0 + 1, q).y; // (the footprint: beyond it the ordinary trail has ledges, which are steps by design)
+      for (let t = t0 + 1; t < t1 - 1; t += 0.03) {
         const y = at(d, t, q).y;
         assert.ok(Number.isFinite(y), 'NaN in the surface');
-        assert.ok(Math.abs(y - prev) < 0.045, `long steep at ${d.s}, ${q.toFixed(2)} m across: a step of ${(y - prev).toFixed(3)} m at ${t.toFixed(2)} m`);
+        assert.ok(Math.abs(y - prev) < 0.03, `long steep at ${d.s}, ${q.toFixed(2)} m across: a step of ${(y - prev).toFixed(3)} m at ${t.toFixed(2)} m`);
         prev = y;
       }
     }
+    // the ground either side follows it down (a gully, not a trench with walls): 6 m out the bank is no steeper than 1 in 1
+    for (const t of [d.len * 0.5, d.len + 6]) {
+      for (const q of [-1, 1]) {
+        const a = at(d, t, q * 3);
+        const b = at(d, t, q * 6);
+        const ga = groundHeight(a.x, a.z);
+        const gb = groundHeight(b.x, b.z);
+        assert.ok(Math.abs(gb - ga) < 3.2, `long steep at ${d.s}, ${t.toFixed(0)} m down: the bank rises ${(gb - ga).toFixed(2)} m from 3 to 6 m out`);
+      }
+    }
   }
-  console.log(`  faces ${Math.min(...grades).toFixed(2)} to ${Math.max(...grades).toFixed(2)} (${((Math.atan(Math.min(...grades)) * 180) / Math.PI).toFixed(0)} to ${((Math.atan(Math.max(...grades)) * 180) / Math.PI).toFixed(0)} degrees)`);
+  console.log(`  faces ${Math.min(...grades).toFixed(2)} to ${Math.max(...grades).toFixed(2)} (${((Math.atan(Math.min(...grades)) * 180) / Math.PI).toFixed(0)} to ${((Math.atan(Math.max(...grades)) * 180) / Math.PI).toFixed(0)} degrees), falling ${Math.min(...falls).toFixed(1)} to ${Math.max(...falls).toFixed(1)} m`);
 });
 
 /** The grooves across the tread `t` m of trail from the lip: [{ c, depth, width }] measured off the riding surface. */
@@ -192,7 +207,7 @@ test('ruts: two or three grooves, a third of a metre wide and 10 to 18 cm deep, 
 function send(d, speed, { lean = null, hop = false, q = null } = {}) {
   const sim = new BoardSim([], trailAhead(d.s, -45));
   sim.obstacles = false;
-  const r = { sim, air: 0, impact: 0, vBottom: 0, off: 0, face: 0, inRut: 0, faceFrom: trailAhead(d.s, 14) }; // (a wheel let go at the lip may drift across the shallow tops of the ruts before one takes it)
+  const r = { sim, air: 0, impact: 0, vBottom: 0, off: 0, face: 0, inRut: 0, faceFrom: trailAhead(d.s, 14), stopAt: null }; // (a wheel let go at the lip may drift across the shallow tops of the ruts before one takes it)
   let pressed = null;
   sim.onLand = (impact) => {
     if (sim.z < d.s) return;
@@ -204,10 +219,14 @@ function send(d, speed, { lean = null, hop = false, q = null } = {}) {
     if (hop && pressed === null && sim.z > d.s - 0.3 - sim.v * 0.08) pressed = t; // (a tap let go 0.3 m before the lip: the release is the jump)
     // (in a rut: ride the run-up toward it, and then leave the steering alone)
     let steer = autopilotSteer(sim);
-    if (q !== null) steer = past ? 0 : steerAt(sim, d, q);
+    if (q !== null && sim.z < d.end) steer = past ? 0 : steerAt(sim, d, q); // (and at the bottom, the autopilot again: let go in the hollow, the banks of the gully turn a board round)
     sim.step(DT, { thr: past && lean !== null ? lean : cruise(speed)(sim), steer, jump: pressed !== null && t < pressed + 0.08 });
     if (past && !sim.grounded) r.off += DT;
     if (r.vBottom === 0 && sim.z >= d.end) r.vBottom = sim.v;
+    if (past && r.stopAt === null && Math.abs(sim.v) < 0.05) {
+      r.stopAt = trailLength(d.s, sim.z);
+      if (lean !== null && lean < 0) break;
+    }
     if (sim.z > r.faceFrom && sim.z < d.end) {
       r.face++;
       if (sim.rut > 0.15) r.inRut++; // (down in a groove, not up on a ridge)
@@ -225,8 +244,9 @@ function steerAt(sim, d, q) {
   return Math.max(-1, Math.min(1, -Math.atan2(Math.sin(ang), Math.cos(ang)) * 2.6));
 }
 
-test('rolled in at 3 to 6 m/s it is ridden to the bottom with the wheel on the ground; at 9 it gathers speed; down a rut too', () => {
+test('braked, it is ridden to the bottom at 3 to 6 m/s with the wheel on the ground; let go, it runs away; down a rut too', () => {
   const bottoms = { 3: [], 6: [], 9: [] };
+  const stops = [];
   for (const d of longs) {
     for (const speed of [3, 6]) {
       const r = send(d, speed);
@@ -240,34 +260,41 @@ test('rolled in at 3 to 6 m/s it is ridden to the bottom with the wheel on the g
       assert.ok(r.off < 0.05, `long steep at ${d.s}, coasting from ${speed}: in the air`);
       bottoms[speed].push(r.vBottom);
     }
-    // down a rut with nobody steering: it stays in it to the bottom
+    // full brake from 6 m/s at the lip: it stops on the face (the hold gives out, the brake does not)
+    const b = send(d, 6, { lean: -1 });
+    assert.equal(b.sim.crashed, false);
+    assert.ok(b.stopAt !== null && b.stopAt < d.len, `long steep at ${d.s}: braking from 6 m/s at the lip, stopped ${b.stopAt === null ? 'never' : b.stopAt.toFixed(1) + ' m down'}`);
+    stops.push(b.stopAt);
+    // down a rut at walking pace with nobody steering: it stays in it to the bottom
     const g = d.ruts[d.ruts.length - 1];
-    const r = send(d, 4, { lean: 0, q: g.c });
+    const r = send(d, 4, { q: g.c });
     assert.equal(r.sim.crashed, false);
     assert.ok(r.face > 40 && r.inRut > 0.85 * r.face, `long steep at ${d.s}: down a groove for ${r.inRut} of ${r.face} steps on the face`);
   }
   const span = (a) => `${Math.min(...a).toFixed(1)} to ${Math.max(...a).toFixed(1)}`;
-  for (const v of bottoms[3]) assert.ok(v > 3.2 && v < 5.5);
-  for (const v of bottoms[9]) assert.ok(v > 6 && v < 9.5);
-  console.log(`  coasting from the lip, at the bottom: from 3 m/s ${span(bottoms[3])}, from 6 ${span(bottoms[6])}, from 9 ${span(bottoms[9])} m/s`);
+  // let go at walking pace, it is past 16 mph by the bottom and never under the nosedive speed (no lean, no nosedive)
+  for (const v of bottoms[3]) assert.ok(v > 7.2 && v < noseSpeed(-0.4), `coasting from 3 m/s: ${v.toFixed(1)} at the bottom`);
+  for (const v of bottoms[9]) assert.ok(v > 7.5, `coasting from 9 m/s: ${v.toFixed(1)} at the bottom`);
+  console.log(`  coasting from the lip, at the bottom: from 3 m/s ${span(bottoms[3])}, from 6 ${span(bottoms[6])}, from 9 ${span(bottoms[9])} m/s; full brake from 6 m/s stops ${span(stops)} m down`);
 });
 
-test('at speed: a hop off the lip lands on the face, and leaning hard down it runs into pushback and now and then a nosedive', () => {
-  let dives = 0;
+test('at speed: a hop off the lip lands on the face, and leaning hard down it runs into pushback, a nosedive or the ruts', () => {
+  const bails = {};
   for (const d of longs) {
     for (const speed of [9, 11]) {
       const r = send(d, speed, { lean: 0, hop: true });
-      assert.equal(r.sim.crashed, false, `long steep at ${d.s}, hop at ${speed}: ${r.sim.crashCause}`);
-      assert.ok(r.air > 0.4 && r.impact < 4.5, `long steep at ${d.s}: ${r.air.toFixed(2)} s of air, landing at ${r.impact.toFixed(1)} m/s`);
+      assert.ok(!r.sim.crashed || r.sim.crashCause === 'rut', `long steep at ${d.s}, hop at ${speed}: ${r.sim.crashCause}`);
+      assert.ok(r.air > 0.3 && r.impact < 5, `long steep at ${d.s}: ${r.air.toFixed(2)} s of air, landing at ${r.impact.toFixed(1)} m/s`);
     }
     const hard = send(d, 9, { lean: 1 });
-    if (hard.sim.crashCause === 'nosedive') dives++;
-    else {
-      assert.equal(hard.sim.crashed, false, `long steep at ${d.s}, full lean: ${hard.sim.crashCause}`);
-      assert.ok(hard.vBottom > V_PUSHBACK, `long steep at ${d.s}: full lean down it, ${hard.vBottom.toFixed(1)} m/s at the bottom`);
-    }
+    if (hard.sim.crashed) {
+      assert.ok(['nosedive', 'rut'].includes(hard.sim.crashCause), hard.sim.crashCause);
+      bails[hard.sim.crashCause] = (bails[hard.sim.crashCause] || 0) + 1;
+    } else assert.ok(hard.vBottom > V_PUSHBACK, `long steep at ${d.s}: full lean down it, ${hard.vBottom.toFixed(1)} m/s at the bottom`);
   }
-  console.log(`  leaning hard down the face from 9 m/s: ${dives} of ${longs.length} nosedives`);
+  const n = Object.values(bails).reduce((a, b) => a + b, 0);
+  assert.ok(n >= longs.length / 2, `leaning hard down the face from 9 m/s, only ${n} of ${longs.length} wiped out`);
+  console.log(`  leaning hard down the face from 9 m/s: ${JSON.stringify(bails)} of ${longs.length}`);
 });
 
 /** A board in rut `ri` 6 m down the face at `v`, steering `steer` from the start: how far before it is out. */
@@ -290,13 +317,15 @@ function rutRide(d, ri, v, steer, yawErr = 0, off = 0) {
   sim.y = sim.fy = sim.groundY = surfaceHeight(sim.x, sim.z);
   sim.yaw = Math.atan(dx) + yawErr;
   sim.v = v;
+  sim.fvy = sim.vy = -v * d.grade / Math.sqrt(1 + d.grade * d.grade); // (already going down the face with it, not launched off it)
+  sim.measureGrade();
   const nt = {};
   let c = c0; // where the groove is now (it wanders): its floor, looked for near where it was
   let n = 0;
   for (let t = 0; t < 3; t += DT) {
     sim.step(DT, { thr: cruise(v)(sim), steer });
     assert.ok(Number.isFinite(sim.x) && Number.isFinite(sim.y));
-    if (sim.crashed) return { crashed: sim.crashed, out: null };
+    if (sim.crashed) return { crashed: sim.crashCause, out: null };
     nearestTrail(sim.x, sim.z, nt);
     if (n++ % 6 === 0) {
       const ds = trailDX(nt.s);
@@ -318,7 +347,8 @@ function rutRide(d, ri, v, steer, yawErr = 0, off = 0) {
   return { out: null };
 }
 
-test('a rut holds a wheel nobody steers, and a firm steer gets it out', () => {
+test('a rut holds a wheel nobody steers, and a firm steer gets it out (at walking pace safely; at 16 mph it may throw you)', () => {
+  let thrown = 0;
   for (const d of longs) {
     d.ruts.forEach((r, ri) => {
       for (const [yawErr, off] of [[0, 0], [0.05, 0.08], [-0.06, -0.05]]) { // (a 7 degree slant toward the outside climbs out of an outer rut over its spoil)
@@ -327,13 +357,16 @@ test('a rut holds a wheel nobody steers, and a firm steer gets it out', () => {
       }
       for (const steer of [0.5, -0.5]) {
         const k = rutRide(d, ri, 4, steer);
-        assert.ok(k.out !== null && k.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 4 m/s took ${k.out} m to get out`);
+        assert.ok(!k.crashed && k.out !== null && k.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 4 m/s took ${k.out} m to get out (${k.crashed})`);
       }
-      const fast = rutRide(d, ri, 7, 0.7); // (faster, it takes a firmer steer: the walls turn a fast wheel less, but the groove still holds it along)
-      assert.ok(fast.out !== null && fast.out < 9, `long steep at ${d.s}, rut ${ri}: at 7 m/s steering 0.7 took ${fast.out} m`);
+      // faster, it takes a firmer steer (the walls turn a fast wheel less, but the groove still holds it
+      // along), and climbing out over a ridge at 7 m/s (16 mph) is a kick that may throw the rider (physics.js "Ruts")
+      const fast = rutRide(d, ri, 7, 0.7);
+      assert.ok((fast.out !== null && fast.out < 9) || fast.crashed === 'rut', `long steep at ${d.s}, rut ${ri}: at 7 m/s steering 0.7 took ${fast.out} m (${fast.crashed})`);
+      if (fast.crashed) thrown++;
     });
   }
-  console.log(`  RUT_PULL ${RUT_PULL}, RUT_ALIGN ${RUT_ALIGN}`);
+  console.log(`  RUT_PULL ${RUT_PULL}, RUT_ALIGN ${RUT_ALIGN}; steering out at 7 m/s threw the rider ${thrown} times`);
 });
 
 test('followers roll it at V_ROLL all the way down; traffic too; wildlife keeps out of it', () => {
@@ -343,7 +376,7 @@ test('followers roll it at V_ROLL all the way down; traffic too; wildlife keeps 
     assert.equal(steepSpeed(d.end + 5), Infinity);
     assert.ok(trailSpeed(d.s - 5) <= steepSpeed(d.s - 5));
     for (const t of [0, d.len / 2]) for (const dir of [1, -1]) assert.equal(steepLimit(trailAhead(d.s, t), dir, 2), 3.2, `traffic ${dir > 0 ? "down" : "up"} the long steep at ${d.s}`);
-    for (const t of [-6, 3, d.len / 2, d.len + 10]) {
+    for (const t of [-6, 3, d.len / 2, d.len + 10, d.len + 30]) {
       const p = at(d, t, 4);
       assert.ok(blocked(p.x, p.z), `an animal could stand ${t} m from the lip of the long steep at ${d.s}`);
       assert.ok(inLongSteep(p.s, 4));
@@ -351,13 +384,13 @@ test('followers roll it at V_ROLL all the way down; traffic too; wildlife keeps 
   }
 });
 
-test('the LONG STEEP sign stands 35 m of trail before the lip, beside the tread, and is solid', () => {
+test('the LONG STEEP sign stands 50 m of trail before the lip, beside the tread, and is solid', () => {
   const signs = trailLongSigns(0, FAR);
   assert.equal(signs.length, longs.length);
   for (const g of signs) {
     assert.equal(g.kind, 'longsteep');
     const lead = trailLength(g.s, g.drop.s);
-    assert.ok(lead > 28 && lead < LONG_SIGN_LEAD + 7, `sign ${lead.toFixed(1)} m before the lip at ${g.drop.s}`);
+    assert.ok(lead > LONG_SIGN_LEAD - 7 && lead < LONG_SIGN_LEAD + 7, `sign ${lead.toFixed(1)} m before the lip at ${g.drop.s}`);
     const nt = nearestTrail(g.x, g.z, {});
     assert.ok(Math.abs(Math.abs(nt.d) - SIGN_OFFSET) < 0.2);
     assert.ok(signDistance(g.x, g.z) < 0.01);
@@ -416,7 +449,8 @@ test('friends stop at the lip to think about it, then roll it at walking pace, a
     for (const bd of g.buddies) {
       assert.equal(bd.sim.crashed, false, `long steep at ${d.s}: a friend wiped out (${bd.sim.crashCause})`);
       assert.equal(bd.ponder, null, `long steep at ${d.s}: a friend is still thinking about it`);
-      assert.ok(Math.abs(bd.gap) < 45, `long steep at ${d.s}: a friend is ${bd.gap.toFixed(0)} m from the player`);
+      assert.ok(Math.abs(bd.gap) < 70, `long steep at ${d.s}: a friend is ${bd.gap.toFixed(0)} m from the player`); // (they ride the ruts at V_RUT down the run-out; the player held 5 m/s)
+      assert.ok(bd.sim.z > d.end, `long steep at ${d.s}: a friend is still on the face`);
     }
   }
 });

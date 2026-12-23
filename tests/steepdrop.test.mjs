@@ -3,7 +3,7 @@
 // to a stop at and contemplate going forward because the drop is so steep. Always a fun time."
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, V_ROLL, steepSpeed, trailSpeed } from '../src/rider/physics.js';
+import { BoardSim, V_ROLL, rutSpeed, slowSpeed, steepSpeed, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import {
   STEEP_SIGN_LEAD, STEEP_START, SIGN_OFFSET, TRAIL_HALF_WIDTH,
@@ -163,7 +163,7 @@ test('followers brake for it (steepSpeed) and nowhere else', () => {
   let slowed = 0;
   for (let s = 100; s < 12000; s += 5) {
     const mtn = trailPlaces(s - 600, s + 600).some((p) => (p.type === 'mountain' || p.type === 'sidewinder') && Math.abs(s - p.s0) < p.half + 45);
-    if (!mtn && !steepAhead(s, 65) && trailSpeed(s) < Infinity) slowed++;
+    if (!mtn && !steepAhead(s, 65) && rutSpeed(s) === Infinity && slowSpeed(s) === Infinity && trailSpeed(s) < Infinity) slowed++; // (ruts: tests/ruts.test.mjs; fords, boulder gardens, splits: tests/slowareas.test.mjs)
   }
   assert.equal(slowed, 0);
 });
