@@ -4,7 +4,7 @@ import { BackSide } from 'three';
 import { NodeMaterial } from 'three/webgpu';
 import { Fn, If, Loop, float, vec2, vec3, vec4, mix, smoothstep, texture, attribute, varying, atan, sin, dot, dFdx, dFdy, mat3, cameraViewMatrix, cameraProjectionMatrix } from 'three/tsl';
 import { SUN, FOG_SUN, rgb, owNoise, owSunScatter, live } from './atmosphere.js';
-import { shared, SKY_RISE, HORIZON } from '../world/env.js';
+import { shared, SKY_RISE, SKY_CLEARS, HORIZON } from '../world/env.js';
 import { TIME } from '../timeofday.js';
 import { CLEAR_LIGHT, LOOK2 } from '../styles.js';
 
@@ -23,10 +23,18 @@ export const fbm = /*@__PURE__*/ Fn(([p0]) => {
 /** The rose band of a sunset just above the horizon (env.js skyBandGlsl): the sky and the water's mirror of it. */
 export const skyBand = (c, h) => (TIME.band ? mix(c, rgb(TIME.band), h.smoothstep(0, 0.035).mul(h.mul(-9).exp()).mul(0.9)) : c);
 
+/** LOOK2: the open sky in a direction `d`, clouds and ranges aside, `fog` the haze's colour (env.js skyAirGlsl, SKY_CLEARS). */
+export const skyAir = /*@__PURE__*/ Fn(([d, fog]) => {
+  const h = d.y.max(0).toVar();
+  const c = skyBand(mix(fog, rgb(TIME.zenith), h.pow(+SKY_RISE).mul(h.smoothstep(0, SKY_CLEARS))), h);
+  return mix(c, FOG_SUN, owSunScatter(d).mul(h.pow(0.7).mul(0.6).oneMinus()));
+}, { d: 'vec3', fog: 'vec3', return: 'vec3' });
+
 /** `ranges`: Clear Light's far range (a clear texel until main.js puts ranges.webp in material.uniforms.tRanges.value). */
 export function skyMaterial(ranges) {
   const T = TIME;
   const tRanges = texture(ranges);
+  const uAir = { value: 0 }; // the fog's density now (env.js sets it; LOOK2)
   const sun = rgb(T.sun);
   const mat = new NodeMaterial();
   mat.name = 'ow-sky';
@@ -39,11 +47,11 @@ export function skyMaterial(ranges) {
     const d = dirV.normalize().toVar();
     const h = d.y.max(0).toVar();
     const fog = rgb(T.fog);
-    const col = skyBand(mix(fog, rgb(T.zenith), h.pow(+SKY_RISE)), h).toVar();
+    const col = (LOOK2 ? skyAir(d, fog) : skyBand(mix(fog, rgb(T.zenith), h.pow(+SKY_RISE)), h)).toVar();
     const sd = d.dot(SUN).max(0).toVar();
     // same inscatter term as the fog so horizon and fogged geometry match
     const scatter = owSunScatter(d).toVar();
-    col.assign(mix(col, FOG_SUN, scatter.mul(h.pow(0.7).mul(0.6).oneMinus())));
+    if (!LOOK2) col.assign(mix(col, FOG_SUN, scatter.mul(h.pow(0.7).mul(0.6).oneMinus())));
     If(d.y.greaterThan(0.02), () => {
       const cp = d.xz.div(d.y.add(0.12)).mul(1.6).add(vec2(live(shared.uTime).mul(0.006), live(shared.uTime).mul(0.002)));
       const c = fbm(cp).toVar();
@@ -66,7 +74,10 @@ export function skyMaterial(ranges) {
       const land = tRanges.sample(uv).grad(vec2(dot(da, dFdx(d.xz)), dFdx(uv.y)), vec2(dot(da, dFdy(d.xz)), dFdy(uv.y))).toVar();
       const lie = mix(mix(mix(rgb(H.forest), rgb(H.grass), land.g.smoothstep(0, 0.4)), rgb(H.rock), land.g.smoothstep(0.4, 0.62)), rgb(H.snow), land.g.smoothstep(0.62, 1));
       const light = rgb(H.dark).mul(land.r.mul(0.9).add(0.5)).add(rgb(H.lit).mul(land.r.mul(sd.pow(4).mul(-0.55).add(1))));
-      col.assign(mix(col, mix(lie.mul(light), haze, land.b), land.a.mul(d.y.smoothstep(H.rows[0] + 0.002, 0.03))));
+      // (never crisper than a treeline that reaches as high: env.js HORIZON.air)
+      const air = live(uAir).mul(H.air).div(d.y.max(0.01)).toVar();
+      const veil = land.b.oneMinus().mul(air.mul(air).mul(air).mul(T.hazeSun > 0 ? scatter.mul(T.hazeSun).add(1) : 1).negate().exp()).oneMinus();
+      col.assign(mix(col, mix(lie.mul(light), haze, veil), land.a.mul(d.y.smoothstep(H.rows[0] + 0.002, 0.03))));
     } else if (CLEAR_LIGHT) {
       // (gradients from the view direction, not from atan across its wrap: no seam)
       const uv = vec2(az.mul(0.15915494).add(0.146), h.div(0.255)).toVar();
@@ -98,6 +109,6 @@ export function skyMaterial(ranges) {
   mat.side = BackSide;
   mat.depthWrite = false;
   mat.fog = false;
-  mat.uniforms = { tRanges }; // (a texture node's .value takes a texture, as a uniform's did)
+  mat.uniforms = { tRanges, uAir }; // (a texture node's .value takes a texture, as a uniform's did)
   return mat;
 }

@@ -3,8 +3,8 @@
 // LEAF_LIGHT_GLSL, LOD_FADE_GLSL) and groundcover.js (SHRINK_PARS, WIND_PARS): change both. docs/features/webgpu-port.md.
 import { MeshLambertNodeMaterial, PhongLightingModel } from 'three/webgpu';
 import {
-  Fn, If, step, uv, materialAlphaTest, float, vec2, vec3, vec4, mat3, dot, sin, attribute, referenceAttribute, varying, screenCoordinate,
-  positionLocal, positionGeometry, normalLocal, normalView, normalViewGeometry, instanceColor, modelWorldMatrix, cameraPosition, positionViewDirection, diffuseColor,
+  Fn, If, mix, step, uv, materialAlphaTest, float, vec2, vec3, vec4, mat3, dot, sin, attribute, referenceAttribute, varying, screenCoordinate,
+  positionLocal, positionWorld, positionGeometry, normalLocal, normalView, normalViewGeometry, instanceColor, modelWorldMatrix, cameraPosition, positionViewDirection, diffuseColor,
 } from 'three/tsl';
 import { live, rgb, owHash } from './atmosphere.js';
 import { shared } from '../world/env.js';
@@ -116,15 +116,18 @@ export function owKeep(fade, fadeIn) {
  * builds another when the samples go.
  */
 export function owCover(gone, come, smooth) {
-  const h = owHash(screenCoordinate.xy).toVar();
-  if (!smooth) return h.lessThanEqual(gone.oneMinus().mul(1.02)).and(h.greaterThanEqual(come.oneMinus())).select(1, 0);
+  if (!smooth) {
+    const h = owHash(screenCoordinate.xy).toVar();
+    return h.lessThanEqual(gone.oneMinus().mul(1.02)).and(h.greaterThanEqual(come.oneMinus())).select(1, 0);
+  }
+  const wipe = positionWorld.dot(vec3(0.031, 0.083, 0.023)).fract().mul(2).sub(1).abs(); // (between two shares the step runs along the tree, not from pixel to pixel)
   const f = gone.oneMinus().mul(2).min(1).mul(come.mul(2).min(1)).toVar();
-  return h.sub(0.5).mul(f).mul(f.oneMinus()).add(f).clamp(0, 1);
+  return wipe.sub(0.5).mul(f).mul(f.oneMinus()).add(f).clamp(0, 1);
 }
 /** Whether this shader draws into samples by its alpha. */
 export const intoSamples = (builder) => builder.material.alphaToCoverage === true && builder.renderer.currentSamples > 0;
-/** Fade a tree's material between its levels. A leaf's own cut-out comes first, in place of three's alpha test (trees.js cutLeaf; `texels`: its photo's size). */
-export function fadeLevels(mat, fade, fadeIn, texels = 0) {
+/** Fade a tree's material between its levels. A leaf's own cut-out comes first, in place of three's alpha test (trees.js cutLeaf; `texels`: its photo's size, `cut` the alpha it is cut at when drawn smaller than that). */
+export function fadeLevels(mat, fade, fadeIn, texels = 0, cut = null) {
   const gone = varying(owLodFade(origin, fade).oneMinus());
   const come = varying(owLodFade(origin, fadeIn).oneMinus());
   const inner = mat.setupDiffuseColor;
@@ -134,12 +137,13 @@ export function fadeLevels(mat, fade, fadeIn, texels = 0) {
     this._alphaTest = 0; // (kept for the shadow pass, which reads it from here)
     inner.call(this, builder);
     this._alphaTest = test;
-    if (texels && !smooth) diffuseColor.a.assign(step(materialAlphaTest, this.opacityNode)); // (not diffuseColor.a: three has made it 1 where there is no alphaToCoverage)
-    else if (texels) {
+    if (texels) {
       const u = uv().dFdx().toVar();
       const v = uv().dFdy().toVar();
-      const px = u.dot(u).min(v.dot(v)).max(1e-12).sqrt().mul(texels).reciprocal();
-      diffuseColor.a.assign(diffuseColor.a.mul(0.5).div(materialAlphaTest).sub(0.5).mul(px.max(1)).add(0.5).clamp(0, 1));
+      const px = u.dot(u).min(v.dot(v)).max(1e-12).sqrt().mul(texels).reciprocal().toVar();
+      const at = mix(cut, materialAlphaTest, px.smoothstep(0.25, 1));
+      if (!smooth) diffuseColor.a.assign(step(at, this.opacityNode)); // (not diffuseColor.a: three has made it 1 where there is no alphaToCoverage)
+      else diffuseColor.a.assign(diffuseColor.a.mul(0.5).div(at).sub(0.5).mul(px.max(1)).add(0.5).clamp(0, 1));
     }
     diffuseColor.a.mulAssign(owCover(gone, come, smooth));
     diffuseColor.a.lessThanEqual(0).discard();

@@ -50,7 +50,8 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
   treetops; its foot and anything short fade as the forest does. TV towers and turbines are
   kept to that range, a power line to 600 m, the rest to 330 m. Only the TV tower really shows
   from far: the turbines are white and slim and are seen from their own hillside (the furthest
-  of the three, 240 m off, is already pale).
+  of the three, 240 m off, is already pale). Since the third look pass (Original, `LOOK2`) the two heights are
+  heights in the view (`RISE`), the curve is cubed and the colour lost to is the sky's: `clear-light.md`, "Third look pass".
 - **Levels of detail.** Lattice member by member inside 95 m (`LOD_LATTICE`: at 150 m a 24 cm
   angle is half a pixel and the white bands vanished against the sky); fences, huts, dishes,
   stairs and guy wires inside 240 m; beyond 95 m solid boxes of the same outline. Beyond 170 m

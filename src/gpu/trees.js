@@ -50,10 +50,11 @@ export function leafMaterial(map, alphaTest, uniforms) {
   mat.colorNode = vec4(unpremultiply(photo), 1);
   // keep coverage as cards shrink with distance, then dither out into the next level. (Alpha goes in the opacity: the shadow
   // pass takes the map's own and the colour's, never this, so its cut-out has no dither.)
-  const alpha = photo.a.mul(positionWorld.distance(cameraPosition).mul(0.018).add(1));
+  const cut = perMaterial('uLeafCut', 'vec2'); // (LOOK2: trees.js, how much the cover grows a metre and where a small card is cut)
+  const alpha = photo.a.mul(positionWorld.distance(cameraPosition).mul(LOOK2 ? cut.x : 0.018).add(1));
   if (LOOK2) {
     // (trees.js cutLeaf: the leaf's own edge and the fade after it; a bush's leaves let less light through)
-    fadeLevels(mat, fade, fadeIn, LEAF_TEXELS);
+    fadeLevels(mat, fade, fadeIn, LEAF_TEXELS, cut.y);
     mat.opacityNode = alpha;
     mat.owGlow = perMaterial('uLeafGlow', 'float');
   } else mat.opacityNode = alpha.mul(owKeep(fade, fadeIn).select(1, 0));

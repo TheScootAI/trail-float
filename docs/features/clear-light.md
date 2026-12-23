@@ -200,3 +200,37 @@ White daisies and a white rail guard close up had a neon halo by day. The bloom 
 own light (read from `post.sceneRT` at z 1240: daisies 1.6, HowLau's rail 1.5, pale stones 1.4; clouds at most 1.2; the board's
 white light bar 2.7). By day it now begins at 2 (`timeofday.js` `BLOOM_FROM`, read by `post.js` and `gpu/post.js`), so the light bar and the sun
 still glow (seen in the bright pass, facing each; two views over the great lake had nothing over 2, so its water no longer glows by day). The guard's colour is as it was. A sunset and `?look=0` keep 0.92. The beam's half of this pass: `headlight.md`.
+
+## Third look pass: the distance, the conifers (`LOOK2`)
+
+A critic's faults: "depth is backwards" (trees 100 to 340 m off were pale paper cut-outs before darker, crisper mountains; at sunset the
+range hung like torn paper), the TV mast ended in a jagged cut in the open sky, a far power line read as a white fence, charred trunks
+crawled with specks, and the conifers were rounded yellow-green lobes. Both renderers; the before is the commit before it (not `?look=0`).
+
+- **One cause for the first three.** At the edge of what is drawn a tree is about 99% haze, as it must be (`pop-in.md`: that is what hides where trees stop), but it
+  still stands in front: such trees, invisible themselves, cut their outlines out of a clear dark mountain, out of the mast and out of
+  the blue sky. So nothing about the trees' haze changed; what is behind them did.
+- **The range** (`env.js` `LOOK_RANGES`, `HORIZON.air`; `gpu/sky.js`): aerial perspective by height in the view. As high as a far treetop reaches (`d.y`
+  about 0.08) it is haze, and it clears toward the peaks: `1 - exp(-(density x air / d.y)^3)`, laid over the strip's own haze, thicker toward a low sun as the fog is.
+  `uAir` is the scene's fog density at the time, halved on a mountain, where the treetops stand lower in the view. `tests/lookranges.test.mjs`.
+- **The sky** (`SKY_CLEARS`, `skyAirGlsl` / `skyAir`): the haze's own colour up to that height, and blue from there; far trees stood paler than the sky behind them.
+  The water's mirror keeps the old rise (it is `water.js`'s own; the difference is in the lowest 10 degrees).
+- **Mast, turbines, wires** (`landmarks.js` `RISE`, `gpu/landmarks.js`): they come out of the haze by height in the VIEW (height over distance, 0.075 to 0.2), not
+  by metres over the eye (4 to 42), so at any distance they are gone before the treetops in front begin; what is lost goes to the sky's own
+  colour there. The thin haze up high is cubed, not to the fourth, and a little thicker (`thin`): the red pales with distance, and a tenth of it is
+  left where a mast is first drawn, as before.
+- **The fade between levels** (`COVER_GLSL`, `owCover`): the captures do draw into four samples, as High does, so the specks were real. They were the last
+  dither, between two shares of the samples, pixel by pixel. That step now runs along the tree (a wave through the world), so a plain trunk fades in
+  a few clean steps and nothing crawls. Without samples (Low) it is the old dither.
+- **Conifers** (`trees.js` `CONIFER`): the spruce photo turned to a darker blue green (`tint`) and under half the light through a needle (`glow`). A small card's
+  cover is what its needles cover: three's cut and a gain that grew with distance drew it 20% to 60% larger, so twigs were lobes and a tree
+  swelled as it went away (`uLeafCut`: 0 gain for conifers, the old numbers for every other tree). Twig cards are 0.7 as wide and 1.12 as long (`slimCards`; saplings all but keep their width, having few):
+  narrow sprays, not maple leaves. The billboards bake the same tint and cut, and carry the same glow.
+- Must not break: a tree's size, `crownRadius`, `lowReach`, colliders, placement and shadow (`shadowLeaves` is made before the cards are slimmed) are the grown tree's.
+- Measured (classic, High, day, before / after). `popmeter.cjs`, forest set changes: z 1236 53 / 53 px per metre at 10 / 7 of brightness, z 486 1 / 0. The trees'
+  fades moved 1 m nearer, the camera held at the same six places (z 100 to 1130, positions printed and equal), px per metre: conifers full mesh to mid LOD 517 / 234,
+  mid LOD to billboard 115 / 163, every other tree 924 / 981 and 614 / 627; all 2170 / 2005. The conifers' billboard handover is the one that got worse: its colours
+  match (68, 84, 80 against 67, 82, 83 of 255; they were 49, 69, 42 against 66, 81, 76), so it is dark outlines on a pale sky; a fuller or a thinner billboard changed
+  nothing. `fademeter.cjs` itself, which rides on between samples (four of them, z 100 and 1130), had both up: trees 417 / 1102 and 125 / 578. A pop in the forest: look here first.
+- Still to do: far conifer billboards keep rounded tops (a tile is 256 x 512); charred twigs under a quarter of a pixel wide still break into dashes.
+- Cost: no texture, draw call or triangle; two `exp` a sky pixel; conifer cards draw about a fifth less area. Frame rate not measured (no GPU here).

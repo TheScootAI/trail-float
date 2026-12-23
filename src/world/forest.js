@@ -15,7 +15,7 @@ import { vistaTreesIn } from './vistaplan.js';
 import { tripZone, treeLook } from './tripplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
-import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, BUSH_GLOW, IMP_CUT, IMP_FULL, COVER_GLSL, samples, leafGlow, plantHue, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
+import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, BUSH_GLOW, CONIFER, IMP_CUT, IMP_FULL, COVER_GLSL, samples, leafGlow, plantHue, armTreeArrays, regrowTreeArrays, treeArraysFreed } from './trees.js';
 import { ART } from '../timeofday.js';
 import { LOOK2 } from '../styles.js';
 import { kit } from '../gpu/kit.js';
@@ -329,7 +329,7 @@ export class Forest {
         continue;
       }
       // (a paper tree, lowpoly.js: its facets baked as lit from up and to the left, so a far tree is still folded)
-      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: p.flat !== false, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true, ...(LOOK2 && p.kind === 'bush' ? { color: p.leafTint } : {}) }); // (LOOK2: a bush keeps its colour when it becomes a billboard)
+      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: p.flat !== false, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: LOOK2 && p.kind === 'conifer' ? CONIFER.cut : 0.35, side: THREE.DoubleSide, vertexColors: true, ...(LOOK2 && (p.kind === 'bush' || p.kind === 'conifer') ? { color: p.leafTint } : {}) }); // (LOOK2: a bush or a conifer keeps its colour when it becomes a billboard)
       if (kit.on && !p.paper) kit.bakeLeaf(leafMat);
       else if (!p.paper) leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -445,7 +445,7 @@ ${UNPREMULTIPLY_GLSL}`);
           float off = (iData.x - float(idx)) * 1.25 * mix(0.3, 0.4, bush);
           vTint = vec3(1.05 + off, 1.0, 1.0 - off) * iData.y;
           vCy = size.w - bush;
-          vGlow = mix(1.0, ${BUSH_GLOW.toFixed(3)}, bush);
+          vGlow = bush > 0.5 ? ${BUSH_GLOW.toFixed(3)} : vCy < 0.4 ? ${CONIFER.glow.toFixed(3)} : 1.0; // (a conifer's crown is centred low)
           vUp = mix(position.y, 0.5 + 0.5 * position.y, bush); // (a bush is all crown: no dark skirt down to its foot, as its mesh has none)` : `vTint = iData.y;
           vCy = size.w;`}
           vec4 mvPosition = viewMatrix * vec4(base + local, 1.0);

@@ -5,7 +5,7 @@ import { Fn, float, int, vec2, vec3, vec4, mix, texture, attribute, uniformArray
 import { SUN, owHash, owCanopyShade, ownMap } from './atmosphere.js';
 import { owSway, owLodFade, owLeafLight, owCover, intoSamples, unpremultiply } from './foliage.js';
 import { LOOK2 } from '../styles.js';
-import { BUSH_GLOW, IMP_CUT, IMP_FULL } from '../world/trees.js';
+import { BUSH_GLOW, CONIFER, IMP_CUT, IMP_FULL } from '../world/trees.js';
 import { COLORS, SUN_INTENSITY, HEMI_INTENSITY } from '../world/env.js';
 
 export const impostors = true; // forest.js bakes the atlas
@@ -63,7 +63,7 @@ export function impostorMaterial(atlas, tiles, sizes, band) {
   // rounded crown normal reconstructed from the billboard
   const n = varying(right).mul(vQuad.x.mul(0.9)).add(vec3(0, vQuad.y.sub(varying(centre)).mul(1.3).add(0.25), 0)).add(varying(toCam).mul(0.75)).normalize().toVar();
   const viewDir = cameraPosition.sub(positionWorld).normalize();
-  const leaf = owLeafLight(n.dot(SUN), viewDir.negate().dot(SUN), LOOK2 ? varying(mix(1, BUSH_GLOW, bush)) : null);
+  const leaf = owLeafLight(n.dot(SUN), viewDir.negate().dot(SUN), LOOK2 ? varying(mix(centre.lessThan(0.4).select(CONIFER.glow, 1), BUSH_GLOW, bush)) : null);
   // canopy self shadowing: lit tops, shaded skirts, plus the shared dapple
   const dapple = owCanopyShade(positionWorld).toVar();
   const up = LOOK2 ? varying(mix(quad.y, quad.y.mul(0.5).add(0.5), bush)) : vQuad.y; // (a bush is all crown: no dark skirt)

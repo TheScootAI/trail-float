@@ -38,3 +38,13 @@ test('the strip: square texels, open sky on top, solid at the foot, a pass under
   // (no seam where the turn closes)
   assert.ok(Math.abs(line[0] - line[W - 1]) < 0.004);
 });
+
+test('aerial perspective: up to a far treetop the range is haze, as the trees that end there are; its peaks are clear of it', async () => {
+  const { pickQuality } = await import('../src/quality.js');
+  const q = pickQuality(new URLSearchParams('q=high'), { touch: false });
+  const share = (y) => 1 - Math.exp(-((q.fogDensity * on.H.air / y) ** 3)); // (env.js LOOK_RANGES, before the strip's own haze)
+  const top = 28 / q.treeRange; // a 31 m pine at the edge of what is drawn, over the eye
+  assert.ok(share(top) > 0.85, `${share(top).toFixed(2)} of haze behind the last treetops`);
+  assert.ok(share(0.18) < 0.3, `${share(0.18).toFixed(2)} of haze on the peaks`);
+  assert.ok(on.text.includes('uAir') && on.text.includes('owSkyAir(d, fogC)'));
+});
