@@ -5578,8 +5578,18 @@ export function granite(x, z) {
   const m = mountainAt(z);
   return m && m.sw ? mtnBand(m, x, z) * ease(SW_CORE, SW_HALF, Math.abs(z - m.s0)) : 0;
 }
+let WOOD = null;
+/** A wood that stands only on this ride: (x, z) => 0..1, at least how dense the forest is there, or null (every ride but the ring world's: ringplan.js ringWood). Whatever has cells laid out from treeDensity must lay them out again (main.js). */
+export function setWood(fn) {
+  WOOD = fn;
+}
+/** 0..1 how much of this ride's own wood stands at (x, z). */
+export const woodAt = (x, z) => (WOOD === null ? 0 : WOOD(x, z));
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 function treeDensity(x, z, W) {
+  return WOOD === null ? wildDensity(x, z, W) : Math.max(wildDensity(x, z, W), WOOD(x, z));
+}
+function wildDensity(x, z, W) {
   const open = landmarkOpen(x, z) * pumpOpen(x, z, W) * flowOpen(x, z) * longOpen(x, z) * hillOpen(x, z) * vistaOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside, a vista's valley (vistaplan.js)
   return open > 0 ? placeDensity(x, z) * open : 0;
 }

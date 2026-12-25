@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as RP from '../src/world/ringplan.js';
 import { LEAD, RANDOM_KINDS, KIND_IDS, countOf, startFor, startLabel, parseStart } from '../src/checkpoints.js';
-import { groundHeight, trailX, treeDensity } from '../src/world/land.js';
+import { groundHeight, sweepLine, trailX, treeDensity, setWood } from '../src/world/land.js';
 import { rollAt, ROLL_FIRST } from '../src/world/vistaplan.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -45,7 +45,7 @@ test('it comes and goes with where the camera is, gently', () => {
   assert.equal(RP.ringView(0, 1000), 0);
   assert.equal(RP.ringView(trailX(r.a - 1), r.a - 1), 0);
   assert.equal(RP.ringView(trailX(r.b + 1), r.b + 1), 0);
-  assert.equal(RP.ringView(trailX(r.s) + 700, r.s), 0, 'not deep in the forest beside it');
+  for (const side of [-1, 1]) assert.equal(RP.ringView(sweepLine(r.s) + side * 760, r.s), 0, 'not deep in the forest beside it');
   let last = RP.ringView(trailX(r.a - 50), r.a - 50);
   let most = 0;
   for (let z = r.a - 50; z < r.b + 50; z++) {
@@ -53,8 +53,54 @@ test('it comes and goes with where the camera is, gently', () => {
     most = Math.max(most, Math.abs(v - last));
     last = v;
   }
-  assert.ok(most < 0.02, `at most ${most.toFixed(3)} of it a metre`);
+  assert.ok(most < 0.03, `at most ${most.toFixed(3)} of it a metre`);
   assert.ok(RP.ringNear(r.s) && RP.ringNear(r.a - 300) && !RP.ringNear(r.b + 900) && !RP.ringNear(0));
+});
+
+// The owner: "so it seems like it just fades away?  Maybe you should go into a tree heavy area so you loose site of the horizon and that
+// is when you fade it away?"
+test('the way out: all of it wherever the land is open, and it only ever goes inside a wood of its own', () => {
+  const r = RP.ringSpot();
+  const line = sweepLine;
+  // along the trail and beside it: it is whole until the wood is round the camera, with 60 m of wood behind and 40 m or more ahead
+  let went = 0;
+  for (let z = r.s; z < r.end; z += 2) {
+    for (const off of [0, -30, 30, -200, 200, -450, 450]) {
+      const x = line(z) + off;
+      const v = RP.ringView(x, z);
+      if (RP.ringWood(x, z) < 0.5) assert.ok(v === 1 || z > r.b, `z ${z}, ${off} m off: ${v} of it in the open`);
+      if (v > 0 && v < 1) {
+        went++;
+        for (const k of [-60, -30, 0, 20, 40]) assert.equal(RP.ringWood(line(z + k) + off, z + k), 1, `z ${z}: wood ${k} m on`);
+      }
+    }
+  }
+  assert.ok(went > 50);
+  // leaving it sideways: the same, in the wood along the sides
+  for (const side of [-1, 1]) {
+    for (let d = 0; d < 900; d += 4) {
+      const v = RP.ringView(line(r.s) + side * d, r.s);
+      if (v > 0 && v < 1) for (const k of [-60, 0, 60]) assert.equal(RP.ringWood(line(r.s) + side * (d + k), r.s), 1, `${side * d} m off`);
+      if (d < 540) assert.equal(v, 1, 'whole over the open land');
+    }
+  }
+  // none of it near the start, and none where the trail is open: nothing in the way of the view
+  for (let z = r.top; z < r.end - RP.WOOD[0] - 20; z += 5) for (const off of [0, 100, -100, 400, -400]) assert.equal(RP.ringWood(line(z) + off, z), 0);
+});
+
+test('the wood is only there on a ride that picked it', () => {
+  const r = RP.ringSpot();
+  const at = [];
+  for (let z = r.top; z < r.end + 100; z += 25) for (const off of [0, 40, -300, 600]) at.push([sweepLine(z) + off, z]);
+  const wild = at.map(([x, z]) => treeDensity(x, z));
+  try {
+    setWood(RP.ringWood);
+    at.forEach(([x, z], i) => assert.equal(treeDensity(x, z), Math.max(wild[i], RP.ringWood(x, z))));
+    assert.ok(at.some(([x, z], i) => treeDensity(x, z) > wild[i] + 0.5));
+  } finally {
+    setWood(null);
+  }
+  assert.deepEqual(at.map(([x, z]) => treeDensity(x, z)), wild);
 });
 
 test('it goes straight up: wide as the valley at its foot, then rims that hardly lean', () => {
@@ -99,7 +145,10 @@ test('the picture was painted for this shape (tools/ring_bake.py has the same nu
 
 test('a ride that did not pick it has none of it', () => {
   const main = read('src/main.js');
-  assert.match(main, /ring\.on = startPick\.kind === 'ring' && LOOK2 && !KIT && !ART && !TUTORIAL;/);
+  assert.match(main, /const ringRide = \(\) => startPick\.kind === 'ring' && LOOK2 && !KIT && !ART && !TUTORIAL;/);
+  assert.match(main, /ring\.on = ringRide\(\);/);
+  assert.match(main, /let wood = ringRide\(\);\n  if \(wood\) setWood\(ringWood\);/);
+  assert.match(main, /setWood\(wood \? ringWood : null\);/);
   // nothing that lays out the world knows of it
-  for (const f of ['land.js', 'vistaplan.js', 'forest.js', 'groundcover.js', 'terrain.js', 'env.js']) assert.ok(!/ringplan|ringworld/.test(read('src/world/' + f)), f);
+  for (const f of ['land.js', 'vistaplan.js', 'forest.js', 'groundcover.js', 'terrain.js', 'env.js']) assert.ok(!/from '[^']*ring(plan|world)/.test(read('src/world/' + f)), f);
 });

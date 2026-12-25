@@ -12,7 +12,7 @@
 // of the view. It is so far away that it is drawn as a part of the sky, by direction alone: it stands still whatever the camera does.
 // tools/ring_bake.py paints the picture with the same numbers (tests/ringworld.test.mjs holds the two together).
 // No three.js, no DOM (tests).
-import { rollAt, ROLL_FIRST, ROLL_HAZE_END } from './vistaplan.js';
+import { rollAt, ROLL_FIRST } from './vistaplan.js';
 import { sweepLine } from './land.js';
 import { smoothstep } from '../util.js';
 
@@ -31,8 +31,15 @@ export const MOON = { az: 32, el: 17, r: 2.2 };
 
 export const PAST_FOOT = 270; // m of z past the foot of the long view's mountain: the brow of the rise the trail comes over
 const IN = [-110, 0]; // m of z about the lookout over which it appears (the forest opens there) ...
-const OUT = [ROLL_HAZE_END[0], 170]; // ... and before the end of the open land, over which it goes, as the haze comes back and the forest stands ahead
-const SIDE = [450, 620]; // m either side of the trail's line, over which it goes too (the open land is 540 m wide)
+// The way out. The owner: "so it seems like it just fades away?  Maybe you should go into a tree heavy area so you loose site of the horizon
+// and that is when you fade it away?" The long view's land is open to its end and a mushroom field beyond, so a ride that picked the ring has
+// a wood of its own (ringWood; land.js setWood), right across the open land where the trail goes down into the hollow past the lake, and
+// along its sides. The ring is all there wherever the sky is open; it only ever goes inside the wood. (m of z before the open land's end.)
+export const WOOD = [315, 120]; // the wood over the trail
+const OUT = [235, 180]; // over which it goes, deep in it
+export const WOOD_SIDE = [540, 820]; // m either side of the trail's line: the wood along the sides (the open land is 540 m wide)
+const SIDE = [650, 730]; // ... and over which it goes there
+const EDGE = 8; // m over which the wood thickens
 
 export const RING_TILT = 0.17; // radians the camera is tipped up with all of it there: the picture ends 20 degrees up otherwise, and the ring has only begun
 
@@ -54,6 +61,16 @@ export function ringView(x, z) {
   if (!r || z <= r.a || z >= r.b) return 0;
   const along = smoothstep(r.a, r.top + IN[1], z) * (1 - smoothstep(r.end - OUT[0], r.b, z));
   return along > 0 ? along * (1 - smoothstep(SIDE[0], SIDE[1], Math.abs(x - sweepLine(z)))) : 0;
+}
+const band = (a, b, v) => smoothstep(a - EDGE, a, v) * (1 - smoothstep(b, b + EDGE, v));
+/** 0..1 how much of its own wood stands at (x, z), on a ride that picked it (main.js gives this to land.js setWood). */
+export function ringWood(x, z) {
+  const r = ringSpot();
+  if (!r || z < r.top - EDGE || z > r.end) return 0;
+  const d = Math.abs(x - sweepLine(z));
+  if (d > WOOD_SIDE[1] + EDGE) return 0;
+  const w = z + 4 * Math.sin(x / 11) + 3 * Math.sin(x / 4.3 + 1); // (ragged edges)
+  return Math.max(band(r.end - WOOD[0], r.end - WOOD[1], w) * (1 - smoothstep(WOOD_SIDE[1], WOOD_SIDE[1] + EDGE, d)), band(WOOD_SIDE[0], WOOD_SIDE[1], d) * band(r.top, r.end - WOOD[1], w));
 }
 /** True within `margin` m of where it is seen: its pictures are fetched then, and let go of beyond. */
 export const ringNear = (z, margin = 400) => {

@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { sideTreesIn, sideBoulders, sideEdgeSolids, sceneClear } from './sidetrailplan.js';
-import { tutorialFieldCover, hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, sectionTreesIn, TRAIL_HALF_WIDTH } from './land.js';
+import { woodAt, tutorialFieldCover, hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, sectionTreesIn, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { inSlow, rockDistance } from './slowplan.js';
@@ -80,6 +80,7 @@ const THIN_CURVES = {
   ],
 };
 export const THIN_DEFAULT = 2;
+const WOOD_NEAR = 0.62; // a wood of this ride's own (land.js woodAt): the share of its trees that stand within 30 m of the tread (High's own share of a forest's); all of them from 60 m
 function thinKeep(THIN, d) {
   if (d <= THIN[0][0]) return 1;
   for (let i = 1; i < THIN.length; i++) {
@@ -162,6 +163,13 @@ export class Forest {
     armTreeArrays(protos); // (memwins: each grown prototype's arrays go on their first upload, the bake's or the first frame's)
     Object.assign(this, runAll(this._bakeImpostors(renderer, protos, TILE_W, TILE_H))); // atlas, tileInfo (whole: the launch prototypes bake behind the loading screen)
     Object.assign(this, this._makeImpostorMesh(this.atlas, this.tileInfo, protos, quality.capImp, 'impostors'));
+  }
+
+  /** Every cell again (a ride's own wood came or went: land.js setWood). */
+  redo() {
+    this.cands.clear();
+    this.cells.clear();
+    this.cullPos.x = NaN;
   }
 
   /** A prototype's instanced meshes: two levels of detail and the shadow casters (in `group`). */
@@ -524,7 +532,8 @@ ${UNPREMULTIPLY_GLSL}`);
       if (rockDistance(x, z) < (understory ? 1.2 : 2)) return; // nor through a boulder (slowplan.js) ...
       if (!understory && inSlow(x, z)) return; // ... and no tree in a boulder garden, on a split's island or in a ford's riffle
       const dens = treeDensity(x, z);
-      const b = biome(x, z);
+      const wood = woodAt(x, z); // (tall pines, on every preset, not thinned away from the trail: a wall; 0 in every ride but the ring world's)
+      const b = wood > 0 ? Math.min(biome(x, z), -0.3) : biome(x, z);
       nearestTrail(x, z, _nt);
       const ts = _nt.s;
       const ad = dirtDistance(x, z, _nt); // from the nearest tread (the trail's or a pump circuit's); 0 on a berm
@@ -535,7 +544,7 @@ ${UNPREMULTIPLY_GLSL}`);
         if (rng() > (0.25 + dens * 0.5) * (1 - 0.75 * bare)) return;
         name = bare > 0.3 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 2]) : b < -0.1 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 2, 'pineD', 4]) : b < 0.3 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 3, 'pineD', 2, 'aspenC', 1]) : pick(rng, ['bushA', 2, 'bushB', 3, 'bushC', 3, 'aspenC', 4]);
       } else {
-        if (rng() > dens * this.q.treeDensity) return;
+        if (rng() > Math.max(dens * this.q.treeDensity, wood * (WOOD_NEAR + (1 - WOOD_NEAR) * smoothstep(30, 60, ad)))) return;
         if (b < -0.12) name = pick(rng, ['pineA', 4, 'pineB', 4, 'pineC', 3, 'ashB', 0.4]);
         else if (b < 0.28) name = pick(rng, ['pineA', 1.5, 'pineB', 2, 'pineC', 2, 'oakA', 2, 'oakB', 2, 'ashA', 2, 'ashB', 1.5, 'aspenB', 1]);
         else name = pick(rng, ['aspenA', 5, 'aspenB', 5, 'aspenC', 2, 'oakB', 1, 'pineC', 0.6]);
@@ -550,7 +559,7 @@ ${UNPREMULTIPLY_GLSL}`);
       const tint = 0.8 + rng() * 0.4;
       const hue = rng();
       // thinner away from the trail (after every draw from rng, so the trees that stay are the same trees)
-      if (this.thin && ad > this.thin[0][0] && hash2i(Math.floor(x * 16), Math.floor(z * 16), 6113) / 4294967296 > thinKeep(this.thin, ad)) return;
+      if (this.thin && wood < 0.5 && ad > this.thin[0][0] && hash2i(Math.floor(x * 16), Math.floor(z * 16), 6113) / 4294967296 > thinKeep(this.thin, ad)) return;
       // a burnt forest (burnplan.js): the undergrowth is gone, the trees stand charred (by a hash of where they stand, after every draw from rng)
       let burnt = false;
       const burn = burnAt(x, z);

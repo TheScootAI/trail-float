@@ -2,6 +2,8 @@
 
 The owner, in order (December 2026): "What if at some point you come to a place where it is like you are on a ring world like in halo?  Concept art out what that would look like?" Then, with a reference picture (a tall, pale, blue-green band standing up out of a valley, flared at its foot, a planet and a small moon behind it): "I think it would go straight up.  Like this." Then, after the concepts and the offer of "a quick test in the real game: one spot where the trees open and the ring is standing there in front of you": "Lets do it!"
 
+Then, having ridden it (2026-12-25), of the way out: "so it seems like it just fades away?  Maybe you should go into a tree heavy area so you loose site of the horizon and that is when you fade it away?" ("The way out" below). Of the way in: "And I felt like it should be introduced the same way, you come out of a forrest and it is revealed", and then: "actually the intro of it works.  I see howyou did it now": the way in and the start stay as they are.
+
 Code: `src/world/ringplan.js` (pure: where it is, its shape), `src/world/ringworld.js` (the two meshes, fetch, fade, free),
 `src/gpu/ring.js` (the WebGPU renderer's shaders), `tools/ring_bake.py` (paints the pictures), `src/checkpoints.js` (kind `ring`),
 `src/main.js` (`ring`, `chase.tilt`), `src/camera.js` (`tilt`); `tests/ringworld.test.mjs`.
@@ -18,12 +20,26 @@ Title screen, Settings, Start at, tap the name, **Ring world**; or `?start=ring`
 with the ring there (z 14320: the trail runs straight at its foot); `?z=<m>` alone is the same place without it. Never drawn by Random.
 
 The ride starts at z 13963, past the foot of the first **long view**'s mountain (its crest: z 13520; `vista.md`): the trail goes on
-over the hills toward the ring's foot. It stays nearly to the lake, 500 m on, and is gone before the forest closes in at z 14800.
+over the hills toward the ring's foot. It stands there whole for the next 780 m, over the open land and past the lake, until the trail is in a
+wood (from z 14655), and is gone when the trail comes out of it, at the mushroom field (z 14840).
+
+## The way out
+
+- **The ring only ever goes where it cannot be seen.** `ringView` is 1 wherever the sky is open; it goes over z 14735 to 14790, deep in a wood. The wood is
+  `ringWood` (z 14655 to 14850, right across the open land, and a belt 540 to 820 m either side of the trail all the way along; the ring goes
+  650 to 730 m out there). Riding back is the same in reverse. The tilt of the camera and the day's light shafts go with it.
+- **The wood is there only on a ride that picked the ring** (`land.js` `setWood`, null on every other ride: `treeDensity` is then the forest's own number,
+  untouched). `main.js` sets it at boot (`?start=ring`) or when another start is picked, and has the ground, trees, cover and animals laid out again
+  behind the fade (`terrain.redo`, `forest.redo`). The land, the trail and what stands on it are the same.
+- **Trees**: conifers and leaf trees as in any forest, not thinned away from the trail (that is what shuts the sky): within 30 m of the tread 0.62 of them stand, as on
+  High anywhere, all of them from 60 m (`forest.js` `WOOD_NEAR`). A first go with all of them everywhere hid no more to the eye and drew 2.0 M triangles.
+- **Measured** with the ring held on all the way through, against the same frame without it (day, 844 x 390, Normal view, pixels over 4% different): 0.7% at z 14732,
+  0.9% at 14760, 1.1% at 14775, 1.5% at 14790: pinholes between needles and trunks, of the ring's haze against the sky's. By eye no ring can be made out in any of them.
 
 ## What was built, and what was not
 
-- **The land is untouched.** The spot is the first long view's own open land, 540 m either side and 1450 m long, so the forest was already open
-  there. No placement, ground or shader text changes for any ride. **The catch**: it is a place an ordinary ride passes too (without the ring), and what
+- **The land is untouched** (but for the wood of "The way out", on this ride only). The spot is the first long view's own open land, 540 m either side and 1450 m long, so the forest was already open
+  there. No placement, ground or shader text changes for any other ride. **The catch**: it is a place an ordinary ride passes too (without the ring), and what
   stands there stands in the picture: a power line crosses the view for the first 350 m.
 - **A part of the sky.** The band, and the planet with the moon, are two meshes given by direction alone, like the sky dome, drawn right after it
   (`renderOrder` 1000.1 and 1000.2, in the opaque list, premultiplied, at the far plane). So they stand still when the camera turns or lags, everything
@@ -48,8 +64,8 @@ over the hills toward the ring's foot. It stays nearly to the lake, 500 m on, an
   nearer than 4 m, or the board went out of the bottom of the picture in the Closest view.
 - **No light shafts by day** while it is there (`post.raysShare`): tipped up, the day's sun can come into the picture, and its shafts, which any bright pixel feeds
   (`raySun` 0), whited the whole picture out (seen in the Closest view). A sunset's are fed only from near the sun and stay.
-- **It fades** with where the camera is (`ringView`: in over the 110 m of the crest's approach, out over z 14450 to 14800 as the haze comes back, and 450 to 620 m
-  to the side), at most 2% a metre, and once by itself over a second when its pictures come in late.
+- **It comes and goes** with where the camera is (`ringView`: in over the 110 m of the crest's approach, out inside the wood: "The way out"), at most 3% a metre, and
+  once by itself over a second when its pictures come in late.
 - **Fetched when picked, freed after**: nothing is loaded on a ride without it. The pictures are fetched within 400 m of where it shows, the shaders built
   off the frame (`warmPrograms`), and geometry, materials and textures let go 400 m past it or when another start is picked. The service worker keeps
   only files that were asked for, so nobody downloads them who does not pick it.
@@ -67,17 +83,20 @@ over the hills toward the ring's foot. It stays nearly to the lake, 500 m on, an
 | Texture memory | | + 7.7 MB with mips (worked out: 1024 x 1024 and 768 x 512 RGBA), given back after |
 | Download, only when picked | | 113 KB day, 124 KB sunset |
 
+In the wood (classic, day, z 14755 and 14690): 1.129 M and 1.187 M triangles, + 0.295 M and 0.352 M shadow; the ordinary forest at z 120 has 1.308 M + 0.369 M, and
+the same z on a ride without the wood 0.688 M + 0.158 M.
+
 A phone's own frame rate there has not been measured.
 
 ## What must not break
 
 - `ring.on` is `startPick.kind === 'ring'` in Original's look (`LOOK2`, no kit, no `ART`), never in the lesson: other styles and `?look=0` have no ring.
 - `ringplan.js` and `ring_bake.py` hold the same numbers (radius, width, margin, bearing, eye): the test compares them. Change one, change both, bake again.
-- Nothing that lays out the world imports `ringplan.js`.
+- Nothing that lays out the world imports `ringplan.js`: `main.js` hands the wood over, and only on this ride. The ring's share changes only where `ringWood` is 1 (test).
 
 ## Known and left
 
-- No water mirrors it (the lake at z 14480 to 14640 lies where it is already going), and it casts no light on the land.
+- No water mirrors it (the lake at z 14480 to 14640 is ridden past with it standing there), and it casts no light on the land.
 - Looking back there is no other half coming down behind you: a real ring's would.
 - The speed at the top of the screen stands before the band when the trail points straight at it.
 - A page reloaded after a lost WebGPU device comes back to the place without the ring, unless `?start=ring` is in the address.

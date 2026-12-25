@@ -6,11 +6,11 @@ import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { RingWorld } from './world/ringworld.js';
-import { RING_TILT } from './world/ringplan.js';
+import { RING_TILT, ringWood } from './world/ringplan.js';
 import { kit } from './gpu/kit.js';
 import { openGpu } from './gpu/index.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD, surfaceHeight, trailLength } from './world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, setWood, LOOKOUTS, PLACE_PERIOD, surfaceHeight, trailLength } from './world/land.js';
 import { setTripDebug, tripZone, tripAt, trailTrips, tripState } from './world/tripplan.js';
 import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
@@ -422,6 +422,10 @@ async function boot() {
     if (st && startPick.kind === 'random') startPick = { kind: 'random', n: 0, spot: { kind: st.kind, n: st.n } };
     if (!st) startPick = { kind: 'start', n: 0 };
   }
+  // The ring world (ringplan.js): only a ride that picked it has the ring, and the wood it is lost behind.
+  const ringRide = () => startPick.kind === 'ring' && LOOK2 && !KIT && !ART && !TUTORIAL;
+  let wood = ringRide();
+  if (wood) setWood(ringWood);
   // (the tutorial's field has no trail: its board stands in the world, tutorial.js tutorialAt; startAt goes with startS)
   let startAt = TUTORIAL ? tutorialAt(TUT.START) : null;
   terrain.update(startAt ? startAt.x : trailX(startS), startS, true);
@@ -2142,6 +2146,15 @@ async function boot() {
     respawning = true;
     hud.fade(true);
     setTimeout(() => {
+      if (wood !== ringRide()) {
+        // its wood comes or goes: whatever was laid out by how dense the forest is, again (resetTo has it streamed in whole, behind the fade)
+        wood = !wood;
+        setWood(wood ? ringWood : null);
+        terrain.redo();
+        forest.redo();
+        cover.cells.clear();
+        wildlife.fauna.cells.clear();
+      }
       resetTo(st.s);
       if (state === 'paused') {
         // paused, a checkpoint is a fresh ride that never passes through start()'s menu branch: what that does for a ride
@@ -2742,7 +2755,7 @@ async function boot() {
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
-    ring.on = startPick.kind === 'ring' && LOOK2 && !KIT && !ART && !TUTORIAL;
+    ring.on = ringRide();
     ring.update(camera, dt, sync);
     water.reflect(camera, sync); // (after the boats and the haze)
     if (w0) worldMs += performance.now() - w0;

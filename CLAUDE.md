@@ -401,8 +401,8 @@ Long views (then "it is great. 1. Try another one where you can see it going for
 Details: `vista.md`.
 
 ### Ring world (a test spot)
-(the owner: "What if at some point you come to a place where it is like you are on a ring world like in halo?  Concept art out what that would look like?"; then, with a picture: "I think it would go straight up.  Like this."; then "Lets do it!") Only on a ride started there; land unchanged. `world/ringplan.js`, `ringworld.js`, `gpu/ring.js`; `ringworld.test`.
-Details: `ringworld.md`.
+(the owner: "What if at some point you come to a place where it is like you are on a ring world like in halo?  Concept art out what that would look like?"; then, with a picture: "I think it would go straight up.  Like this."; then "Lets do it!") Only on a ride started there. `world/ringplan.js`, `ringworld.js`, `gpu/ring.js`; `ringworld.test`.
+Then the way out, a wood (quote): `ringworld.md`.
 
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `/?section=draft` rides it; `sections.test`.

@@ -108,7 +108,7 @@ so riding is one tap; `?step=1..4`):
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature: ruts,
      a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a flow section, a
      ford, boulders, a trail split, a brush run, a burnt forest, a mushroom trip, skills, a mountain, a vista, a long
-     view, the ring world (a test: an enormous band of land standing up into the sky, there only on a ride started at it), the Sidewinder, a great lake, a long bridge or a landmark (arrows pick the kind, **Next**
+     view, the ring world (a test: an enormous band of land standing up into the sky, there only on a ride started at it; the trail goes into a wood of its own before the ring is gone), the Sidewinder, a great lake, a long bridge or a landmark (arrows pick the kind, **Next**
      the next one along; `?start=ruts:2`, `?z=` metres). **Random** (right after Start, `?start=random`)
      draws a random checkpoint (never at a mushroom field or the ring world), a new one for every ride; its **›|** draws again. A new visit starts at the trailhead.
    - **Time**: **Day** (tagged Easy) or **Sunset** (tagged Harder: golden hour through the trees, a

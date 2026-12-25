@@ -839,6 +839,16 @@ export class Terrain {
     }
   }
 
+  /** Every tile again at the next update (a ride's own wood came or went: land.js setWood). */
+  redo() {
+    for (const t of this.tiles.values()) {
+      if (!t.mesh) continue;
+      t.mesh.geometry.setIndex(null); // (shared between tiles)
+      t.mesh.geometry.dispose();
+    }
+    this.restore();
+  }
+
   /**
    * After a lost WebGL context: every tile's arrays went on upload (freeArray), so all tiles go and are built again
    * (the next update). Not disposed: their buffers died with the old context (a dispose would only ask the new one to
