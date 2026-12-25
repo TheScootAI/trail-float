@@ -16,7 +16,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | mountains / Sidewinder, `course.js` / great lakes, straights / landmarks / signs | `mountains.md` / `sidewinder.md` / `great-lakes.md`, `straights.md` / `landmarks.md` / `signs.md` |
 | berms, bank, pump tracks / flow sections / steep drops / long steeps / grand hills / berm jumps | `berms-pump-tracks.md` / `flow-section.md` / `steep-drops.md` / `long-steeps.md` / `grand-hills.md` / `berm-jumps.md` |
 | skills / traffic / wildlife, Bigfoot / brush runs / long bridges | `skills.md` / `traffic.md` / `wildlife.md` / `brush.md` / `long-bridges.md` |
-| water / burnt forest / meadow cards / vistas, long views / boulders, splits, fords (`slowplan.js`) | `water.md` / `burnt-forest.md` / `valley-cards.md` / `vista.md` / `slowareas.md` |
+| water / burnt forest / meadow cards / vistas, long views / ring world / boulders, splits, fords (`slowplan.js`) | `water.md` / `burnt-forest.md` / `valley-cards.md` / `vista.md` / `ringworld.md` / `slowareas.md` |
 | mushroom trip | `mushroom-trip.md` |
 | friends (`buddy.js`) / taunt / pile-ups, riders collide / voices, chatter | `friends.md` / `taunt.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day, sunset / Workshop, board colours / headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
@@ -89,32 +89,20 @@ Read `docs/rules.md` ("Verifying changes") before claiming something works (`pla
 src/
   main.js  boot, game state, tick() / present()
   offline.js quality.js  service worker; detail presets
-  input.js  keys, touch, gamepad: one stick mapping
-  controls.js  control modes
-  padnav.js padui.js rumble.js  controller
+  input.js controls.js padnav.js padui.js rumble.js  controls
   ambulance.js rideover.js  ambulance; Ride over
   pileup.js health.js  pile-ups; health
   menuflow.js checkpoints.js  title screen steps; Start at
   menumusic.js volume.js  music; volume
   segments.js times.js  segment timing; Times
-  stoke.js  points, odometer
-  tutorial.js  Learn to ride
-  riderload.js  rider switching
-  camera.js  chase camera, four views
-  hud.js  the HUD
-  audio.js voiceslice.js  all sound
-  fpsmeter.js  FPS readout numbers
+  stoke.js tutorial.js riderload.js
+  camera.js hud.js audio.js voiceslice.js fpsmeter.js chatter.js
   post.js speedblur.js  post chain; edge blur
-  chatter.js  who says what
   course.js sectionload.js  the ride; ?section=
-  timeofday.js  day or sunset: light presets
-  boardstyle.js workshop.js  Workshop
+  timeofday.js boardstyle.js workshop.js
   styles.js  art styles registry
   gpu/
-    kit.js index.js  WebGPU port: switch; renderer
-    atmosphere.js lights.js foliage.js  shared TSL
-    sky.js terrain.js trees.js cover.js  ported
-    standin.js impostors.js water.js trip.js herds.js landmarks.js particles.js rider.js post.js  to port
+    kit.js index.js atmosphere.js lights.js foliage.js sky.js ring.js terrain.js trees.js cover.js standin.js impostors.js water.js trip.js herds.js landmarks.js particles.js rider.js post.js  WebGPU port
   toon/
     kit.js trees.js props.js character.js  Cartoon, Pixar
   downloads.js adapt.js memwins.js  loading; load shedding; memory wins
@@ -131,21 +119,20 @@ src/
     water.js watermirror.js structures.js  water, its mirror; structures
     lakeplan.js greatlake.js  great lakes
     paper.js treemetrics.js lowpoly.js  Low-poly
-    ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
+    ruts.js signs.js landmarks.js
+    ringplan.js ringworld.js  Ring world
     brushplan.js bermjumps.js burnplan.js vistaplan.js tripplan.js sidetrailplan.js  where
     destplan.js destinations.js  destinations
-    slowplan.js  boulder gardens, splits, fords
-    skillplan.js skills.js  skills features
+    slowplan.js skillplan.js skills.js  slow areas; skills
     finds.js findmeshes.js  finds: where; drawn
-    fauna.js critters.js wildlife.js  wildlife
+    fauna.js critters.js wildlife.js
     passersby.js folk.js traffic.js rescue.js  traffic; ambulance
   rider/
     physics.js  BoardSim
     buddy.js friends.js  friends
     dims.js board.js drawview.js  board
-    rider.js idle.js skin.js  pose; straight motion; rig
-    stepoff.js  step off, quick stop
-    ragdoll.js merge.js dust.js  ragdoll; merge; dust
+    rider.js idle.js skin.js stepoff.js
+    ragdoll.js merge.js dust.js
 ```
 
 ## Rules that keep it working
@@ -413,6 +400,10 @@ Details: `valley-cards.md`.
 Long views (then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent.").
 Details: `vista.md`.
 
+### Ring world (a test spot)
+(the owner: "What if at some point you come to a place where it is like you are on a ring world like in halo?  Concept art out what that would look like?"; then, with a picture: "I think it would go straight up.  Like this."; then "Lets do it!") Only on a ride started there; land unchanged. `world/ringplan.js`, `ringworld.js`, `gpu/ring.js`; `ringworld.test`.
+Details: `ringworld.md`.
+
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `/?section=draft` rides it; `sections.test`.
 Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07.
@@ -463,4 +454,4 @@ Details: `stoke.md`.
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `rider-loading.md`, `docs/gotchas.md`.
 - **Memory wins** (the owner: "Let's wait to do the memory wins as a seperate build so we can test it and know if it is causing issues. But I do want to do them eventually."): CPU copies freed after upload, a lost WebGL context refilled. `memory-budget.md`.
-- **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.
+- **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.

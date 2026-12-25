@@ -1164,3 +1164,39 @@ From "Read first":
 From "Clear Light":
 
 Details, what must not break: `clear-light.md`. Water (`?look=0`: before; `watermirror.test`): `water.md`.
+
+## Moved (ringworld-test): from CLAUDE.md (2026-12-25, verbatim, to make room for the ring world)
+
+Lines of the Layout tree, a gotcha and a "Read first" row as they stood (the gpu/ lines' "to port" was out of date: all of it is ported,
+`webgpu-port.md`):
+
+```text
+    kit.js index.js  WebGPU port: switch; renderer
+    atmosphere.js lights.js foliage.js  shared TSL
+    sky.js terrain.js trees.js cover.js  ported
+    standin.js impostors.js water.js trip.js herds.js landmarks.js particles.js rider.js post.js  to port
+  camera.js  chase camera, four views
+  hud.js  the HUD
+  audio.js voiceslice.js  all sound
+  fpsmeter.js  FPS readout numbers
+  post.js speedblur.js  post chain; edge blur
+  chatter.js  who says what
+  input.js  keys, touch, gamepad: one stick mapping
+  controls.js  control modes
+  padnav.js padui.js rumble.js  controller
+  stoke.js  points, odometer
+  tutorial.js  Learn to ride
+  riderload.js  rider switching
+    ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
+    slowplan.js  boulder gardens, splits, fords
+    skillplan.js skills.js  skills features
+    fauna.js critters.js wildlife.js  wildlife
+    passersby.js folk.js traffic.js rescue.js  traffic; ambulance
+    rider.js idle.js skin.js  pose; straight motion; rig
+    stepoff.js  step off, quick stop
+    ragdoll.js merge.js dust.js  ragdoll; merge; dust
+- **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.
+| water / burnt forest / meadow cards / vistas, long views / boulders, splits, fords (`slowplan.js`) | `water.md` / `burnt-forest.md` / `valley-cards.md` / `vista.md` / `slowareas.md` |
+  timeofday.js  day or sunset: light presets
+  boardstyle.js workshop.js  Workshop
+```

@@ -8,6 +8,7 @@ import { installFog } from './atmosphere.js';
 import { installLights } from './lights.js';
 import { hidden } from './standin.js';
 import { skyMaterial } from './sky.js';
+import { ringMaterial } from './ring.js';
 import * as terrain from './terrain.js';
 import * as trees from './trees.js';
 import * as impostors from './impostors.js';
@@ -36,6 +37,7 @@ const ported = {
   ...terrain, ...trees, ...impostors, ...cover, ...water, ...trip, ...herds, ...landmarks, ...particles, ...rider, ...post,
   PMREMGenerator,
   skyMaterial,
+  ringMaterial,
   hidden,
   /** Once the Environment is built: its fog and its sun belong to every material. */
   scene(scene, env) {

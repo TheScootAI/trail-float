@@ -21,6 +21,7 @@ Every family in `src/gpu/` is ported. "Ported" means the code is in and merged, 
 | renderer, switch, fog, sun, sky fill, shadow fade into the canopy dapple, headlight beam | `index.js` `kit.js` `atmosphere.js` `lights.js` | |
 | shared foliage helpers: instances, wind, rider's push, shrink, LOD dither and fades, leaf light | `foliage.js` | |
 | sky dome (day, sunset, the ranges and LOOK2's horizon) | `sky.js` | |
+| the ring world's band, planet and moon (`ringworld.md`) | `ring.js` | |
 | ground, ruts strip, mushroom field's ground | `terrain.js` | |
 | trees: leaves, bark, their shadows | `trees.js` | |
 | far trees: atlas bake and billboards | `impostors.js` | |

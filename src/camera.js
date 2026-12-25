@@ -193,6 +193,7 @@ export class ChaseCamera {
     this.rise = 0.62; // camera height above the point it looks at: high enough to see the trail past the rider
     this.lift = 0; // extra height while friends ride ahead, so they show over the rider's shoulders (set by main.js)
     this.lifted = 0;
+    this.tilt = 0; // radians the view is tipped up (main.js: the ring world stands higher than the picture)
     this.viewRise = 0; // the view's extra height, eased (CAM_VIEWS rise)
     this.target = new THREE.Vector3();
     this.pos = new THREE.Vector3();
@@ -326,6 +327,7 @@ export class ChaseCamera {
     this._v.copy(this.target);
     this._v.y += jy * 0.5;
     this.camera.lookAt(this._v);
+    if (this.tilt && !back) this.camera.rotateX(this.tilt * Math.min(1, this.dist / 4)); // (less close in, or the board goes out of the bottom)
     // a touch of roll into the carve
     this.camera.rotateZ(sim.lean * sim.travelSign * 0.12 * (1 - e)); // (faded out looking back: from the front it would read mirrored)
 

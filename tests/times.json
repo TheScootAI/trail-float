@@ -537,6 +537,12 @@
    "quick": 0.2,
    "tests": {}
   },
+  "ringworld": {
+   "s": 3.7,
+   "tests": {
+    "one spot, in the first long view, picked at Start at and never by Random": 3.6
+   }
+  },
   "rumble": {
    "s": 0.1,
    "quick": 0.1,

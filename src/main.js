@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
+import { RingWorld } from './world/ringworld.js';
+import { RING_TILT } from './world/ringplan.js';
 import { kit } from './gpu/kit.js';
 import { openGpu } from './gpu/index.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
@@ -2436,6 +2438,8 @@ async function boot() {
     chase.box = ambulance.shown ? vanBox : null; // (the arm never swings into the van: camera.js armBox)
     if (chase.box) Object.assign(vanBox, { x: ambulance.x, z: ambulance.z, yaw: ambulance.yaw });
     chase.plain = state === 'menu'; // (the title screen's backdrop: always the Normal view, camera.js)
+    chase.tilt = RING_TILT * ring.share.value;
+    if (post && !TIME.raySun) post.raysShare = 1 - ring.share.value; // (tipped up, the day's sun comes into the picture and its shafts, fed by any bright pixel, would white it out)
     chase.update(seen, rider.focusPoint(seen, focus), input, dt);
     shared.uTime.value += dt;
     // foliage gives way to the rider (PUSH_GLSL); the wake follows a moment behind
@@ -2714,6 +2718,8 @@ async function boot() {
   }
   gl.restore = restoreGraphics;
 
+  // The ring world (docs/features/ringworld.md): only on a ride that picked it at Start at, and only in Original's look
+  const ring = new RingWorld(scene, env, A, (meshes) => warmPrograms(meshes, false));
   let worldMs = 0; // (the FPS readout's CPU split: present()'s world updates this frame, timed only while it is on)
   function present(dt, sync = false) {
     const w0 = hud.showFps ? performance.now() : 0;
@@ -2736,6 +2742,8 @@ async function boot() {
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
+    ring.on = startPick.kind === 'ring' && LOOK2 && !KIT && !ART && !TUTORIAL;
+    ring.update(camera, dt, sync);
     water.reflect(camera, sync); // (after the boats and the haze)
     if (w0) worldMs += performance.now() - w0;
     if (headlight) {
@@ -3378,7 +3386,7 @@ async function boot() {
     },
   };
   // the pop-in meter (tools/popmeter.cjs) runs present()'s steps one at a time and draws between them
-  Object.assign(window.__tf, { env, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
+  Object.assign(window.__tf, { env, ring, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
   window.__tf.warm = { steps: () => (warm.left ||= warmSteps()), get done() { return !warm.on; }, now() { const left = [...(warm.left || warmSteps())]; warm.on = false; return Promise.all(left); } }; // (the new renderer's warm-up: all that is left of it, at once)
   window.__tf.riders = { built, picks, files: riderFiles }; // rider loading (riderload.js): built characters per body, current picks, fetched files

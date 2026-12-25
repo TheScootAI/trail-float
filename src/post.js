@@ -386,6 +386,7 @@ export class Post {
       }),
     );
     this.raysOn = true;
+    this.raysShare = 1; // (less at the ring world: main.js)
     this.bloomOn = true;
     this.blurOn = true;
     this._v = new THREE.Vector3();
@@ -446,7 +447,7 @@ export class Post {
     let rays = 0;
     if (this.rays && this.raysOn) {
       const facing = cam.getWorldDirection(this._v).dot(sunDir);
-      rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays : 0;
+      rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays * this.raysShare : 0;
       if (rays > 0) {
         const u = this.rays.material.uniforms;
         this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen

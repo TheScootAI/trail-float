@@ -9,6 +9,7 @@ import { trailBrush } from './world/brushplan.js';
 import { trailBurns } from './world/burnplan.js';
 import { GROUND_LEAD, trailTrips, tripZone } from './world/tripplan.js';
 import { trailVistas, trailRollVistas } from './world/vistaplan.js';
+import { trailRings } from './world/ringplan.js';
 import { trailBoulders, trailFords, trailSplits } from './world/slowplan.js';
 import { trailBermJumps } from './world/bermjumps.js';
 import { trailSideTrails } from './world/sidetrailplan.js';
@@ -50,6 +51,7 @@ export const KINDS = [
   { id: 'mountain', label: 'Mountain', list: places('mountain'), at: (p) => p.s0 - p.half },
   { id: 'vista', label: 'Vista', list: trailVistas, at: (v) => v.s }, // (the lookout: LEAD before it is the crest, and then the way down with the view)
   { id: 'longview', label: 'Long view', list: trailRollVistas, at: (v) => v.s }, // (likewise: the second kind of vista, docs/features/vista.md)
+  { id: 'ring', label: 'Ring world', list: trailRings, at: (r) => r.s }, // (a test spot: picked here, or it is not there at all; docs/features/ringworld.md)
   { id: 'sidewinder', label: 'Sidewinder', list: places('sidewinder'), at: (p) => p.head },
   { id: 'lake', label: 'Great lake', list: trailGreatLakes, at: (p) => p.s0 - p.half },
   { id: 'bridge', label: 'Long bridge', list: trailLongBridges, at: (b) => b.a },
@@ -149,9 +151,10 @@ export function startList(home = 0, max = LIST_MAX) {
 export const RANDOM_N = 5;
 /**
  * The kinds a random start draws from: every one with a list (not Start, not Random itself), but never the
- * mushroom field (the owner: "you should never start there."; the stepper still offers it as a kind).
+ * mushroom field (the owner: "you should never start there."; the stepper still offers it as a kind), nor the ring world (only a ride
+ * that picked it has it, until the owner says).
  */
-export const RANDOM_KINDS = KINDS.filter((k) => k.list && k.id !== 'trip').map((k) => k.id);
+export const RANDOM_KINDS = KINDS.filter((k) => k.list && k.id !== 'trip' && k.id !== 'ring').map((k) => k.id);
 /**
  * True if a random start may use this checkpoint: neither the start nor its feature in a mushroom field (tripplan.js
  * tripZone, a0 to e0, from the 'mushroom' place records), the start not within GROUND_LEAD of it either (its coloured

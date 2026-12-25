@@ -28,7 +28,7 @@ test('the stepper: Start, then every kind, round and round; labels and the saved
 test('every kind has a first checkpoint, LEAD metres of trail or a little more before it, where a board can be put down', () => {
   for (const { id } of KINDS) {
     if (id === 'start' || id === 'random') continue;
-    for (const n of [0, 1]) {
+    for (const n of id === 'ring' ? [0] : [0, 1]) { // (the ring world: one test spot)
       const st = startFor(id, n);
       assert.ok(st, `no ${id} ${n + 1}`);
       const lead = trailLength(st.s, st.at);
@@ -80,7 +80,7 @@ test('Random (the owner: "Have an option for the section selection for random so
   assert.deepEqual(parseStart('Random'), { kind: 'random', n: 0 });
   assert.equal(formatStart({ kind: 'random', n: 0, spot: { kind: 'ruts', n: 2 } }), 'random');
   assert.ok(!RANDOM_KINDS.includes('start') && !RANDOM_KINDS.includes('random'));
-  assert.equal(RANDOM_KINDS.length, KINDS.length - 3); // (nor the mushroom field: below)
+  assert.equal(RANDOM_KINDS.length, KINDS.length - 4); // (nor the mushroom field: below; nor the ring world, a test spot: ringworld.test)
   // a draw goes at most one occurrence past what has been searched (a far one's first lookup is slow): here every
   // kind's first RANDOM_N are found first, so the draws below can be any of them and repeat with the same seed
   for (const k of RANDOM_KINDS) startFor(k, RANDOM_N - 1);

@@ -299,6 +299,7 @@ export class Post {
     if (fan) for (const m of [this.grade, this.bloom && this.bloom.brightMat]) if (m) m.customProgramCacheKey = () => m.type + m.uuid + this.sceneRT.samples;
     this.quad = new QuadMesh(null);
     this.raysOn = true;
+    this.raysShare = 1; // (less at the ring world: main.js)
     this.bloomOn = true;
     this.blurOn = true;
     this._v = new Vector3();
@@ -383,7 +384,7 @@ export class Post {
     let rays = 0;
     if (this.rays && this.raysOn) {
       const facing = cam.getWorldDirection(this._v).dot(sunDir);
-      rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays : 0;
+      rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays * this.raysShare : 0;
       if (rays > 0) {
         this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
         u.sun.value.set(this._v.x * 0.5 + 0.5, 0.5 - this._v.y * 0.5);

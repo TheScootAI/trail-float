@@ -108,9 +108,9 @@ so riding is one tap; `?step=1..4`):
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature: ruts,
      a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a flow section, a
      ford, boulders, a trail split, a brush run, a burnt forest, a mushroom trip, skills, a mountain, a vista, a long
-     view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick the kind, **Next**
+     view, the ring world (a test: an enormous band of land standing up into the sky, there only on a ride started at it), the Sidewinder, a great lake, a long bridge or a landmark (arrows pick the kind, **Next**
      the next one along; `?start=ruts:2`, `?z=` metres). **Random** (right after Start, `?start=random`)
-     draws a random checkpoint (never at a mushroom field), a new one for every ride; its **›|** draws again. A new visit starts at the trailhead.
+     draws a random checkpoint (never at a mushroom field or the ring world), a new one for every ride; its **›|** draws again. A new visit starts at the trailhead.
    - **Time**: **Day** (tagged Easy) or **Sunset** (tagged Harder: golden hour through the trees, a
      low orange sun ahead, long shadow stripes across the trail, shafts of lit haze; `?time=sunset`),
      with FPS and Full screen. A change of preset, time or ride reloads the page and comes back here.
@@ -546,13 +546,14 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 | `blender -b --factory-startup --python tools/lupine.py` | The lupine clump, `public/assets/props/lupine.json` (Codex) |
 | `blender -b --factory-startup --python tools/ranges.py` | The far ranges strip, `public/assets/ranges.webp` (Codex) |
 | `python3 tools/ranges_dem.py` | The horizon from real terrain, `public/assets/ranges2.webp` (numpy, scipy, pillow; about 4 minutes and 3 GB of memory, 70 MB of tiles downloaded once) |
+| `python3 tools/ring_bake.py` | The ring world's band for each time of day, and its planet and moon, `public/assets/ring_*.webp` (numpy, scipy, pillow, numba; about 5 minutes, 9 MB of tiles downloaded once) |
 | `node tools/voices.mjs <dir> <id> ...` | Voice sprites and `public/assets/voices/voices.json` from recorded takes |
 | `npm run build:artifact` | A build for hosts that wrap the page and serve only some file types |
 
 ## Credits
 
 The horizon's shape is real ground, the Sawtooth Range in Idaho: elevation from the U.S. Geological Survey (3DEP, public domain),
-through [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen), reshaped by `tools/ranges_dem.py`.
+through [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen), reshaped by `tools/ranges_dem.py`. So are the hills on the ring world, from the Swan Valley in Montana (`tools/ring_bake.py`).
 
 The ground materials and the undergrowth (ferns, grass clumps, mossy rocks, stumps, dead trunk,
 branches) are photoscans from [Poly Haven](https://polyhaven.com) (CC0), prepared by
