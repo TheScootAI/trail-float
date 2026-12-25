@@ -674,4 +674,24 @@ sounds to childish. Need something more for the dude onewheelers" (done first fo
   the sprites of the riders on it: +263 to +355 kB each).
 - Nobody has heard any of it: the new first lines sit beside their older ElevenLabs lines in the same voice now, so the voice no longer changes within a speaker.
 
+## Ring world lines (2026-12-25)
+
+The owner: "Yes, have some reactions to it.  I am thinking they are just trippin again and seeing things.  🙂." (`docs/features/ringworld.md` "What they say").
+
+- **What**: all nine riders, 65 lines: `ringSee` x 2 and `ringGone` x 1 each (`RING_LINES`), then their turns of conversations 60 to 69 (38). Each
+  speaker's established voice (`EL_VOICES`), `eleven_v4`, one generation each, a short direction tag a line (`<take>.tags.json`), `[long pause]` after each.
+- **Takes** (take: lines; flow; credits take / transcription): `rootbeer.14` 9 lines `AAymcXremRIH5EGLk6iy` 348 / 166; `howlau.11` 9 `Yml4Q2OC2uleEG7lUKNm`
+  324 / 155; `gent.13` 7 `7rArOh0SZfzar3ZUyq08` 266 / 153; `michelle.15` 7 `dZpt15pEGdjxgNg3wxsc` 255 / 119; `pixie.11` 7 `jsJoKdnAOuTUlufsty6X` 222 / 138;
+  `mannequin.11` (the Trooper) 7 `uvSQEuMbB0BJcrwFRLq7` 235 / 136; `trooper.11` (the Mannequin) 7 `zfWnSNKN2oXCBpa2pQVF` 253 / 153; `bolt.10` 6
+  `0Q2U5QpClHr7i4OmgcCI` 246 / 133; `ranger.10` 6 `pyVjILGQ0Cn4XH2z9Gpa` 210 / 120. Transcriptions on flow `kRGkzLaFRVlYL8pGYDu6`.
+- **Cost**: 3,632 credits (2,359 takes, 1,273 transcriptions; account 89,521 -> 93,153 of 128,620). No line was recorded twice.
+- **Checked** (real transcription of each mp3, scribe v1): every line said word for word, no direction tag spoken. Heard differently only in spelling: Ranger's
+  "seein'", "writin'", "nothin'" (heard with the g), Pixie's "Aww. Bye bye" ("Aw, bye-bye"), and Rootbeer's opening "Uh," which the transcriber leaves out
+  (it is in the cut: the line starts at 0.05 s, the "Uh" at 0.24).
+- **Appended** (`voice_add.mjs append --cut words`): the old part of every sprite decodes to the same samples, no old line moved.
+- **Sizes** (bytes, before -> after): rootbeer 2,247,719 -> 2,414,850; howlau 1,575,904 -> 1,727,675; gent 2,459,102 -> 2,619,284; michelle 2,412,474 -> 2,551,994;
+  pixie 1,828,612 -> 1,971,240; trooper 1,751,263 -> 1,871,583; mannequin 1,915,469 -> 2,068,703; bolt 1,908,520 -> 2,041,457; ranger 1,472,954 -> 1,584,496:
+  1,279,265 B more in all, 112 to 167 kB a rider on the ride. (Every ride downloads its riders' sprites whole, so an ordinary ride pays this too.)
+- Nobody has heard them.
+
 **Audio generation is ElevenLabs only (owner, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on").** Speech, sound effects and music all go through the ElevenLabs connector (`mcp__ElevenLabs__*`); do not use the Suno tools. The menu music is `eleven_music_v2_5`: `docs/features/menu-music.md`.

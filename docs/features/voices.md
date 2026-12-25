@@ -27,15 +27,15 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
   in `tools/voices.mjs`.
-- **ElevenLabs budget** (account usage read 2026-12-12, after Gent's and Michelle's trip lines; 81,339 before them):
-  creator tier, 81,958 of 128,620 characters used this month, 46,662 left, next refill 2026-12-29.
+- **ElevenLabs budget** (account usage read 2026-12-25, after the ring world lines; 89,521 before them):
+  creator tier, 93,153 of 128,620 characters used this month, 35,467 left, next refill 2026-12-29.
 - **Sprite size**: keep every sprite at or under 3,000,000 bytes (`tests/chatter.test.mjs`; raised from 2,000,000 on
   2026-12-12, the owner: "Voice caps can always be raised."). The old cap (37e1418) dated from whole-sprite decoding
   (about 0.5 MB of memory a line). Since `voiceslice.js` a sprite is held only as its compressed bytes (one per rider on
   the ride) and its lines are decoded one at a time into an 8 MB LRU; the service worker stores a file only when the game
   fetches it (no precache), so a sprite costs its own download and those bytes. What the cap still bounds: that download,
   and the whole-decode fallback for a sprite whose cut will not decode (56 kbps: 3,000,000 B is about 430 s, about 82 MB
-  of float32 at 48 kHz). Largest now (after the 2026-12-12 re-record, which left the superseded Suno segments in the files unused): Gent 2,459,102, Michelle 2,412,474, Rootbeer 2,247,719 (about 75 s of speech left in Gent's).
+  of float32 at 48 kHz). Largest now (after the ring world lines; the 2026-12-12 re-record left the superseded Suno segments in the files unused): Gent 2,619,284, Michelle 2,551,994, Rootbeer 2,414,850 (about 54 s of speech left in Gent's).
 - **The tutorial's lines** are not chatter events: `src/tutorial.js` `TUTORIAL_VOICE` (key, speaker, event, words) is
   the table, `tools/voices.mjs` appends it to Michelle's and Pixie's scripts, `main.js` `tutVoice` says them (a beat's
   line as it begins, a card's over the stopped game, the "again" lines after a miss or a fall; one at a time, cut off
@@ -214,7 +214,7 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
 - **The player's character speaks its turns.** This is a deliberate exception to "the player's own character
   only makes noises", like the catch phrase and the rut song: the owner asked for conversations between these
   three, and the player is one of them.
-- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 56; 59 since 2026-12-08, 57 to 59 zoned to the mushroom trip) plays conversation N about 5 s into the
+- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 56; 59 since 2026-12-08, 57 to 59 zoned to the mushroom trip; 69 since 2026-12-25, 60 to 69 to the ring world) plays conversation N about 5 s into the
   ride (`CONVO.soon`; it only waits for whoever is talking, and still needs its riders and their
   sprites), then the usual cycle. `__tf.chatter.setConvo('3')` does the same in the console.
 - **Tests**: `tests/chatter.test.mjs` (the table; order of turns and the gap; the three in any seat and nobody
@@ -352,7 +352,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   chosen over repeating it every four minutes. A ride of three other riders goes round its 3 or 4 in about a quarter
   of an hour and then hears them again; if that is too repetitive the cure is more conversations per pair (about 80 credits,
   18 kB of sprite and 0.5 MB of decoded sound a line: see the memory note in `docs/voices.md`), not a new rule.
-- **Numbering**: `?convo=N`, N from 1 to 56 (59 since 2026-12-08: "Mushroom trip talk" below). Numbers 1 to 10 are the trial's and never move; new conversations go at
+- **Numbering**: `?convo=N`, N from 1 to 56 (59 since 2026-12-08: "Mushroom trip talk" below; 69 since 2026-12-25: "Ring world talk"). Numbers 1 to 10 are the trial's and never move; new conversations go at
   the END of `CONVOS` (a speaker's recorded line i is their i-th turn through the table, so inserting or deleting
   one would shift every later line of its speakers: `tests/chatter.test.mjs` pins the first ten and number 11).
   `?convo=N` plays N about 5 s in if its cast is on the ride (it waits for their sprites to decode, and for them to
@@ -579,3 +579,10 @@ then: it took his sprite 2,875 B over the old 2,000,000 B cap), then, after the 
 (2026-12-12), `gent.10` appended and the other four of each (`gent.11`, `michelle.13`). Their script order is the
 sprite's (`tools/voices.mjs` `TRIP_FIRST`). Neither is in a trip conversation (none of 57 to 59 has a turn for them).
 
+## Ring world talk (2026-12-25)
+
+The owner (verbatim): "Yes, have some reactions to it.  I am thinking they are just trippin again and seeing things.  🙂." Events `ringSee`
+(first sight, two lines a rider) and `ringGone` (once it has gone, one), `RING_LINES` in `chatter.js`, all nine riders; and conversations 60 to 64
+(it is there) and 65 to 69 (it is gone), zoned by `CONVO_ZONE` to `ring` and `ringGone`. When and why: `ringworld.md` "What they say". Banned
+words: `RING_BANNED`, the trip's list but for "seeing things", which are the owner's own words here. Only on a ride that picked the ring.
+Recording log: `docs/voices.md`.

@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
-import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines, BART_LINES, bartLines, CONVO_TRIP, TRIP_LINES, tripLines } from '../src/chatter.js';
+import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines, BART_LINES, bartLines, CONVO_TRIP, TRIP_LINES, tripLines, CONVO_RING, RING_LINES, ringLines } from '../src/chatter.js';
 import { TUTORIAL_VOICE, TUTORIAL_RIDER, tutorialFriends } from '../src/tutorial.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
@@ -419,10 +419,18 @@ const pushTrip = (c, more) => {
 };
 for (const c of Object.keys(TRIP_LINES)) pushTrip(c, tripLines(c).filter(([e]) => !TRIP_FIRST[c] || TRIP_FIRST[c].includes(e)));
 for (const name of CONVO_SPEAKERS) {
-  const more = convoLines(name, CONVO_TRIP);
+  const more = convoLines(name, CONVO_TRIP, CONVO_RING);
   if (more.length) convoEvents(name, more);
 }
 for (const [c, first] of Object.entries(TRIP_FIRST)) pushTrip(c, tripLines(c).filter(([e]) => !first.includes(e)));
+
+// The ring world (2026-12-25, docs/features/ringworld.md "What they say"; the owner: "Yes, have some reactions to it.  I am thinking they
+// are just trippin again and seeing things."): RING_LINES in src/chatter.js, then each speaker's turns of its conversations (CONVOS from
+// CONVO_RING). One more eleven_v4 take per rider (docs/voices.md), appended after everything else.
+for (const c of Object.keys(RING_LINES)) {
+  pushTrip(c, ringLines(c));
+  convoEvents(c, convoLines(c, CONVO_RING));
+}
 
 export const SR = 44100;
 export const GAP = 0.2; // s of silence between lines in the sprite

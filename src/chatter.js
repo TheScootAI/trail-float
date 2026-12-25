@@ -505,9 +505,70 @@ export const CONVOS = [
     ['rootbeer', 'Just roll with it, buddy. Float on.'],
     ['mannequin', 'Floating on, bro. Totally floating on.'],
   ],
+  // 60 to 69: the ring world (2026-12-25; the owner: "Yes, have some reactions to it.  I am thinking they are just trippin again and
+  // seeing things."). Zoned (CONVO_ZONE): 60 to 64 with it standing there, 65 to 69 once it is gone; RING_BANNED's words never appear.
+  [
+    ['howlau', 'Rootbeer, are you seeing this?'],
+    ['rootbeer', 'The giant trail going up the sky, buddy?'],
+    ['howlau', "Oh, good. It's not just me."],
+    ['rootbeer', "Nope. We're both seeing things again."],
+  ],
+  [
+    ['gent', 'Chaps, is that another of your local trails?'],
+    ['howlau', 'Never seen it before in my life, my man.'],
+    ['gent', 'Ah. Then we are imagining it. Splendid.'],
+    ['rootbeer', 'Just keep floating, buddy.'],
+  ],
+  [
+    ['pixie', 'Michelle, the trail goes up into the sky!'],
+    ['michelle', 'I see it too! Is this the mushroom thing again?'],
+    ['pixie', 'Can we ride it?'],
+    ['michelle', "If it's still there when we blink!"],
+  ],
+  [
+    ['trooper', 'Query. Do you see a vertical landscape?'],
+    ['bolt', 'Yes! Either it is real, or we both broke!'],
+    ['trooper', 'Recommendation. Blink.'],
+    ['bolt', 'Blinking! Still there! Beep boop!'],
+  ],
+  [
+    ['mannequin', 'Ranger, dude, is that, like, normal out here?'],
+    ['ranger', "Son, nothin' about that is normal."],
+    ['mannequin', "So we're seeing things again?"],
+    ['ranger', "Reckon so. Don't stare at it."],
+  ],
+  [
+    ['rootbeer', 'Did you see that?'],
+    ['howlau', 'See what?'],
+    ['rootbeer', 'The... never mind, buddy.'],
+    ['howlau', "Kidding. I saw it. We don't speak of it."],
+  ],
+  [
+    ['gent', 'Did anyone else see that enormous thing?'],
+    ['rootbeer', 'What enormous thing, buddy?'],
+    ['howlau', 'I saw nothing, my man.'],
+    ['gent', 'Quite right. Neither did I.'],
+  ],
+  [
+    ['michelle', 'Okay, did you see that?'],
+    ['pixie', 'See what?'],
+    ['michelle', 'The giant thing! In the sky!'],
+    ['pixie', 'Oh, that! I waved at it!'],
+  ],
+  [
+    ['trooper', 'Did you see that?'],
+    ['bolt', 'See what? Memory banks empty!'],
+    ['trooper', 'Affirmative. I also saw nothing.'],
+  ],
+  [
+    ['mannequin', 'Dude. Did you see that?'],
+    ['ranger', 'See what?'],
+    ['mannequin', 'Exactly, bro. Exactly.'],
+  ],
 ];
-/** Conversations that only play in a place (index -> zone): 'trip' only in the mushroom trip's grove (s.trip === 'grove'). */
-export const CONVO_ZONE = { 56: 'trip', 57: 'trip', 58: 'trip' };
+/** Conversations that only play in a place (index -> zone): 'trip' only in the mushroom trip's grove (s.trip === 'grove'), 'ring' with the ring world standing there (s.ring), 'ringGone' once it is gone. */
+export const CONVO_ZONE = { 56: 'trip', 57: 'trip', 58: 'trip', 59: 'ring', 60: 'ring', 61: 'ring', 62: 'ring', 63: 'ring', 64: 'ringGone', 65: 'ringGone', 66: 'ringGone', 67: 'ringGone', 68: 'ringGone' };
+export const CONVO_RING = 59; // the first ring world conversation (tools/voices.mjs: recorded after everything before it)
 export const CONVO_TRIP = 56; // the first trip conversation (tools/voices.mjs: recorded after the tutorial lines)
 /** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS (or through conversations `from` to `to` - 1, 0-based). */
 export function convoLines(speaker, from = 0, to = CONVOS.length) {
@@ -754,6 +815,62 @@ export function tripLines(character) {
   return t ? TRIP_EVENTS.flatMap((e) => (t[e] || []).map((text) => [e, text])) : [];
 }
 
+// --- the ring world (docs/features/ringworld.md; the owner: "Yes, have some reactions to it.  I am thinking they are just trippin
+// again and seeing things."). main.js passes s.ring, only on a ride that picked it (else '' and nothing here runs or draws): 'there'
+// all of it in view, 'edge' coming or going, 'gone' none of it. Once a visit (a visit is over when s.ring is '' again, or a new ride):
+//   ringSee    RING.see s after the player first has it before them    a friend (solo, or no friend with the line: the player)
+//   ... then, RING.talk s after that, a 'ring' conversation if this ride can have one
+//   ringGone   once it is gone, a 'ringGone' conversation if this ride can have one; else (or if it has not started RING.fallback s
+//              on) the line, a friend or the player alone
+// The chat's priority and quiet: a crash, a bonk or a shout always comes first. THE CONTENT RULE is the trip's (never drugs), but for
+// "seeing things", which are the owner's own words for this one: RING_BANNED.
+export const RING_EVENTS = ['ringSee', 'ringGone'];
+export const RING = { see: [1, 2.2], talk: [10, 14], gone: [1, 3], open: 25, fallback: 5, wait: 14 };
+export const RING_BANNED = TRIP_BANNED.filter((re) => !re.test('seeing things'));
+export const RING_LINES = {
+  rootbeer: {
+    ringSee: ["Uh, buddy? It's happening again. We're seeing things.", 'The trail goes up the sky now. Cool. Cool, cool, cool.'],
+    ringGone: ["And it's gone. Nobody's gonna believe this one, buddy."],
+  },
+  howlau: {
+    ringSee: ['My man, please tell me you see that too.', "First giant mushrooms, now this? We're seeing things again!"],
+    ringGone: ["It's gone! Okay. We keep this one to ourselves."],
+  },
+  gent: {
+    ringSee: ['I say! Is the countryside supposed to stand on end?', "Oh dear. We're seeing things again, aren't we?"],
+    ringGone: ['Vanished! I believe I need a quiet sit-down.'],
+  },
+  michelle: {
+    ringSee: ['Um, guys? The ground is going up into the sky!', 'Okay, we are SO seeing things again!'],
+    ringGone: ['Wait, where did it go? It was right there!'],
+  },
+  pixie: {
+    ringSee: ['Whoa! The world is bending up! Is that allowed?', "It's happening again! Hi, big planet!"],
+    ringGone: ['Aww. Bye bye, sky trail! Come back!'],
+  },
+  trooper: {
+    ringSee: ['Visual error. Landscape. Vertical.', 'Seeing things. Again. Running diagnostics.'],
+    ringGone: ['Anomaly. Gone. Deleting from report.'],
+  },
+  mannequin: {
+    ringSee: ['Dude. The trail goes, like, up. Forever.', "Bro, it's happening again. So trippy."],
+    ringGone: ["Dude, it's gone. Was it ever there, bro?"],
+  },
+  ranger: {
+    ringSee: ["Well now. That ain't on any map of mine.", "Partner, I reckon we're seein' things again."],
+    ringGone: ["It's gone. I ain't writin' that up neither."],
+  },
+  bolt: {
+    ringSee: ['Horizon error! The world is going up, friend!', 'Seeing things again! Eyes malfunctioning! Beep boop!'],
+    ringGone: ['Object missing! Did we imagine that, friend?'],
+  },
+};
+/** A character's ring world lines in the order they are recorded: [event, text], in RING_EVENTS order. */
+export function ringLines(character) {
+  const t = RING_LINES[character];
+  return t ? RING_EVENTS.flatMap((e) => (t[e] || []).map((text) => [e, text])) : [];
+}
+
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
 const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
 
@@ -775,7 +892,7 @@ const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
 const P_NEAR = 0.4; // a friend whoops at the player's near miss ...
 const NEAR_COOL = 40; // ... at most once in this many seconds (the whoo's own cooldown is shared too)
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8, bartFall: 0, bartSelf: 0, bartPush: 10, tripField: 0, tripColor: 0, tripHuge: 0, tripAnimals: 0, tripOut: 0 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8, bartFall: 0, bartSelf: 0, bartPush: 10, tripField: 0, tripColor: 0, tripHuge: 0, tripAnimals: 0, tripOut: 0, ringSee: 0, ringGone: 0 };
 
 // --- the taunt (docs/features/taunt.md; the owner: "L1 on the controller should give them a verbal taunt and then they will
 // ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.").
@@ -839,6 +956,7 @@ export class Chatter {
     this.bartLast = false;
     this.bartAt = -Infinity;
     this.trng = makeRng((seed ^ 0x7219) >>> 0 || 1); // the mushroom trip's own draws (TRIP): none without s.trip
+    this.grng = makeRng((seed ^ 0x3217) >>> 0 || 1); // the ring world's own draws (RING): none without s.ring
     this.firstDue = new Map(); // first lines waiting (FIRST_WAIT): key -> until
     this.missed = []; // first lines given up on (keys): main.js drains it
     // characters who have said their catch phrase this session (CATCH: once): outlives every ride (not in _newRide), and main.js
@@ -862,6 +980,7 @@ export class Chatter {
     this.convoUntil = 0; // its line being spoken ends at this time
     this.convoDue = this.convoForce != null ? CONVO.soon : this._range(CONVO.first); // s of rideTime
     this.tripSt = { phase: 'out' }; // the mushroom trip (TRIP): its phase and what was said on this one
+    this.ringSt = {}; // the ring world (RING): what was said on this visit
   }
   _range([a, b]) {
     return a + (b - a) * this.vrng();
@@ -1048,6 +1167,7 @@ export class Chatter {
     this._rutsong(s, dt);
     this._steepAfter(s);
     this._trip(s);
+    this._ring(s);
     this.queue = this.queue.filter((q) => q.until >= now);
     const turn = this._convo(s);
     if (turn || this.convo) return turn; // (while a conversation runs, nothing else is said)
@@ -1139,6 +1259,34 @@ export class Chatter {
       // (a trip conversation this ride can have: the animals line only if it has not started by then, TRIP.fallback s on)
       const zoned = Object.keys(CONVO_ZONE).some((i) => this._convoHave(s, +i));
       st.animalsAt = zoned ? st.convoAt + TRIP.fallback : range(TRIP.animals);
+    }
+  }
+
+  /** The ring world's lines (RING above): first sight and gone, once a visit, from what main.js passes as s.ring. */
+  _ring(s) {
+    const st = this.ringSt;
+    if (!s.ring) {
+      if (st.seen) this.ringSt = {}; // (the place is behind: the next visit is a new one)
+      return;
+    }
+    const range = ([a, b]) => this.now + a + (b - a) * this.grng();
+    const whose = (event) => (this._has('friend', event) ? 'friend' : this._has('player', event) ? 'player' : null);
+    const say = (event, at) => whose(event) && this._add({ at, until: at + RING.wait, prio: P_CHAT, speaker: whose(event), event });
+    // (a ride may start with it right there, before its voices have loaded: first sight waits for them)
+    if (s.ring === 'there' && !st.seen && !s.crashed && whose('ringSee')) {
+      st.seen = true;
+      say('ringSee', range(RING.see));
+      Object.assign(st, { zone: 'ring', talkAt: range(RING.talk) });
+    } else if (s.ring === 'gone' && st.seen && !st.gone && !s.crashed) {
+      st.gone = true;
+      const at = range(RING.gone);
+      Object.assign(st, { zone: 'ringGone', talkAt: at });
+      st.lineAt = Object.keys(CONVO_ZONE).some((i) => CONVO_ZONE[i] === 'ringGone' && this._convoHave(s, +i)) ? at + RING.fallback : at;
+    }
+    if (st.lineAt != null && this.now >= st.lineAt) {
+      st.lineAt = null;
+      if (st.zone) say('ringGone', this.now); // (else the conversation was had: one or the other)
+      st.zone = null;
     }
   }
 
@@ -1266,9 +1414,13 @@ export class Chatter {
     const st = this.tripSt;
     const inTrip = TRIP_PHASES.includes(s.trip);
     const tripDue = s.trip === 'grove' && !st.convoHad && st.convoAt != null && now >= st.convoAt;
-    if (!this.convoOn || (inTrip ? !tripDue && !(s.trip === 'grove' && this.convoForce != null && CONVO_ZONE[this.convoForce]) : this.rideTime < this.convoDue) || high || now < this.hotUntil || now < this.busyUntil || s.crashed) return null;
+    // (the ring world: its own, once with it there and once with it gone, whatever else is due)
+    const rs = this.ringSt;
+    const ringDue = rs.zone && s.ring === (rs.zone === 'ring' ? 'there' : 'gone') && now >= rs.talkAt && now < rs.talkAt + RING.open ? rs.zone : null;
+    if (!this.convoOn || (ringDue ? false : inTrip ? !tripDue && !(s.trip === 'grove' && this.convoForce != null && CONVO_ZONE[this.convoForce]) : this.rideTime < this.convoDue) || high || now < this.hotUntil || now < this.busyUntil || s.crashed) return null;
     let forced = this.convoForce;
-    if (forced != null && !!CONVO_ZONE[forced] !== (s.trip === 'grove')) return null; // (a zoned one waits for its zone; an ordinary one for the way out of it)
+    const here = { trip: s.trip === 'grove', ring: s.ring === 'there', ringGone: s.ring === 'gone' };
+    if (forced != null && (CONVO_ZONE[forced] ? !here[CONVO_ZONE[forced]] : here.trip)) return null; // (a zoned one waits for its zone; an ordinary one for the way out of it)
     if (forced != null && !this._convoCast(s, forced)) {
       // (?convo=N for riders who are not here: forget it, the usual cycle)
       this.convoForce = forced = null;
@@ -1277,9 +1429,10 @@ export class Chatter {
     }
     // (a forced one, for trying it, only waits for whoever is talking; the others wait for chat's quiet, behind any chat line)
     if (forced == null && (this.queue.length || now - this.quietFrom < QUIET[P_CHAT])) return null;
-    const id = forced == null ? this._nextConvo(s, inTrip ? 'trip' : null) : this._convoOk(s, forced, CONVO.near) ? forced : null;
+    const id = forced == null ? this._nextConvo(s, ringDue || (inTrip ? 'trip' : null)) : this._convoOk(s, forced, CONVO.near) ? forced : null;
     if (id == null) return null;
-    if (CONVO_ZONE[id]) st.convoHad = true;
+    if (CONVO_ZONE[id] === 'trip') st.convoHad = true;
+    else if (CONVO_ZONE[id]) rs.zone = null;
     this.convoForce = null;
     this.convoPlayed.add(id);
     this.convoLast = id;
@@ -1322,6 +1475,8 @@ export class Chatter {
       this.rutOut += dt;
       if (this.rutOut > RUT.rearm) this.rutArmed = true;
     }
+    const ring = this.ringSt;
+    if (s.ring && ring.seen && !(ring.gone && !ring.zone)) return; // (the wood it goes in has ruts: the song waits until that is talked about)
     const c = s.player;
     const has = !!(c && this.bank[c] && Array.isArray(this.bank[c].rutsong) && this.bank[c].rutsong.length);
     if (!has || !s.inRut || !this.rutArmed || s.crashed || this.queue.some((q) => q.event === 'rutsong')) return;
@@ -1502,7 +1657,7 @@ export class Chatter {
     const list = character && this.bank[character] && this.bank[character][event];
     if (!Array.isArray(list) || !list.length) return false;
     // the player's own character only makes noises, and says its catch phrase (not while down)
-    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff' || event === 'steepCommit' || event === 'tripHuge') && !s.crashed && !(event === 'steepCommit' && s.scraping));
+    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff' || event === 'steepCommit' || event === 'tripHuge' || RING_EVENTS.includes(event)) && !s.crashed && !(event === 'steepCommit' && s.scraping));
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || event === 'bartSelf' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);

@@ -6,7 +6,7 @@ import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { RingWorld } from './world/ringworld.js';
-import { RING_TILT, ringWood } from './world/ringplan.js';
+import { RING_TILT, ringNear, ringWood } from './world/ringplan.js';
 import { kit } from './gpu/kit.js';
 import { openGpu } from './gpu/index.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
@@ -1172,6 +1172,7 @@ async function boot() {
     const tripNow = tripState(sim.z); // (the mushroom trip's talk, by the player's place: chatter.js TRIP)
     chatState.trip = tripNow.phase;
     chatState.tripThick = tripNow.field;
+    chatState.ring = ring.on && ringNear(sim.z) ? (ring.share.value > 0.9 ? 'there' : ring.share.value > 0.5 ? 'edge' : 'gone') : ''; // (the ring world's talk: chatter.js RING; half gone is out of sight in its wood, and the mushrooms come soon after)
     friends.slots.forEach((slot, i) => {
       const b = slot.buddy;
       const p = bodyOf(slot.rider, b.sim);

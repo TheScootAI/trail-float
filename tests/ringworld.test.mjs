@@ -149,6 +149,7 @@ test('a ride that did not pick it has none of it', () => {
   assert.match(main, /ring\.on = ringRide\(\);/);
   assert.match(main, /let wood = ringRide\(\);\n  if \(wood\) setWood\(ringWood\);/);
   assert.match(main, /setWood\(wood \? ringWood : null\);/);
+  assert.match(main, /chatState\.ring = ring\.on && ringNear\(sim\.z\) \?/);
   // nothing that lays out the world knows of it
   for (const f of ['land.js', 'vistaplan.js', 'forest.js', 'groundcover.js', 'terrain.js', 'env.js']) assert.ok(!/from '[^']*ring(plan|world)/.test(read('src/world/' + f)), f);
 });

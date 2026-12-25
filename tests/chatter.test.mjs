@@ -1380,7 +1380,7 @@ test('the conversations are recorded: every turn is in voices.json, word for wor
     const ch = new Chatter(lines, 2);
     ch.setConvo(String(i + 1));
     const [player, f0, f1 = ''] = [...CONVO_CAST[i]].reverse();
-    const cs = convosOf(run(ch, 40, trio({ player, friends: [f0, f1], dist: [6, f1 ? 9 : Infinity], trip: CONVO_ZONE[i] ? 'grove' : undefined })));
+    const cs = convosOf(run(ch, 40, trio({ player, friends: [f0, f1], dist: [6, f1 ? 9 : Infinity], trip: CONVO_ZONE[i] === 'trip' ? 'grove' : undefined, ring: { ring: 'there', ringGone: 'gone' }[CONVO_ZONE[i]] })));
     assert.deepEqual(cs[0].turns.map((l) => [l.character, l.text]), script, `conversation ${i + 1}`);
     const long = cs[0].turns.at(-1).at + cs[0].turns.at(-1).d - cs[0].turns[0].at;
     assert.ok(long > 4 && long < 25, `conversation ${i + 1} takes ${long} s`);
@@ -1415,7 +1415,8 @@ test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.js
   }
 });
 
-test('the re-recorded lines (REDONE, 2026-12-12) are the newest audio of each sprite: every one has its script text and sits after every other line', async () => {
+test('the re-recorded lines (REDONE, 2026-12-12) are the newest audio of each sprite but for the ring world lines: every one has its script text and sits after every older line', async () => {
+  const { CONVO_RING, RING_EVENTS } = await import('../src/chatter.js');
   const { REDONE, SCRIPTS, redoneSlots, EL_VOICES } = await import('../tools/voices.mjs');
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(REDONE).sort(), ['bolt', 'gent', 'michelle', 'mannequin', 'rootbeer', 'trooper'].sort());
@@ -1423,10 +1424,12 @@ test('the re-recorded lines (REDONE, 2026-12-12) are the newest audio of each sp
     const slots = redoneSlots(c);
     assert.equal(slots.size, idx.length, `${c}: every re-recorded line has its own slot`);
     const all = Object.entries(voices[c].lines).flatMap(([e, list]) => list.map((l, k) => ({ l, redone: slots.has(`${e}#${k}`) })));
-    const rest = Math.max(...all.filter((x) => !x.redone).map((x) => x.l.t + x.l.d));
+    const newer = new Set([...RING_EVENTS.flatMap((e) => voices[c].lines[e]), ...voices[c].lines.convo.slice(convoLines(c, 0, CONVO_RING).length)]); // (recorded 2026-12-25)
+    const rest = Math.max(...all.filter((x) => !x.redone && !newer.has(x.l)).map((x) => x.l.t + x.l.d));
     const mine = all.filter((x) => x.redone).map((x) => x.l);
     assert.equal(mine.length, idx.length, c);
-    assert.ok(mine.every((l) => l.t >= rest - 0.05), `${c}: re-recorded lines come after every other line`);
+    assert.ok(mine.every((l) => l.t >= rest - 0.05), `${c}: re-recorded lines come after every older line`);
+    assert.ok([...newer].every((l) => mine.every((m) => l.t > m.t)), `${c}: the ring world lines after them`);
     mine.forEach((l) => assert.ok(l.d > 0.1 && l.d < 4.5, `${c} "${l.text}": ${l.d} s`));
     idx.forEach((j) => assert.ok(SCRIPTS[c].lines[j], `${c} script line ${j}`));
     assert.ok(EL_VOICES[c], `${c} has an ElevenLabs voice`);
@@ -1642,7 +1645,7 @@ test('the trip lines never mention drugs: every TRIP_LINES line, trip conversati
       texts.push(...list);
     }
   }
-  const zoned = Object.keys(CONVO_ZONE).map(Number);
+  const zoned = Object.keys(CONVO_ZONE).map(Number).filter((i) => CONVO_ZONE[i] === 'trip');
   assert.deepEqual(zoned, [56, 57, 58]);
   for (const i of zoned) texts.push(...CONVOS[i].map(([, t]) => t));
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
@@ -1681,7 +1684,7 @@ const tripRide = (t0, grove = 50) => (now) => {
 const tripState = (over, place) => trio({ ...over, ...place });
 
 test('the trip: one line of each on its edge, once a trip, sparse; a zoned conversation or the animals line, never both', () => {
-  const zoned = new Set(Object.keys(CONVO_ZONE).map(Number));
+  const zoned = new Set(Object.keys(CONVO_ZONE).map(Number).filter((i) => CONVO_ZONE[i] === 'trip'));
   for (const seed of [7, 1, 2, 3, 11, 23, 42]) for (const [player, f0, f1] of [['rootbeer', 'howlau', 'gent'], ['pixie', 'ranger', 'bolt'], ['michelle', 'trooper', 'mannequin'], ['gent', 'michelle', 'trooper']]) {
     const who = { player, friends: [f0, f1] };
     const ch = new Chatter(tripBank(), seed);
@@ -1745,4 +1748,109 @@ test('the trip: solo, the player says the one line (tripHuge); no trip, nothing 
   busy.convoDue = 0;
   const inside = run(busy, 300, trio({ friends: ['howlau', 'michelle'], trip: 'band', tripThick: 1 }));
   assert.equal(turnsOf(inside).length, 0);
+});
+
+// --- the ring world's talk (chatter.js RING; docs/features/ringworld.md). The owner: "Yes, have some reactions to it.  I am thinking they
+// are just trippin again and seeing things."
+test('the ring lines: every rider has two for the first sight and one for once it is gone, recorded word for word; never drugs', async () => {
+  const { RING_LINES, RING_EVENTS, RING_BANNED, TRIP_BANNED } = await import('../src/chatter.js');
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(RING_LINES).sort(), [...NINE].sort());
+  const zoned = Object.keys(CONVO_ZONE).map(Number).filter((i) => CONVO_ZONE[i] !== 'trip');
+  assert.deepEqual(zoned, [59, 60, 61, 62, 63, 64, 65, 66, 67, 68]);
+  const texts = zoned.flatMap((i) => CONVOS[i].map(([, t]) => t));
+  for (const c of NINE) {
+    assert.deepEqual(Object.keys(RING_LINES[c]), RING_EVENTS);
+    assert.deepEqual([RING_LINES[c].ringSee.length, RING_LINES[c].ringGone.length], [2, 1], c);
+    for (const e of RING_EVENTS) {
+      assert.deepEqual((voices[c].lines[e] || []).map((l) => l.text), RING_LINES[c][e], `${c} ${e} in voices.json`);
+      for (const l of voices[c].lines[e]) assert.ok(l.d > 0.5 && l.d < 4.5, `${c} ${e}: ${l.d} s`);
+      texts.push(...RING_LINES[c][e]);
+    }
+  }
+  for (const t of texts) for (const re of RING_BANNED) assert.ok(!re.test(t), `"${t}" matches ${re}`);
+  // the trip's rule in full, but for the owner's own "seeing things"
+  assert.equal(RING_BANNED.length, TRIP_BANNED.length - 1);
+  assert.ok(!RING_BANNED.some((re) => re.test("We're seeing things again.")));
+  for (const bad of ['Are we high?', 'The shrooms kicked in', 'I ate one', 'magic mushrooms']) assert.ok(RING_BANNED.some((re) => re.test(bad)), bad);
+});
+
+function ringBank() {
+  const b = tripBank();
+  for (const c of NINE) for (const e of ['ringSee', 'ringGone']) b[c][e] = [{ t: 330, d: 2, text: `${c} ${e}` }];
+  return b;
+}
+/** What main.js passes by game time: there from `t0`, going at 40 s, gone at 45 s, away at 80 s. */
+const ringRideBy = (t0) => (now) => {
+  const t = now - t0;
+  return { ring: t < 0 ? '' : t < 40 ? 'there' : t < 45 ? 'edge' : t < 80 ? 'gone' : '' };
+};
+
+test('the ring world: a friend at first sight, a conversation, then one thing once it is gone; once a visit', () => {
+  for (const seed of [7, 1, 2, 3, 11, 23]) for (const [player, f0, f1] of [['rootbeer', 'howlau', 'gent'], ['pixie', 'michelle', 'bolt'], ['ranger', 'trooper', 'mannequin'], ['gent', 'michelle', 'trooper']]) {
+    const who = { player, friends: [f0, f1] };
+    const ch = new Chatter(ringBank(), seed);
+    ch.setConvo('0');
+    run(ch, 20, trio(who));
+    ch.setConvo(null);
+    ch.convoDue = Infinity; // (none of the ordinary ones: only the place's)
+    for (let visit = 0; visit < 2; visit++) {
+      const t0 = ch.now + 5;
+      const place = ringRideBy(t0);
+      const said = run(ch, 100, (now) => trio({ ...who, ...place(now) }));
+      const ring = said.filter((l) => l.event.startsWith('ring'));
+      const cs = convosOf(said);
+      const tag = `seed ${seed}, ${player}, visit ${visit}: ${ring.map((l) => l.event)} ${cs.map((c) => c.id)}`;
+      const see = ring.filter((l) => l.event === 'ringSee');
+      assert.equal(see.length, 1, tag);
+      assert.notEqual(see[0].who, 'player', tag);
+      assert.ok(see[0].at - t0 < 8, `${tag}: ${(see[0].at - t0).toFixed(1)} s after it shows`);
+      const can = (zone) => CONVOS.some((_, i) => CONVO_ZONE[i] === zone && CONVO_CAST[i].every((c) => [player, f0, f1].includes(c)));
+      const had = (zone) => cs.filter((c) => CONVO_ZONE[c.id] === zone);
+      assert.equal(had('ring').length, can('ring') ? 1 : 0, tag);
+      assert.equal(had('ringGone').length, can('ringGone') ? 1 : 0, tag);
+      assert.equal(ring.filter((l) => l.event === 'ringGone').length, can('ringGone') ? 0 : 1, `${tag}: a conversation or the line`);
+      for (const c of had('ring')) assert.equal(place(c.turns[0].at).ring, 'there');
+      for (const c of had('ringGone')) assert.equal(place(c.turns[0].at).ring, 'gone');
+      for (const l of ring.filter((x) => x.event === 'ringGone')) assert.equal(place(l.at).ring, 'gone');
+    }
+  }
+});
+
+test('the ring world: solo, the player says both; it gives way to a crash; a ride without it is as it was', () => {
+  const alone = { friends: ['', ''], dist: [Infinity, Infinity] };
+  const ch = new Chatter(ringBank(), 3);
+  const said = run(ch, 120, (now) => trio({ ...alone, ...ringRideBy(10)(now) }));
+  assert.deepEqual(said.filter((l) => l.event.startsWith('ring')).map((l) => [l.event, l.who]), [['ringSee', 'player'], ['ringGone', 'player']]);
+  assert.equal(turnsOf(said).length, 0);
+  // down as it shows: nothing until up again
+  const down = new Chatter(ringBank(), 3);
+  const late = run(down, 60, (now) => trio({ ...alone, ring: 'there', crashed: now < 20 })).filter((l) => l.event === 'ringSee');
+  assert.equal(late.length, 1);
+  assert.ok(late[0].at >= 20, `${late[0].at}`);
+  // it is there before the voices have loaded (the ride starts at it): said once they have
+  const lateBank = new Chatter({}, 3);
+  assert.equal(run(lateBank, 6, trio({ ...alone, ring: 'there' })).length, 0);
+  lateBank.bank = ringBank();
+  assert.deepEqual(run(lateBank, 20, trio({ ...alone, ring: 'there' })).filter((l) => l.event.startsWith('ring')).map((l) => l.event), ['ringSee']);
+  // a crash with a line on its way: the crash is what is heard
+  const fall = new Chatter(ringBank(), 5);
+  run(fall, 3, trio(alone));
+  run(fall, 0.5, trio({ ...alone, ring: 'there' }));
+  fall.event({ type: 'crash', who: 'player', cause: 'rock' });
+  const after = run(fall, 2.5, trio({ ...alone, ring: 'there', crashed: true }));
+  assert.ok(!after.some((l) => l.event === 'ringSee'), after.map((l) => l.event).join());
+  // ruts in the wood it goes in: the player's Rootbeer sings after the place has been talked about, not over it
+  const bank = ringBank();
+  bank.rootbeer.rutsong = [{ t: 340, d: 5, text: 'rut song' }];
+  const rut = run(new Chatter(bank, 3), 85, (now) => trio({ ...alone, ...ringRideBy(5)(now), inRut: now > 35 })).filter((l) => /^ring|rutsong/.test(l.event));
+  assert.deepEqual(rut.map((l) => l.event), ['ringSee', 'ringGone', 'rutsong']);
+  assert.ok(rut[1].at < 5 + 45 + 4, `gone at 50 s, said at ${rut[1].at.toFixed(1)}`);
+  // no ring (absent or ''): the very same lines, and never one of its conversations
+  const plain = (over) => run(new Chatter(ringBank(), 9), 1500, trio(over)).map((l) => [l.event, l.text, Math.round(l.at * 100)]);
+  const a = plain({});
+  assert.deepEqual(plain({ ring: '' }), a);
+  assert.ok(!a.some((l) => l[0].startsWith('ring')));
+  const ids = convosOf(run(new Chatter(ringBank(), 9), 3000, trio())).map((c) => c.id);
+  assert.ok(ids.length >= 5 && ids.every((i) => !CONVO_ZONE[i]), `${ids}`);
 });

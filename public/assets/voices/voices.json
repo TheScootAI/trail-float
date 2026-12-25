@@ -3,11 +3,11 @@
   "file": "voices/michelle.mp3",
   "level": {
    "44100": {
-    "rms": 0.142743,
+    "rms": 0.142386,
     "peak": 0.925955
    },
    "48000": {
-    "rms": 0.142743,
+    "rms": 0.142385,
     "peak": 0.930217
    }
   },
@@ -299,6 +299,26 @@
      "t": 142.517,
      "d": 3.07,
      "text": "Which is why I'm counting your pushbacks today."
+    },
+    {
+     "t": 354.747,
+     "d": 3.03,
+     "text": "I see it too! Is this the mushroom thing again?"
+    },
+    {
+     "t": 357.977,
+     "d": 1.92,
+     "text": "If it's still there when we blink!"
+    },
+    {
+     "t": 360.097,
+     "d": 1.39,
+     "text": "Okay, did you see that?"
+    },
+    {
+     "t": 361.687,
+     "d": 2.6,
+     "text": "The giant thing! In the sky!"
     }
    ],
    "pileHit": [
@@ -700,6 +720,25 @@
      "d": 3.22,
      "text": "Aww, it's over? That was so wild!"
     }
+   ],
+   "ringSee": [
+    {
+     "t": 344.807,
+     "d": 3.23,
+     "text": "Um, guys? The ground is going up into the sky!"
+    },
+    {
+     "t": 348.237,
+     "d": 3.1,
+     "text": "Okay, we are SO seeing things again!"
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 351.537,
+     "d": 3.01,
+     "text": "Wait, where did it go? It was right there!"
+    }
    ]
   }
  },
@@ -707,11 +746,11 @@
   "file": "voices/trooper.mp3",
   "level": {
    "44100": {
-    "rms": 0.14358,
+    "rms": 0.143316,
     "peak": 0.897559
    },
    "48000": {
-    "rms": 0.143583,
+    "rms": 0.143318,
     "peak": 0.897545
    }
   },
@@ -993,6 +1032,26 @@
      "t": 209.279,
      "d": 3.05,
      "text": "Agreed. Rainbow ground. Giant mushrooms."
+    },
+    {
+     "t": 259.099,
+     "d": 2.74,
+     "text": "Query. Do you see a vertical landscape?"
+    },
+    {
+     "t": 262.039,
+     "d": 1.53,
+     "text": "Recommendation. Blink."
+    },
+    {
+     "t": 263.769,
+     "d": 1.01,
+     "text": "Did you see that?"
+    },
+    {
+     "t": 264.979,
+     "d": 2.11,
+     "text": "Affirmative. I also saw nothing."
     }
    ],
    "pileHit": [
@@ -1247,6 +1306,25 @@
      "d": 3.01,
      "text": "Normal parameters. Restored. Disappointing."
     }
+   ],
+   "ringSee": [
+    {
+     "t": 250.349,
+     "d": 2.52,
+     "text": "Visual error. Landscape. Vertical."
+    },
+    {
+     "t": 253.069,
+     "d": 3.16,
+     "text": "Seeing things. Again. Running diagnostics."
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 256.429,
+     "d": 2.47,
+     "text": "Anomaly. Gone. Deleting from report."
+    }
    ]
   }
  },
@@ -1254,11 +1332,11 @@
   "file": "voices/gent.mp3",
   "level": {
    "44100": {
-    "rms": 0.144252,
+    "rms": 0.144191,
     "peak": 0.956861
    },
    "48000": {
-    "rms": 0.144251,
+    "rms": 0.144191,
     "peak": 0.954102
    }
   },
@@ -1660,6 +1738,26 @@
      "t": 227.024,
      "d": 2.84,
      "text": "Good heavens. And everyone has seen it?"
+    },
+    {
+     "t": 361.869,
+     "d": 3.16,
+     "text": "Chaps, is that another of your local trails?"
+    },
+    {
+     "t": 365.229,
+     "d": 3.72,
+     "text": "Ah. Then we are imagining it. Splendid."
+    },
+    {
+     "t": 369.149,
+     "d": 2.72,
+     "text": "Did anyone else see that enormous thing?"
+    },
+    {
+     "t": 372.069,
+     "d": 1.85,
+     "text": "Quite right. Neither did I."
     }
    ],
    "pileHit": [
@@ -1894,6 +1992,25 @@
      "d": 2.86,
      "text": "Back to normal. Rather a shame, old bean."
     }
+   ],
+   "ringSee": [
+    {
+     "t": 351.469,
+     "d": 3.98,
+     "text": "I say! Is the countryside supposed to stand on end?"
+    },
+    {
+     "t": 355.649,
+     "d": 2.91,
+     "text": "Oh dear. We're seeing things again, aren't we?"
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 358.759,
+     "d": 2.91,
+     "text": "Vanished! I believe I need a quiet sit-down."
+    }
    ]
   }
  },
@@ -1901,11 +2018,11 @@
   "file": "voices/rootbeer.mp3",
   "level": {
    "44100": {
-    "rms": 0.14665,
+    "rms": 0.146691,
     "peak": 0.967005
    },
    "48000": {
-    "rms": 0.146645,
+    "rms": 0.146685,
     "peak": 0.966598
    }
   },
@@ -2286,6 +2403,36 @@
      "t": 277.51,
      "d": 3.04,
      "text": "Just roll with it, buddy. Float on."
+    },
+    {
+     "t": 333.001,
+     "d": 2.41,
+     "text": "The giant trail going up the sky, buddy?"
+    },
+    {
+     "t": 335.611,
+     "d": 2.51,
+     "text": "Nope. We're both seeing things again."
+    },
+    {
+     "t": 338.321,
+     "d": 1.73,
+     "text": "Just keep floating, buddy."
+    },
+    {
+     "t": 340.251,
+     "d": 0.98,
+     "text": "Did you see that?"
+    },
+    {
+     "t": 341.431,
+     "d": 1.59,
+     "text": "The... never mind, buddy."
+    },
+    {
+     "t": 343.221,
+     "d": 1.48,
+     "text": "What enormous thing, buddy?"
     }
    ],
    "pileHit": [
@@ -2540,6 +2687,25 @@
      "d": 3.74,
      "text": "Aw. Back to normal. That was wild."
     }
+   ],
+   "ringSee": [
+    {
+     "t": 321.271,
+     "d": 3.93,
+     "text": "Uh, buddy? It's happening again. We're seeing things."
+    },
+    {
+     "t": 325.401,
+     "d": 3.9,
+     "text": "The trail goes up the sky now. Cool. Cool, cool, cool."
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 329.501,
+     "d": 3.3,
+     "text": "And it's gone. Nobody's gonna believe this one, buddy."
+    }
    ]
   }
  },
@@ -2547,11 +2713,11 @@
   "file": "voices/bolt.mp3",
   "level": {
    "44100": {
-    "rms": 0.141612,
+    "rms": 0.141797,
     "peak": 0.933531
    },
    "48000": {
-    "rms": 0.141609,
+    "rms": 0.141793,
     "peak": 0.934689
    }
   },
@@ -2833,6 +2999,21 @@
      "t": 223.303,
      "d": 2.34,
      "text": "Measuring! Mushroom height: very!"
+    },
+    {
+     "t": 282.804,
+     "d": 3.29,
+     "text": "Yes! Either it is real, or we both broke!"
+    },
+    {
+     "t": 286.294,
+     "d": 2.6,
+     "text": "Blinking! Still there! Beep boop!"
+    },
+    {
+     "t": 289.094,
+     "d": 2.27,
+     "text": "See what? Memory banks empty!"
     }
    ],
    "pileHit": [
@@ -3087,6 +3268,25 @@
      "d": 3.05,
      "text": "Normal world restored! That was wild!"
     }
+   ],
+   "ringSee": [
+    {
+     "t": 272.814,
+     "d": 3.04,
+     "text": "Horizon error! The world is going up, friend!"
+    },
+    {
+     "t": 276.054,
+     "d": 3.59,
+     "text": "Seeing things again! Eyes malfunctioning! Beep boop!"
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 279.844,
+     "d": 2.76,
+     "text": "Object missing! Did we imagine that, friend?"
+    }
    ]
   }
  },
@@ -3094,11 +3294,11 @@
   "file": "voices/ranger.mp3",
   "level": {
    "44100": {
-    "rms": 0.143481,
+    "rms": 0.142554,
     "peak": 0.925343
    },
    "48000": {
-    "rms": 0.143486,
+    "rms": 0.142558,
     "peak": 0.924956
    }
   },
@@ -3390,6 +3590,21 @@
      "t": 207.159,
      "d": 2.99,
      "text": "Strangest ride of my life. Best one too."
+    },
+    {
+     "t": 219.8,
+     "d": 2.67,
+     "text": "Son, nothin' about that is normal."
+    },
+    {
+     "t": 222.67,
+     "d": 2.17,
+     "text": "Reckon so. Don't stare at it."
+    },
+    {
+     "t": 225.04,
+     "d": 1.04,
+     "text": "See what?"
     }
    ],
    "pileHit": [
@@ -3644,6 +3859,25 @@
      "d": 2.59,
      "text": "Back to normal. I ain't writin' that up."
     }
+   ],
+   "ringSee": [
+    {
+     "t": 210.59,
+     "d": 3.43,
+     "text": "Well now. That ain't on any map of mine."
+    },
+    {
+     "t": 214.22,
+     "d": 2.81,
+     "text": "Partner, I reckon we're seein' things again."
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 217.23,
+     "d": 2.37,
+     "text": "It's gone. I ain't writin' that up neither."
+    }
    ]
   }
  },
@@ -3651,11 +3885,11 @@
   "file": "voices/pixie.mp3",
   "level": {
    "44100": {
-    "rms": 0.160595,
+    "rms": 0.160222,
     "peak": 0.96907
    },
    "48000": {
-    "rms": 0.160599,
+    "rms": 0.160226,
     "peak": 0.977965
    }
   },
@@ -3982,6 +4216,26 @@
      "t": 258.73,
      "d": 2.24,
      "text": "And the animals are racing us!"
+    },
+    {
+     "t": 272.578,
+     "d": 3.28,
+     "text": "Michelle, the trail goes up into the sky!"
+    },
+    {
+     "t": 276.058,
+     "d": 1.27,
+     "text": "Can we ride it?"
+    },
+    {
+     "t": 277.528,
+     "d": 0.96,
+     "text": "See what?"
+    },
+    {
+     "t": 278.688,
+     "d": 2.65,
+     "text": "Oh, that! I waved at it!"
     }
    ],
    "pileHit": [
@@ -4243,6 +4497,25 @@
      "d": 2.41,
      "text": "Bye, giant mushrooms! Bye!"
     }
+   ],
+   "ringSee": [
+    {
+     "t": 261.398,
+     "d": 4.2,
+     "text": "Whoa! The world is bending up! Is that allowed?"
+    },
+    {
+     "t": 265.798,
+     "d": 2.99,
+     "text": "It's happening again! Hi, big planet!"
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 268.988,
+     "d": 3.39,
+     "text": "Aww. Bye bye, sky trail! Come back!"
+    }
    ]
   }
  },
@@ -4250,11 +4523,11 @@
   "file": "voices/howlau.mp3",
   "level": {
    "44100": {
-    "rms": 0.146858,
+    "rms": 0.147555,
     "peak": 0.985154
    },
    "48000": {
-    "rms": 0.146852,
+    "rms": 0.147551,
     "peak": 0.938984
    }
   },
@@ -4601,6 +4874,36 @@
      "t": 222.267,
      "d": 2.58,
      "text": "And the mushrooms are as big as trees!"
+    },
+    {
+     "t": 235.307,
+     "d": 1.77,
+     "text": "Rootbeer, are you seeing this?"
+    },
+    {
+     "t": 237.277,
+     "d": 1.92,
+     "text": "Oh, good. It's not just me."
+    },
+    {
+     "t": 239.397,
+     "d": 2.24,
+     "text": "Never seen it before in my life, my man."
+    },
+    {
+     "t": 241.837,
+     "d": 0.79,
+     "text": "See what?"
+    },
+    {
+     "t": 242.827,
+     "d": 1.98,
+     "text": "Kidding. I saw it. We don't speak of it."
+    },
+    {
+     "t": 245.007,
+     "d": 1.53,
+     "text": "I saw nothing, my man."
     }
    ],
    "pileHit": [
@@ -4855,6 +5158,25 @@
      "d": 2.82,
      "text": "And we're back. Nobody's gonna believe us."
     }
+   ],
+   "ringSee": [
+    {
+     "t": 225.297,
+     "d": 2.67,
+     "text": "My man, please tell me you see that too."
+    },
+    {
+     "t": 228.167,
+     "d": 4.02,
+     "text": "First giant mushrooms, now this? We're seeing things again!"
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 232.387,
+     "d": 2.72,
+     "text": "It's gone! Okay. We keep this one to ourselves."
+    }
    ]
   }
  },
@@ -4862,11 +5184,11 @@
   "file": "voices/mannequin.mp3",
   "level": {
    "44100": {
-    "rms": 0.150151,
+    "rms": 0.149328,
     "peak": 0.980321
    },
    "48000": {
-    "rms": 0.15015,
+    "rms": 0.149327,
     "peak": 0.95598
    }
   },
@@ -5173,6 +5495,26 @@
      "t": 226.729,
      "d": 3.12,
      "text": "Floating on, bro. Totally floating on."
+    },
+    {
+     "t": 285.137,
+     "d": 3.15,
+     "text": "Ranger, dude, is that, like, normal out here?"
+    },
+    {
+     "t": 288.487,
+     "d": 2.2,
+     "text": "So we're seeing things again?"
+    },
+    {
+     "t": 290.887,
+     "d": 1.59,
+     "text": "Dude. Did you see that?"
+    },
+    {
+     "t": 292.677,
+     "d": 2.57,
+     "text": "Exactly, bro. Exactly."
     }
    ],
    "pileHit": [
@@ -5426,6 +5768,25 @@
      "t": 220.319,
      "d": 2.76,
      "text": "Aw, dude. Everything's normal again."
+    }
+   ],
+   "ringSee": [
+    {
+     "t": 273.807,
+     "d": 3.9,
+     "text": "Dude. The trail goes, like, up. Forever."
+    },
+    {
+     "t": 277.907,
+     "d": 4.03,
+     "text": "Bro, it's happening again. So trippy."
+    }
+   ],
+   "ringGone": [
+    {
+     "t": 282.137,
+     "d": 2.8,
+     "text": "Dude, it's gone. Was it ever there, bro?"
     }
    ]
   }

@@ -272,7 +272,7 @@ Lines decoded one at a time (the owner: "Can you load the lines while they are r
 Must not break: as `docs/rules.md` "Moved (skillbail)" lists; the rut song (`rutsong`) at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), the PLAYER's Rootbeer only.
 Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` (`bart.test`; rules in `docs/rules.md`).
 Gummy bears out (2026-12-05: "Change that gummy bears line it sounds to childish. Need something more for the dude onewheelers"): burritos.
-Conversations (`CONVOS`, 59): `voices.md`.
+Conversations (`CONVOS`, 69): `voices.md`.
 Details: `voices.md`; recording log `docs/voices.md`.
 
 ### Pile-ups
@@ -402,7 +402,7 @@ Details: `vista.md`.
 
 ### Ring world (a test spot)
 (the owner: "What if at some point you come to a place where it is like you are on a ring world like in halo?  Concept art out what that would look like?"; then, with a picture: "I think it would go straight up.  Like this."; then "Lets do it!") Only on a ride started there. `world/ringplan.js`, `ringworld.js`, `gpu/ring.js`; `ringworld.test`.
-Then the way out, a wood (quote): `ringworld.md`.
+Then the way out (a wood), the talk (quotes): `ringworld.md`.
 
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `/?section=draft` rides it; `sections.test`.

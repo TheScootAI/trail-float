@@ -2,7 +2,7 @@
 
 The owner, in order (December 2026): "What if at some point you come to a place where it is like you are on a ring world like in halo?  Concept art out what that would look like?" Then, with a reference picture (a tall, pale, blue-green band standing up out of a valley, flared at its foot, a planet and a small moon behind it): "I think it would go straight up.  Like this." Then, after the concepts and the offer of "a quick test in the real game: one spot where the trees open and the ring is standing there in front of you": "Lets do it!"
 
-Then, having ridden it (2026-12-25), of the way out: "so it seems like it just fades away?  Maybe you should go into a tree heavy area so you loose site of the horizon and that is when you fade it away?" ("The way out" below). Of the way in: "And I felt like it should be introduced the same way, you come out of a forrest and it is revealed", and then: "actually the intro of it works.  I see howyou did it now": the way in and the start stay as they are.
+Then, having ridden it (2026-12-25), of the way out: "so it seems like it just fades away?  Maybe you should go into a tree heavy area so you loose site of the horizon and that is when you fade it away?" ("The way out" below). Of the way in: "And I felt like it should be introduced the same way, you come out of a forrest and it is revealed", and then: "actually the intro of it works.  I see howyou did it now": the way in and the start stay as they are. And: "Yes, have some reactions to it.  I am thinking they are just trippin again and seeing things.  🙂." ("What they say").
 
 Code: `src/world/ringplan.js` (pure: where it is, its shape), `src/world/ringworld.js` (the two meshes, fetch, fade, free),
 `src/gpu/ring.js` (the WebGPU renderer's shaders), `tools/ring_bake.py` (paints the pictures), `src/checkpoints.js` (kind `ring`),
@@ -35,6 +35,20 @@ wood (from z 14655), and is gone when the trail comes out of it, at the mushroom
   High anywhere, all of them from 60 m (`forest.js` `WOOD_NEAR`). A first go with all of them everywhere hid no more to the eye and drew 2.0 M triangles.
 - **Measured** with the ring held on all the way through, against the same frame without it (day, 844 x 390, Normal view, pixels over 4% different): 0.7% at z 14732,
   0.9% at 14760, 1.1% at 14775, 1.5% at 14790: pinholes between needles and trunks, of the ring's haze against the sky's. By eye no ring can be made out in any of them.
+
+## What they say
+
+- **They reckon they are seeing things again**, a callback to the mushroom ride. Never drugs: `RING_BANNED` (`chatter.js`) is the trip's list but for
+  "seeing things", the owner's own words for this one; the test scans every line.
+- **First sight** (1 to 2.2 s after the ring stands there; the start is right at it, so it waits for the voices to load): a friend says one of their two `ringSee` lines; riding alone, the player's own rider does. 10 to 14 s after
+  first sight, one of conversations 60 to 64 if its riders are on this ride (HowLau and Rootbeer; Gent, HowLau and Rootbeer; Pixie and Michelle; the Trooper and Bolt;
+  the Mannequin and Ranger).
+- **Once it is gone** (1 to 3 s after half of its fade, z 14763, long out of sight; the mushrooms begin at 14840 and "Did you see that?" would then be about them): one of
+  conversations 65 to 69 ("Did you see that?" "See what?"), the same casts; no such cast, or no quiet for 5 s: a `ringGone` line. The player's Rootbeer holds the rut song
+  until then (the wood has ruts, and it sang over the moment).
+- **Once a visit**, at the chat's priority: a fall, a bonk or a shout comes first, nothing is said while the player is down, and a line that finds no quiet within 14 s is dropped.
+- **Other rides are as they were**: `s.ring` (`main.js`) is '' unless this ride picked it, and the talk has its own random stream, so nobody's other lines move.
+- Recording: `docs/voices.md` "Ring world lines". Nobody has heard them.
 
 ## What was built, and what was not
 
@@ -93,6 +107,7 @@ A phone's own frame rate there has not been measured.
 - `ring.on` is `startPick.kind === 'ring'` in Original's look (`LOOK2`, no kit, no `ART`), never in the lesson: other styles and `?look=0` have no ring.
 - `ringplan.js` and `ring_bake.py` hold the same numbers (radius, width, margin, bearing, eye): the test compares them. Change one, change both, bake again.
 - Nothing that lays out the world imports `ringplan.js`: `main.js` hands the wood over, and only on this ride. The ring's share changes only where `ringWood` is 1 (test).
+- `ringSee` and `ringGone` are lines the player's own rider may say (`Chatter._can`), or a ride alone hears nothing.
 
 ## Known and left
 
