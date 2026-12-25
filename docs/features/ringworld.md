@@ -36,6 +36,9 @@ wood (from z 14655), and is gone when the trail comes out of it, at the mushroom
 - **Measured** with the ring held on all the way through, against the same frame without it (day, 844 x 390, Normal view, pixels over 4% different): 0.7% at z 14732,
   0.9% at 14760, 1.1% at 14775, 1.5% at 14790: pinholes between needles and trunks, of the ring's haze against the sky's. By eye no ring can be made out in any of them.
 
+- **Looked at**: the approach every 15 to 40 m from z 14300 (a rise hides the wood until its treetops come up behind it at about z 14370: no wall draws in), the exit every 15 to 30 m, the
+  Closest view and sunset at z 14755 (about 1% of pixels), riding back at 14790, and 690 m out on both sides; picked from the menu and picked away again (the same frame as a ride that never had it).
+
 ## What they say
 
 - **They reckon they are seeing things again**, a callback to the mushroom ride. Never drugs: `RING_BANNED` (`chatter.js`) is the trip's list but for
@@ -115,3 +118,10 @@ A phone's own frame rate there has not been measured.
 - Looking back there is no other half coming down behind you: a real ring's would.
 - The speed at the top of the screen stands before the band when the trail points straight at it.
 - A page reloaded after a lost WebGPU device comes back to the place without the ring, unless `?start=ring` is in the address.
+
+## As CLAUDE.md had it before the way out and the talk (2026-12-25, verbatim)
+
+```text
+(the owner: "What if at some point you come to a place where it is like you are on a ring world like in halo?  Concept art out what that would look like?"; then, with a picture: "I think it would go straight up.  Like this."; then "Lets do it!") Only on a ride started there; land unchanged. `world/ringplan.js`, `ringworld.js`, `gpu/ring.js`; `ringworld.test`.
+Conversations (`CONVOS`, 59): `voices.md`.
+```
